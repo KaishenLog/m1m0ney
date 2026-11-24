@@ -2,7 +2,7 @@
 <html lang="es" data-tema="oscuro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#04060a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -729,6 +729,42 @@ button.fila:active, .chip:active, .tarea:active, .ajuste:active, .hito:active { 
 .leyenda .entrar, .leyenda .entrar.vacio-e { min-width: 34px; }
 .figs.tres .fig { padding: 12px 10px; } .figs.tres .fig .k { font-size: 9.5px; letter-spacing: .1em; padding-right: 14px; display: block; }
 .figs.tres .fig .que { width: 34px; height: 34px; }
+
+/* Barra de abajo inmóvil y a todo lo ancho; la página se desplaza dentro de #app */
+html, body { height: 100%; overflow: hidden; touch-action: manipulation; }
+#app { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+#app[hidden] { display: none; }
+* { touch-action: manipulation; }
+.tablero.dibujando, .tablero.dibujando *, .item { touch-action: none; }
+#visor, #visor * { touch-action: pinch-zoom; }
+input, select, textarea { font-size: 16px; } /* en iPhone, menos de 16 px hace zoom al escribir */
+.tabbar { left: 12px; right: 12px; width: auto; bottom: calc(18px + var(--safe-b)); max-width: 520px; margin: 0 auto; }
+.tabbar button { font-size: 10px; }
+.fab { position: fixed !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; box-shadow: none !important; }
+main { padding-bottom: calc(18px + var(--safe-b) + 64px + 36px); }
+#aviso { bottom: calc(18px + var(--safe-b) + 76px); }
+.herramientas { bottom: calc(18px + var(--safe-b) + 64px + 12px); }
+/* Tirar hacia abajo para añadir */
+#tirar { position: fixed; z-index: 13; left: 50%; top: calc(var(--safe-t) + 6px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  --d: 0px; --k: 0; transform: translate(-50%, calc(var(--d) - 56px)); opacity: 0; transition: transform .45s var(--muelle), opacity .25s; }
+#tirar.on { transition: none; opacity: calc(.25 + var(--k) * .75); }
+#tirar .bola { width: 46px; height: 46px; border-radius: 23px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(150deg, rgba(255,255,255,.2), rgba(255,255,255,.06)); border: 1px solid rgba(255,255,255,.22); -webkit-backdrop-filter: var(--vidrio); backdrop-filter: var(--vidrio);
+  transform: scale(calc(.55 + var(--k) * .45)) rotate(calc(var(--k) * 90deg)); transition: background-color .25s, color .25s, transform .35s var(--gel); box-shadow: var(--shadow-1); }
+#tirar.on .bola { transition: background-color .25s, color .25s; }
+#tirar.listo .bola { background: var(--accent); color: #04121a; border-color: transparent; transform: scale(1.12) rotate(90deg); transition: transform .4s var(--gel), background-color .2s; }
+#tirar .txt { font-size: 12px; font-weight: 600; color: var(--ink-2); opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .3s var(--suave); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+#tirar.listo .txt { opacity: 1; transform: none; }
+#tirar.abre { opacity: 0; transform: translate(-50%, 40px) scale(1.6); transition: transform .45s var(--suave), opacity .4s; }
+.pista-tirar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -6px 0 14px; font-size: 12.5px; color: var(--ink-2); }
+.pista-tirar .ic { transform: rotate(-90deg); animation: pista 1.8s var(--suave) infinite; }
+@keyframes pista { 0%, 100% { transform: rotate(-90deg) translateX(0); } 50% { transform: rotate(-90deg) translateX(-5px); } }
+@media (prefers-reduced-motion: reduce) { .pista-tirar .ic { animation: none; } }
+.reparto { grid-template-columns: 132px minmax(0, 1fr); gap: 12px; }
+.reparto .anillo, .reparto .anillo svg { width: 132px; height: 132px; }
+.leyenda .ley-fila > button:first-child { min-width: 0; } .leyenda .n { min-width: 0; }
+.leyenda .entrar { min-width: 30px; padding-left: 2px; }
+.leyenda { grid-template-columns: minmax(0, 1fr); } .ley-fila { min-width: 0; }
 
 </style>
 </head>
@@ -2155,6 +2191,57 @@ function aplicarTema() {
 
 /* ---------- Navegación ---------- */
 
+/* La pantalla no se desplaza entera: se desplaza #app. Así la barra de abajo nunca se mueve
+   (ni con la barra de Safari que aparece y desaparece, ni dentro de un marco que crece con la página). */
+function desplazador() { return document.getElementById("app"); }
+
+/* Tirar hacia abajo desde arriba del todo abre «¿Qué quieres hacer?»: sustituye al botón +.
+   El círculo sigue al dedo con resistencia; al pasar el umbral da un toque y se rellena; al soltar, abre el menú. */
+var UMBRAL_TIRAR = 78;
+function montarTirar() {
+  var app = desplazador(), ind = document.createElement("div");
+  ind.id = "tirar"; ind.setAttribute("aria-hidden", "true");
+  ind.innerHTML = '<span class="bola">' + icono("mas", 22) + '</span><span class="txt">Suelta para añadir</span>';
+  document.body.appendChild(ind);
+  try { var np = Number(localStorage.getItem("m1m0ney2.pistaTirar") || 0); if (np < 3) localStorage.setItem("m1m0ney2.pistaTirar", String(np + 1)); } catch (e) {}
+  /* Nunca zoom: ni doble toque ni pellizco (salvo en el visor de fotos). */
+  document.addEventListener("gesturestart", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); });
+  document.addEventListener("dblclick", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); }, { passive: false });
+  var y0 = null, d = 0, armado = false;
+  var libre = function (e) {
+    if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo")) return false;
+    if (e.target.closest(".item, input, textarea, select, .bandeja, .herramientas, .tabbar, #capsula")) return false;
+    if (ui.tab === "objetivos" && ui.herr === "dibujar") return false;
+    return app.scrollTop <= 0;
+  };
+  app.addEventListener("touchstart", function (e) { if (e.touches.length === 1 && libre(e)) { y0 = e.touches[0].clientY; d = 0; armado = false; } else y0 = null; }, { passive: true });
+  app.addEventListener("touchmove", function (e) {
+    if (y0 == null) return;
+    var dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || app.scrollTop > 0) { if (d) suelta(false); y0 = dy <= 0 ? y0 : null; return; }
+    d = 120 * (1 - Math.exp(-dy / 140)); /* muelle: cuesta cada vez más, hasta que no da más */
+    var k = Math.min(1, d / UMBRAL_TIRAR);
+    ind.classList.add("on"); ind.style.setProperty("--d", d.toFixed(1) + "px"); ind.style.setProperty("--k", k.toFixed(3));
+    if (k >= 1 && !armado) { armado = true; ind.classList.add("listo"); vibrar("medio"); }
+    else if (k < 0.9 && armado) { armado = false; ind.classList.remove("listo"); vibrar("ligero"); }
+  }, { passive: true });
+  var suelta = function (abrir) {
+    ind.classList.remove("on", "listo"); ind.style.setProperty("--d", "0px"); ind.style.setProperty("--k", "0");
+    if (abrir) { ind.classList.add("abre"); setTimeout(function () { ind.classList.remove("abre"); }, 500); vibrar("exito"); menuMas(); marcarPistaTirar(); }
+    y0 = null; d = 0; armado = false;
+  };
+  app.addEventListener("touchend", function () { if (y0 != null) suelta(armado); }, { passive: true });
+  app.addEventListener("touchcancel", function () { if (y0 != null) suelta(false); }, { passive: true });
+  /* En el ordenador: la tecla «+» o «n» hace lo mismo. */
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "+" || e.key === "n") && !e.target.closest("input, textarea, select") && $("#hoja").hidden && $("#flujo").hidden && !$("#cerrojo")) menuMas();
+  });
+}
+/* Pista discreta las primeras veces, hasta que se usa el gesto. */
+function pistaTirar() { var n = 0; try { n = Number(localStorage.getItem("m1m0ney2.pistaTirar") || 0); } catch (e) {} return n < 3; }
+function marcarPistaTirar() { try { localStorage.setItem("m1m0ney2.pistaTirar", "3"); } catch (e) {} }
+
+
 var TABS = [
   { id: "inicio", nombre: "Inicio", ic: "inicio" },
   { id: "patrimonio", nombre: "Patrim.", ic: "patrimonio" },
@@ -2207,7 +2294,7 @@ function irA(tab, sub) {
   if (cambia) vibrar("ligero");
   ui.tab = tab; if (sub) ui.sub = sub;
   pintar(true);
-  if (cambia) window.scrollTo(0, 0);
+  if (cambia) desplazador().scrollTop = 0;
 }
 
 /* ---------- Piezas reutilizables ---------- */
@@ -2302,6 +2389,7 @@ VISTAS.inicio = function () {
     '<div class="frase">' + frase + "</div></div>";
 
   var html = "";
+  if (pistaTirar()) html += '<div class="pista-tirar">' + icono("atras", 14) + "Desliza la pantalla hacia abajo para añadir</div>";
   var tareas = loProximo(S), tp = tareaPlan();
   if (tp && tareas.length < 3) tareas.push(tp);
   if (tareas.length) {
@@ -2371,8 +2459,8 @@ function vacioInicio() {
 function montarCapsula(val, delta) {
   var c = $("#capsula"); if (!c) { c = document.createElement("div"); c.id = "capsula"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); }
   c.innerHTML = '<span class="k">Patrimonio</span><b class="num">' + eur(val) + "</b>" + (delta != null ? '<small class="num ' + sgn(delta) + '">' + eurS(delta) + "</small>" : "");
-  if (!window._capsulaOn) { window._capsulaOn = true; window.addEventListener("scroll", function () { var cc = $("#capsula"); if (cc) cc.classList.toggle("on", ui.tab === "inicio" && window.scrollY > 230); }, { passive: true }); }
-  c.classList.toggle("on", window.scrollY > 230);
+  if (!window._capsulaOn) { window._capsulaOn = true; desplazador().addEventListener("scroll", function () { var cc = $("#capsula"); if (cc) cc.classList.toggle("on", ui.tab === "inicio" && desplazador().scrollTop > 230); }, { passive: true }); }
+  c.classList.toggle("on", desplazador().scrollTop > 230);
 }
 function fig(k, v, s, que) {
   return '<div class="fig"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + s + "</span>" +
@@ -3686,7 +3774,7 @@ function barraHerramientas() {
     '<div class="barra-herr">' + b("mover", icono("mano", 20), "Mover") + b("emoji", '<span style="font-size:20px">😊</span>', "Emojis") + b("dibujar", icono("lapiz", 20), "Dibujar") +
     '<button type="button" class="herr" data-a="nuevaDeco:nota" aria-label="Nota">' + icono("texto", 20) + "</button>" +
     '<button type="button" class="herr" data-a="nuevaDeco:foto" aria-label="Foto">' + icono("foto", 20) + "</button>" +
-    '<button type="button" class="herr prim" data-a="nuevoObj" aria-label="Nuevo objetivo">' + icono("mas", 22) + "</button></div></div>";
+    '<button type="button" class="herr" data-a="nuevoObj" aria-label="Nuevo objetivo">' + icono("objetivos", 20) + "</button></div></div>";
 }
 function bandejaEmojis() {
   var todos = listaEmojis(), q = normal(ui.busca.trim()), tecleados = sacarEmojis(ui.busca), lista, titulo;
@@ -3714,7 +3802,7 @@ function enlazarBusca() {
   i.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); var t = sacarEmojis(ui.busca); if (t.length) pegarEmojis(t); else i.blur(); } };
 }
 function siguienteZ() { return S.objetivos.concat(S.lienzo).reduce(function (a, x) { return Math.max(a, (x.lienzo ? x.lienzo.z : x.z) || 0); }, 0) + 1; }
-function sitioLibre() { var y = window.scrollY + 120 + Math.round(Math.random() * 160); return { x: 40 + Math.round(Math.random() * Math.max(40, Math.min(window.innerWidth, 430) - 220)), y: Math.max(20, y - 200) }; }
+function sitioLibre() { var y = desplazador().scrollTop + 120 + Math.round(Math.random() * 160); return { x: 40 + Math.round(Math.random() * Math.max(40, Math.min(window.innerWidth, 430) - 220)), y: Math.max(20, y - 200) }; }
 function pegarEmojis(es) {
   es.forEach(function (e, k) { var s = sitioLibre(); S.lienzo.push({ id: uid("d"), t: "emoji", emoji: e, tam: 42, x: s.x + k * 14, y: s.y + k * 10, rot: Math.round(Math.random() * 16 - 8), z: siguienteZ() }); usarEmoji(e); });
   ui.busca = ""; ui.herr = "mover"; guardar(); pintar();
@@ -5294,7 +5382,7 @@ function menuMas() {
       if (a === "corte") { cerrarHoja(); return flujoCorte(); }
       if (a === "mov") { cerrarHoja(); return flujoMovimiento(); }
       if (a === "obj") return hojaFormObjetivo(null);
-      if (a === "idea") { cerrarHoja(); ui.tab = "imagine"; ui.filtroIdeas = "todas"; pintar(true); window.scrollTo(0, 0); return setTimeout(function () { var i = $("#captura input"); if (i) i.focus(); }, 320); }
+      if (a === "idea") { cerrarHoja(); ui.tab = "imagine"; ui.filtroIdeas = "todas"; pintar(true); desplazador().scrollTop = 0; return setTimeout(function () { var i = $("#captura input"); if (i) i.focus(); }, 320); }
       if (a === "pos") return hojaPosicion(null);
       if (a === "ing") return hojaIngreso(null);
     }
@@ -5509,7 +5597,8 @@ function arrancar() {
   S = cargar();
   aplicarTema();
   $("#velo").onclick = cerrarHoja;
-  $("#fab").onclick = menuMas;
+  $("#fab").onclick = menuMas; /* invisible: queda para el teclado y VoiceOver */
+  montarTirar();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */
   arrastreHoja();
