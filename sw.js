@@ -1,5 +1,5 @@
 /* M1M0NEY — service worker: la app entera cabe en la cache, asi funciona sin conexion. */
-const CACHE = "m1m0ney-v6";
+const CACHE = "m1m0ney-v7";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./favicon-64.png"];
 
 self.addEventListener("install", (e) => {
@@ -9,7 +9,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("m1m0ney-") && k !== CACHE).map((k) => caches.delete(k))))   // solo las de la v1: la v2 usa «m1m0ney2-»
       .then(() => self.clients.claim())
   );
 });
