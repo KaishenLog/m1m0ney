@@ -757,7 +757,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.0.0";
+var APP_VERSION = "2.0.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -4409,7 +4409,8 @@ Object.assign(ACC_EXTRA, {
 
 /* =========================================================================
    M1M0NEY 2 · Entrada cinemática «Gravedad» con dial (pantalla 14)
-   Solo la primera vez, tras una actualización o el día de un logro. Un toque la salta.
+   Cada vez que se entra en la app (decisión de Joan, 24 nov 2026): al abrirla y al volver tras 5 minutos fuera.
+   Un toque la salta. No sale con «reducir movimiento».
    Las partículas son tus familias: el dial muestra tu reparto real.
    ========================================================================= */
 
@@ -4422,7 +4423,7 @@ function motivoCinematica() {
   if (S.settings.entradaVista !== APP_VERSION) return "version";
   var hoy = hoyISO();
   try { if (localStorage.getItem("m1m0ney2.logroDia") === hoy && localStorage.getItem("m1m0ney2.cineLogro") !== hoy) return "logro"; } catch (e) {}
-  return null;
+  return "entrada";
 }
 /* Reparto para el dial: hasta 4 familias reales; sin datos, un dial neutro sin etiquetas. */
 function familiasDial() {
@@ -4469,7 +4470,19 @@ function htmlCine() {
     '<span class="s"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" style="overflow:visible"><circle class="pulso glow" cx="0" cy="0" r="9.5" fill="none" stroke="var(--accent)" stroke-width="3"/></svg></span>' +
     slot("N", 4.22) + slot("E", 4.28) + slot("Y", 4.34) + '</div></div><span class="skip">Toca para saltar</span>';
 }
+/* Al volver a la app tras un rato fuera también se entra: la cinemática vuelve a sonar (si no hay cerrojo que abrir antes). */
+var _fueraDesde = null, CINE_VUELTA_MIN = 5;
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) { _fueraDesde = Date.now(); return; }
+  var fuera = _fueraDesde && Date.now() - _fueraDesde >= CINE_VUELTA_MIN * 60000; _fueraDesde = null;
+  if (!fuera || !S || !S.onboarded || document.getElementById("cine") || !$("#flujo").hidden) return;
+  if (typeof _cerrado !== "undefined" && _cerrado) { _cinePendiente = true; return; }
+  var m = motivoCinematica(); if (m) entradaCine(m, function () { pintar(true); });
+});
+var _cinePendiente = false;
+function cineTrasAbrir() { if (!_cinePendiente) return; _cinePendiente = false; var m = motivoCinematica(); if (m && S && S.onboarded) entradaCine(m, function () { pintar(true); }); }
 function entradaCine(motivo, alTerminar) {
+  if (document.getElementById("cine")) return;
   var c = document.createElement("div"); c.id = "cine"; c.className = "cn"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "M1M0NEY");
   c.innerHTML = htmlCine();
   document.body.appendChild(c);
@@ -4555,6 +4568,7 @@ function cerrar() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); vibrar("exito");
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado");
+    setTimeout(cineTrasAbrir, 420);
   }
   function bio() {
     pedirBiometria(conf.bio).then(abrir, function () { modo = "bio"; pintarC("No se ha reconocido. Prueba otra vez o usa el PIN"); });
@@ -5505,6 +5519,7 @@ function arrancar() {
   $(".carga-cielo").style.backgroundImage = fondoCielo(franja());
   var conLlave = !!cerrojoConf();
   var motivo = conLlave ? null : motivoCinematica();
+  if (conLlave) _cinePendiente = true; /* con cerrojo, la entrada suena al abrirlo */
   var mostrar = function () {
     $("#app").hidden = false;
     if (!S) { S = estadoVacio(); }
