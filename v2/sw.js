@@ -1,6 +1,6 @@
 /* M1M0NEY 2 — service worker: la app entera en caché, para que funcione sin conexión.
    Solo toca sus propias cachés («m1m0ney2-…»): la v1 vive en el mismo dominio. */
-const CACHE = "m1m0ney2-v6";
+const CACHE = "m1m0ney2-v7";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../icon-180.png", "../icon-192.png", "../icon-512.png", "../icon-maskable-512.png", "../favicon-64.png"];
 
 self.addEventListener("install", (e) => {
