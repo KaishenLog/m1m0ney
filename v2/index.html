@@ -880,7 +880,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.5";
+var APP_VERSION = "2.2.6";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -3401,7 +3401,7 @@ VISTAS.ajustes = function () {
   var html = bloque("Tú", '<div class="panel lista">' +
     item("nombre", "corazon", "Cómo te llamo", S.settings.nombre ? esc(S.settings.nombre) : "Para saludarte por tu nombre") +
     item("fondo", "globo", "Fondo y hora", lugar + " · " + (S.settings.zona ? "hora de " + esc(nombreZona(S.settings.zona)) : "hora del móvil")) +
-    '<button class="ajuste" data-a="sonidoEntrada">' + insignia("rayo", "circulo", 7, 36) + '<span class="txt"><strong>Sonido de la entrada</strong><small>Suena con la animación al abrir. En iPhone, tras el primer toque y sin el modo silencio</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.sonidoEntrada !== false) + '"><span class="pista"></span></span></button>' +
+    '<button class="ajuste" data-a="sonidoEntrada">' + insignia("rayo", "circulo", 7, 36) + '<span class="txt"><strong>Sonido de la entrada</strong><small>Suena con la animación cuando el móvil lo permite. En iPhone, al volver a la app sin cerrarla y sin el modo silencio</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.sonidoEntrada !== false) + '"><span class="pista"></span></span></button>' +
     '<button class="ajuste" data-a="vibracion">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Vibración</strong><small>En momentos con motivo. En iPhone, un toque suave (iOS 18+, no oficial)</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.vibracion !== false) + '"><span class="pista"></span></span></button>' +
     '<button class="ajuste" data-a="movimiento">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Reducir animaciones</strong><small>También la entrada y los momentos de logro</small></span><span class="interruptor" role="switch" aria-checked="' + !!S.settings.reducirMovimiento + '"><span class="pista"></span></span></button>' + "</div>");
   html += bloque("Mi estructura", '<div class="panel lista">' +
@@ -5573,14 +5573,12 @@ function reproducirEntrada(A) {
   };
 }
 
-/* ---------- La entrada completa: (toque) → animación con sonido y tacto → cerrojo ----------
-   Decisión de Joan (25 nov 2026): Face ID / huella DESPUÉS de la animación, no antes.
-   En iPhone una web solo puede sonar y vibrar después de un toque: si el sonido está activado y aún no se ha
-   tocado la app, primero sale «Toca para entrar». Con cerrojo, la animación no enseña tu reparto real. */
-function necesitaToque() {
-  if (!sonidoEntradaActivo() || !(navigator.maxTouchPoints > 0)) return false;
-  var a = contextoAudio(); return !!a && a.state !== "running";
-}
+/* ---------- La entrada completa: logo 1,5 s → animación con sonido y tacto → cerrojo con Face ID solo ----------
+   Decisiones de Joan (25 nov 2026): Face ID / huella DESPUÉS de la animación y sin tener que tocar nada.
+   Con cerrojo, la animación no enseña tu reparto real. */
+/* Decisión de Joan (25 nov): sin «Toca para entrar». Solo los 1,5 s del logo. En iPhone, sin un toque previo
+   el sonido no puede sonar al abrir la app; sí suena al volver a ella sin haberla cerrado. */
+function necesitaToque() { return false; }
 /* Pantalla de carga: fondo negro y el logo en el centro (como cualquier app al abrirse). Si hace falta un toque
    para que la entrada suene y vibre, debajo del logo aparece «Toca para entrar»; si no, sigue sola. */
 var LOGO_M = '<div class="logo-m">M1M<span class="cero-m"></span>NEY</div>';
@@ -5726,9 +5724,24 @@ function cerrar(opciones) {
   function bio() {
     pedirBiometria(conf.bio).then(abrir, function () { modo = "bio"; pintarC("No se ha reconocido. Prueba otra vez o usa el PIN"); });
   }
-  /* Tras la animación se intenta Face ID / huella sin tocar. Si el móvil exige un toque, se queda el botón, sin mensaje de error. */
-  window._bioAuto = function () { if (conf.bio && modo === "bio" && _cerrado) pedirBiometria(conf.bio).then(abrir, function () {}); };
-  if (opciones && opciones.auto) setTimeout(window._bioAuto, 350);
+  /* Tras la animación, Face ID / huella saltan solos (iOS 17.4+ ya no exige tocar). Si el sistema aún no está listo
+     (la app recién abierta a veces no tiene el foco), se reintenta al recibirlo y un par de veces más, con calma.
+     Si al final no se puede, queda el botón y vale tocar en cualquier sitio; el motivo se guarda para poder verlo. */
+  var intentos = 0, enCurso = false;
+  window._bioAuto = function () {
+    if (!conf.bio || modo !== "bio" || !_cerrado || enCurso || intentos >= 3) return;
+    intentos++; enCurso = true;
+    try { window.focus(); } catch (e) {}
+    pedirBiometria(conf.bio).then(function (r) { enCurso = false; abrir(r); }, function (err) {
+      enCurso = false;
+      var nombre = (err && err.name) || "Error";
+      try { localStorage.setItem("m1m0ney2.bioAuto", nombre + " · " + new Date().toISOString().slice(0, 16)); } catch (e) {}
+      /* Cancelado por ti: no insistir. Si fue porque no tenía el foco o iba demasiado rápido, reintentar. */
+      if (nombre !== "AbortError" && intentos < 3 && _cerrado) setTimeout(window._bioAuto, intentos * 900);
+    });
+  };
+  window.addEventListener("focus", function () { if (_cerrado) window._bioAuto(); });
+  if (opciones && opciones.auto) setTimeout(window._bioAuto, 150);
   function tecla(k) {
     if (espera()) return;
     if (k === "bio") return bio();
@@ -5746,7 +5759,7 @@ function cerrar(opciones) {
   }
   c.onclick = function (e) {
     var b = e.target.closest("[data-c]");
-    if (!b) { if (modo === "bio" && conf.bio) bio(); return; } /* si el móvil pidió un toque, vale tocar en cualquier sitio */
+    if (!b) { if (modo === "bio" && conf.bio && !enCurso) bio(); return; } /* si el móvil pidió un toque, vale tocar en cualquier sitio */
     var a = b.dataset.c;
     if (a === "bio") return bio();
     if (a === "usarPin") { modo = "pin"; return pintarC(); }
