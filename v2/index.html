@@ -460,11 +460,6 @@ main { padding-bottom: calc(26px + var(--safe-b) + 64px + 40px); }
 .traza-linea { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traza 1.3s .2s var(--suave) forwards; }
 @keyframes traza { to { stroke-dashoffset: 0; } }
 .racha { text-align: center; color: var(--ink-2); margin: 4px 0 20px; font-size: 14px; }
-#capsula { position: fixed; z-index: 12; top: calc(var(--safe-t) + 10px); left: 50%; transform: translate(-50%, -140%); display: flex; align-items: baseline; gap: 10px; padding: 9px 16px; border-radius: 22px;
-  background: rgba(18,24,32,.72); border: 1px solid rgba(255,255,255,.16); -webkit-backdrop-filter: var(--vidrio); backdrop-filter: var(--vidrio); box-shadow: var(--shadow-1); transition: transform .5s var(--muelle); pointer-events: none; }
-#capsula.on { transform: translate(-50%, 0); }
-#capsula b { font: 600 16px var(--font-mono); letter-spacing: -.03em; } #capsula small { font: 500 12px var(--font-mono); }
-#capsula .k { font-size: 9.5px; }
 
 /* Estados vacíos con fantasmas punteados */
 .fantasmas { position: relative; height: 330px; margin-top: 8px; }
@@ -749,7 +744,7 @@ main { padding-bottom: calc(18px + var(--safe-b) + 64px + 36px); }
 #aviso { bottom: calc(18px + var(--safe-b) + 76px); }
 .herramientas { bottom: calc(18px + var(--safe-b) + 64px + 12px); }
 /* Tirar hacia abajo para añadir */
-#tirar { position: fixed; z-index: 13; left: 50%; top: calc(var(--safe-t) + 6px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+#tirar { position: fixed; z-index: 13; left: 50%; top: max(calc(var(--safe-t) + 6px), 60px); /* nunca bajo la cámara del iPhone */ display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
   --d: 0px; --k: 0; transform: translate(-50%, calc(var(--d) - 56px)); opacity: 0; transition: transform .45s var(--muelle), opacity .25s; }
 #tirar.on { transition: none; opacity: calc(.25 + var(--k) * .75); }
 #tirar .bola { width: 46px; height: 46px; border-radius: 23px; display: grid; place-items: center; color: #fff;
@@ -848,7 +843,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.1";
+var APP_VERSION = "2.2.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2625,7 +2620,7 @@ function montarTirar() {
   var y0 = null, d = 0, modo = null, oy = 0, sel = -1;
   var libre = function (e) {
     if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo")) return false;
-    if (e.target.closest(".item, input, textarea, select, .bandeja, .herramientas, .tabbar, #capsula")) return false;
+    if (e.target.closest(".item, input, textarea, select, .bandeja, .herramientas, .tabbar")) return false;
     if (ui.tab === "objetivos" && ui.herr === "dibujar") return false;
     return app.scrollTop <= 0;
   };
@@ -2878,7 +2873,7 @@ VISTAS.inicio = function () {
     if (r >= 2) html += '<p class="racha">🔥 <b class="num">' + r + "</b> meses seguidos haciendo tu foto mensual</p>";
   }
   if (!S.posiciones.length) html += vacioInicio();
-  return { cielo: cielo, cieloAlto: true, html: html, despues: function () { contarCifra(); montarCapsula(t.val, prev ? cambioEntre(S, prev, uc).total : null); } };
+  return { cielo: cielo, cieloAlto: true, html: html, despues: function () { contarCifra(); } };
 };
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
 function cifraPartida(c) {
@@ -2911,13 +2906,6 @@ function ultimosMovimientos(n) {
 function vacioInicio() {
   return '<div class="fantasmas bajos"><div class="fantasma linea" style="left:0;right:0;top:0;height:120px"><svg viewBox="0 0 320 100" preserveAspectRatio="none"><path d="M0 80 C60 70 90 40 150 50 S250 20 320 10" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="5 6"/></svg></div></div>' +
     '<div class="vacio-txt"><h3>Tu patrimonio, en un sitio</h3><p>Apunta qué tienes y dónde: una cuenta, un fondo, una cripto. Lo demás se calcula solo.</p><button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir lo primero</button></div>";
-}
-/* Cápsula: al bajar, la cifra se queda arriba en pequeño. */
-function montarCapsula(val, delta) {
-  var c = $("#capsula"); if (!c) { c = document.createElement("div"); c.id = "capsula"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); }
-  c.innerHTML = '<span class="k">Patrimonio</span><b class="num">' + eur(val) + "</b>" + (delta != null ? '<small class="num ' + sgn(delta) + '">' + eurS(delta) + "</small>" : "");
-  if (!window._capsulaOn) { window._capsulaOn = true; desplazador().addEventListener("scroll", function () { var cc = $("#capsula"); if (cc) cc.classList.toggle("on", ui.tab === "inicio" && desplazador().scrollTop > 230); }, { passive: true }); }
-  c.classList.toggle("on", desplazador().scrollTop > 230);
 }
 function fig(k, v, s, que, sinDesglose) {
   /* Si la cifra tiene desglose, tocarla enseña de dónde sale. */
