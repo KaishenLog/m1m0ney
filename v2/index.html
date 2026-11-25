@@ -848,7 +848,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.0";
+var APP_VERSION = "2.2.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1104,6 +1104,30 @@ function flujosDesde(S, corte, hasta, excluirId, corteFin) {
   return { inv: inv, delta: delta, realizado: realizado };
 }
 
+/* Participaciones de una posición en una fecha: las de la última foto más las que entraron y salieron
+   después con movimientos (compras, ventas, retiradas, traspasos). Sin foto con participaciones: la suma
+   de los movimientos, o las que pusiste en la ficha más los movimientos. null si la app no lo sabe. */
+function unidadesEn(S, posId, prev, fecha, excluirId) {
+  var antes = prev && prev.v[posId] && prev.v[posId].units != null ? prev.v[posId].units : null;
+  var cambio = 0, total = 0, hay = false;
+  S.movimientos.forEach(function (m) {
+    if (m.id === excluirId || (fecha && m.date > fecha)) return;
+    var d = 0;
+    if ((m.kind === "buy" || m.kind === "in") && m.posId === posId && m.units > 0) d = m.units;
+    else if ((m.kind === "sell" || m.kind === "out") && m.posId === posId && m.units > 0) d = -m.units;
+    else if (m.kind === "move") { if (m.posId === posId && m.units > 0) d += m.units; if (m.counterId === posId && m.unitsSrc > 0) d -= m.unitsSrc; }
+    if (!d) return;
+    hay = true; total += d;
+    if (esPosterior(m, prev)) cambio += d;
+  });
+  var r = function (x) { return Math.max(0, Math.round(x * 1e6) / 1e6); };
+  if (antes != null) return { unidades: r(antes + cambio), antes: antes, cambio: r(cambio + antes) - antes };
+  var p = porId(S.posiciones, posId);
+  if (p && p.units > 0) return { unidades: r(p.units + total), antes: p.units, cambio: total };
+  if (hay && total > 0) return { unidades: r(total), antes: 0, cambio: total };
+  return { unidades: null, antes: null, cambio: 0 };
+}
+
 /* Propuesta de un corte nuevo para una fecha: el aportado sale solo, el valor se sugiere. */
 function propuestaCorte(S, fecha) {
   var prev = cortePrevioA(S, fecha);
@@ -1119,10 +1143,13 @@ function propuestaCorte(S, fecha) {
     var inv = ant ? Math.max(0, ant.inv + flujo) : Math.max(0, fl[p.id] || 0);
     var rate = cambioActual(S, p.currency) || (ant && ant.rate) || 1;
     var natAnt = ant ? (ant.nat != null ? ant.nat : ant.val) : 0;
+    var ud = parado ? { unidades: null, cambio: 0 } : unidadesEn(S, p.id, prev, fecha);
+    /* Con participaciones y precio de la foto anterior, la sugerencia es participaciones de hoy × ese precio. */
+    var sug = ant ? natAnt + deBase(flujo, rate) : deBase(fl[p.id] || 0, rate);
+    if (ant && ant.unitPrice && ud.unidades > 0 && ud.cambio) sug = Math.round(ant.unitPrice * ud.unidades);
     return {
-      pos: p, parado: parado, anterior: ant, inv: inv, flujo: flujo, rate: rate,
-      natSugerido: ant ? natAnt + deBase(flujo, rate) : deBase(fl[p.id] || 0, rate),
-      unidades: ant && ant.units != null ? ant.units : (p.units || null)
+      pos: p, parado: parado, anterior: ant, inv: inv, flujo: flujo, rate: rate, natSugerido: sug,
+      unidades: ud.unidades, unidadesAntes: ud.antes, unidadesCambio: ud.cambio
     };
   });
 }
@@ -1142,6 +1169,7 @@ function construirCorte(S, fecha, entradas, opciones) {
     var fila = { val: val, inv: inv, nat: nat };
     if (r.pos.currency && r.pos.currency !== S.settings.base) { fila.rate = rate; fx[r.pos.currency] = rate; }
     if (e.units != null) fila.units = e.units;
+    else if (r.unidades != null && !r.parado) fila.units = r.unidades; /* las participaciones viajan de foto en foto aunque tecleases el total */
     if (e.unitPrice != null) fila.unitPrice = e.unitPrice;
     if (e.saltada && r.anterior) fila.stale = true;
     v[r.pos.id] = fila;
@@ -1267,21 +1295,31 @@ function costeMedio(S, posId, hasta, excluirId) {
    (la antigüedad se conserva); las participaciones que entran se reparten en proporción.
    Una posición que empezó con una foto (sin compra apuntada) arranca con un lote de esa foto. */
 function lotesTodos(S, hasta, excluirId) {
-  var L = {}, con = {};
+  var L = {};
   var ev = S.movimientos.filter(function (m) { return m.id !== excluirId && (!hasta || m.date <= hasta); }).slice().sort(ordenMovs);
-  ev.forEach(function (m) { if (m.units > 0) con[m.posId] = con[m.posId] ? (m.date < con[m.posId] ? m.date : con[m.posId]) : m.date; if (m.unitsSrc > 0 && m.counterId) con[m.counterId] = con[m.counterId] ? (m.date < con[m.counterId] ? m.date : con[m.counterId]) : m.date; });
-  /* lote inicial: primera foto con participaciones, si no hay movimientos con participaciones antes */
-  var semillas = [];
+  /* Lote inicial: lo que la primera foto con participaciones tiene y tus movimientos anteriores no explican
+     (lo que ya tenías al empezar). Es el lote más antiguo. */
+  var semillas = [], vistas = {};
   cortesOrdenados(S).forEach(function (c) {
     Object.keys(c.v).forEach(function (id) {
-      if (semillas.some(function (x) { return x.posId === id; }) || (hasta && c.date > hasta)) return;
-      var e = c.v[id]; if (!(e.units > 0) || !(e.inv > 0)) return;
-      if (con[id] && con[id] <= c.date) { semillas.push({ posId: id, nada: true }); return; }
-      semillas.push({ posId: id, date: c.date, u: e.units, c: e.inv, semilla: true });
+      if (vistas[id] || (hasta && c.date > hasta)) return;
+      var e = c.v[id]; if (!(e.units > 0)) return;
+      vistas[id] = true;
+      var u = 0, cst = 0, primera = c.date;
+      ev.forEach(function (m) {
+        if (esPosterior(m, c)) return;
+        var d = 0;
+        if ((m.kind === "buy" || m.kind === "in") && m.posId === id && m.units > 0) { d = m.units; cst += m.amount; }
+        else if ((m.kind === "sell" || m.kind === "out") && m.posId === id && m.units > 0) d = -m.units;
+        else if (m.kind === "move") { if (m.posId === id && m.units > 0) { d += m.units; cst += m.amount; } if (m.counterId === id && m.unitsSrc > 0) d -= m.unitsSrc; }
+        if (d) { u += d; if (m.date < primera) primera = m.date; }
+      });
+      var u0 = e.units - u; if (u0 <= 1e-9) return;
+      semillas.push({ posId: id, date: primera, u: u0, c: Math.max(0, (e.inv || 0) - cst), semilla: true });
     });
   });
-  semillas.filter(function (x) { return !x.nada; }).forEach(function (x) { ev.push(x); });
-  ev.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return (a.semilla ? 1 : 0) - (b.semilla ? 1 : 0); });
+  semillas.forEach(function (x) { ev.push(x); });
+  ev.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return (b.semilla ? 1 : 0) - (a.semilla ? 1 : 0); });
   function lista(id) { return L[id] || (L[id] = []); }
   function sacar(id, u) {
     var l = lista(id), fuera = [], resto = u;
@@ -1687,7 +1725,7 @@ if (typeof module !== "undefined") {
     flujosDesde: flujosDesde, propuestaCorte: propuestaCorte, construirCorte: construirCorte, totales: totales,
     impuestoLatente: impuestoLatente, agrupar: agrupar, cambioEntre: cambioEntre, costeMedio: costeMedio, lotes: lotes, costeFIFO: costeFIFO, gananciaExacta: gananciaExacta,
     gananciaPropuesta: gananciaPropuesta, gananciasRealizadas: gananciasRealizadas, borrarTipo: borrarTipo,
-    esRealizacion: esRealizacion, esTraspaso: esTraspaso, mesDeFoto: mesDeFoto, compensacionAhorro: compensacionAhorro, rendimientosEntre: rendimientosEntre, tocaActualizar: tocaActualizar, motivoPorRevisar: motivoPorRevisar, ultimaActualizacion: ultimaActualizacion, rendimientosAnio: rendimientosAnio, brutoIngreso: brutoIngreso, movimientosPendientes: movimientosPendientes, esPosterior: esPosterior, perdidasPendientes: perdidasPendientes, aniosConVentas: aniosConVentas, costeSaliente: costeSaliente,
+    esRealizacion: esRealizacion, esTraspaso: esTraspaso, mesDeFoto: mesDeFoto, compensacionAhorro: compensacionAhorro, rendimientosEntre: rendimientosEntre, tocaActualizar: tocaActualizar, unidadesEn: unidadesEn, motivoPorRevisar: motivoPorRevisar, ultimaActualizacion: ultimaActualizacion, rendimientosAnio: rendimientosAnio, brutoIngreso: brutoIngreso, movimientosPendientes: movimientosPendientes, esPosterior: esPosterior, perdidasPendientes: perdidasPendientes, aniosConVentas: aniosConVentas, costeSaliente: costeSaliente,
     borrarFamilia: borrarFamilia, reglasHuerfanas: reglasHuerfanas, desdeV1: desdeV1, compararConV1: compararConV1,
     sanear: sanear, racha: racha, parseUnidades: parseUnidades, fechaLocal: fechaLocal, loProximo: loProximo, perfilEn: perfilEn, dinero: dinero, uid: uid, aBase: aBase
   };
@@ -2881,9 +2919,9 @@ function montarCapsula(val, delta) {
   if (!window._capsulaOn) { window._capsulaOn = true; desplazador().addEventListener("scroll", function () { var cc = $("#capsula"); if (cc) cc.classList.toggle("on", ui.tab === "inicio" && desplazador().scrollTop > 230); }, { passive: true }); }
   c.classList.toggle("on", desplazador().scrollTop > 230);
 }
-function fig(k, v, s, que) {
+function fig(k, v, s, que, sinDesglose) {
   /* Si la cifra tiene desglose, tocarla enseña de dónde sale. */
-  var dv = que && DESGLOSES[que] ? '<button type="button" class="v cifra-toca" data-a="desglose:' + que + '" aria-label="De dónde sale ' + k + '">' + v + "</button>" : '<span class="v">' + v + "</span>";
+  var dv = que && DESGLOSES[que] && !sinDesglose ? '<button type="button" class="v cifra-toca" data-a="desglose:' + que + '" aria-label="De dónde sale ' + k + '">' + v + "</button>" : '<span class="v">' + v + "</span>";
   return '<div class="fig"><span class="k">' + k + "</span>" + dv + '<span class="s">' + s + "</span>" +
     (que ? '<button class="que" data-a="que:' + que + '" aria-label="¿Qué es ' + k + '?">' + icono("info", 15) + "</button>" : "") + "</div>";
 }
@@ -3515,8 +3553,10 @@ function hojaVerPos(id) {
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
     (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + "</div></div>";
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
-  if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado") +
-    fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio") + "</div>";
+  if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado", true) +
+    fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
+  var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
+  if (udsP && udsP.unidades > 0) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos)" : "") + ".</p>";
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en el último corte: el valor es el del corte anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
@@ -5617,26 +5657,37 @@ function flujoCorte(soloIds) {
   }
   function pantallaPos() {
     var r = F.filas[F.i], p = r.pos, mon = p.currency || base(), prov = porId(S.proveedores, p.providerId);
-    var primero = !r.anterior, aport = F.fase === "aportado";
+    var primero = !r.anterior, aport = F.fase === "aportado", fUds = F.fase === "unidades";
     /* Posición nueva a la que ya le ha entrado dinero (un traspaso, una compra): no se puede «no tener». */
     var conEntradas = !r.anterior && r.inv > 0;
-    var conUnidades = !aport && r.unidades > 0;
+    var conUnidades = !aport && !fUds && porUnidad(r);
     var antNat = r.anterior ? (r.anterior.nat != null ? r.anterior.nat : r.anterior.val) : null;
-    var pregunta = aport ? "¿Cuánto has puesto en total" + (mon !== base() ? ", en " + base() : "") + "?" : conUnidades ? "Precio por unidad hoy" : primero ? "¿Cuánto vale hoy?" : "¿Cuánto vale ahora?";
+    var pregunta = fUds ? "¿Cuántas participaciones tienes?" : aport ? "¿Cuánto has puesto en total" + (mon !== base() ? ", en " + base() : "") + "?" : conUnidades ? "Precio por participación hoy" : primero ? "¿Cuánto vale hoy?" : "¿Cuánto vale ahora?";
+    /* Participaciones: las de la foto anterior más las de tus movimientos desde entonces. */
+    var lineaUds = conUnidades ? '<div class="anterior uds">' + (r.unidadesCambio && r.unidadesAntes != null ?
+        'Participaciones: <span class="num">' + numTexto(r.unidadesAntes) + " " + (r.unidadesCambio > 0 ? "+ " : "− ") + numTexto(Math.abs(r.unidadesCambio)) + " = " + numTexto(r.unidades) + "</span> <small>por tus movimientos</small>" :
+        'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button> · <button type="button" class="textlink" data-f="modoTotal">Escribir el total</button></div>' :
+      (!aport && !fUds && r.unidades > 0 ? '<div class="anterior uds">Participaciones: <span class="num">' + numTexto(r.unidades) + '</span> · <button type="button" class="textlink" data-f="modoTotal">Escribir el precio</button></div>' : "");
     var ref = aport ? '<div class="anterior">Lo que pagaste o metiste, sumado. Vale hoy <span class="num">' + dinero(F.entradas[p.id].nat, mon, 2) + "</span></div>" :
       antNat != null ? '<div class="anterior">Antes: <span class="num">' + dinero(antNat, mon, 2) + "</span>" + (r.flujo ? ' · desde entonces <span class="num">' + eurS(r.flujo, 2) + "</span>" : "") + "</div>" :
       conEntradas ? '<div class="anterior">Primera vez que la apuntas. Le han entrado <span class="num">' + dinero(r.natSugerido, mon, 2) + "</span></div>" : '<div class="anterior">Primera vez que la apuntas</div>';
-    var acciones = aport ? '<button class="btn" data-f="igualValor">Lo mismo que vale</button><button class="btn prim" data-f="sig">Siguiente</button>' :
+    var acciones = fUds ? '<button class="btn" data-f="udsCancelar">Dejarlas</button><button class="btn prim" data-f="sig">Siguiente</button>' : aport ? '<button class="btn" data-f="igualValor">Lo mismo que vale</button><button class="btn prim" data-f="sig">Siguiente</button>' :
       (r.anterior ? '<button class="btn" data-f="igual">Igual que antes</button>' : conEntradas ? '<button class="btn" data-f="sugerido">Lo que entró</button>' : '<button class="btn" data-f="saltar">No la tengo aún</button>') + '<button class="btn prim" data-f="sig">Siguiente</button>';
     return cab((F.i + (aport ? 0.5 : 0)) / F.filas.length) + '<div class="flujo-cuerpo"><div class="paso corte-pos' + (F.atras ? " atras" : "") + '">' +
       identidadPos(p).replace('width:40px;height:40px', 'width:64px;height:64px').replace(/width="40" height="40"/, 'width="64" height="64"') +
       "<h3>" + esc(p.name) + '</h3><div class="donde">' + esc([prov && prov.nombre, mon !== base() ? "en " + mon : null].filter(Boolean).join(" · ") || (tipoDe(S, p) || {}).nombre || "") + "</div>" +
       '<div class="k" style="margin-top:22px">' + pregunta + "</div>" +
-      '<div class="pantalla-num" id="pantalla">' + pantallaTxt(aport ? base() : mon) + "</div>" + ref + '<div class="convertido" id="conv">' + convTxt(r, mon, conUnidades) + "</div>" +
+      '<div class="pantalla-num" id="pantalla">' + (fUds ? pantallaUds() : pantallaTxt(aport ? base() : mon)) + "</div>" + (fUds ? '<div class="anterior">Las que te dice tu banco o bróker hoy</div>' : ref + lineaUds) + '<div class="convertido" id="conv">' + convTxt(r, mon, conUnidades) + "</div>" +
       '<div class="teclado">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"].map(function (k) {
         return '<button type="button" data-f="k:' + k + '" aria-label="' + (k === "⌫" ? "Borrar" : k) + '">' + k + "</button>";
       }).join("") + '</div><div class="acciones-corte">' + acciones + "</div>" +
       (r.anterior ? '<div style="text-align:center;margin-top:10px"><button class="textlink" data-f="saltar">Saltar por ahora</button></div>' : "") + "</div></div>";
+  }
+  /* Con participaciones se teclea el precio de una; «Escribir el total» deja teclear lo que vale todo (las participaciones se guardan igual). */
+  function porUnidad(r) { return r.unidades > 0 && !r.modoTotal; }
+  function pantallaUds() {
+    var s2 = F.buf || "0", ent = s2.split(",")[0].replace(/\B(?=(\d{3})+(?!\d))/g, "."), dec = s2.indexOf(",") >= 0 ? "," + s2.split(",")[1] : "";
+    return '<span class="' + (F.buf ? "" : "quiet") + '">' + ent + dec + '</span><span class="cursor"></span> <span class="quiet" style="font-size:.4em">part.</span>';
   }
   function pantallaTxt(mon) {
     var s = F.buf || "0";
@@ -5711,13 +5762,13 @@ function flujoCorte(soloIds) {
     var r = F.filas[F.i]; if (!r) return;
     var e = F.entradas[r.pos.id];
     if (F.fase === "aportado") F.buf = e && e.inv != null ? centTexto(e.inv).replace(/\./g, "") : "";
-    else if (e && !e.saltada) F.buf = r.unidades > 0 && e.unitPrice != null ? centTexto(e.unitPrice).replace(/\./g, "") : centTexto(e.nat).replace(/\./g, "");
+    else if (e && !e.saltada) F.buf = porUnidad(r) && e.unitPrice != null ? centTexto(e.unitPrice).replace(/\./g, "") : centTexto(e.nat).replace(/\./g, "");
     else F.buf = "";
   }
   function guardarActual(nat) {
     var r = F.filas[F.i], mon = r.pos.currency || base();
     var e = { nat: nat, rate: mon !== base() ? (F.fx[mon] || cambioActual(S, mon)) : undefined };
-    if (r.unidades > 0 && F.fase === "valor" && F.buf) { e.unitPrice = aCent(F.buf); e.units = r.unidades; e.nat = Math.round(e.unitPrice * r.unidades); }
+    if (porUnidad(r) && F.fase === "valor" && F.buf) { e.unitPrice = aCent(F.buf); e.units = r.unidades; e.nat = Math.round(e.unitPrice * r.unidades); }
     F.entradas[r.pos.id] = Object.assign(F.entradas[r.pos.id] || {}, e, { saltada: false });
   }
   function avanzar() {
@@ -5759,6 +5810,7 @@ function flujoCorte(soloIds) {
       guardar(); cargarFilas(); F.i = 0; prefijar(); return pintarF();
     }
     if (a === "incluirTodas") { F.todas = true; cargarFilas(); return pintarF(); }
+    if (a === "atras" && F.fase === "unidades") return accion("udsCancelar");
     if (a === "atras") {
       F.atras = true;
       if (F.fase === "aportado") { F.fase = "valor"; prefijar(); return pintarF(); }
@@ -5767,12 +5819,20 @@ function flujoCorte(soloIds) {
     }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     var r = F.filas[F.i];
-    if (a === "igual") { var ant = r.anterior.nat != null ? r.anterior.nat : r.anterior.val; F.buf = r.unidades > 0 && r.anterior.unitPrice ? centTexto(r.anterior.unitPrice).replace(/\./g, "") : centTexto(ant).replace(/\./g, ""); guardarActual(r.unidades > 0 && r.anterior.unitPrice ? null : ant); return avanzar(); }
+    if (a === "igual") { var ant = r.anterior.nat != null ? r.anterior.nat : r.anterior.val; F.buf = porUnidad(r) && r.anterior.unitPrice ? centTexto(r.anterior.unitPrice).replace(/\./g, "") : centTexto(ant).replace(/\./g, ""); guardarActual(porUnidad(r) && r.anterior.unitPrice ? null : ant); return avanzar(); }
     if (a === "igualValor") { F.entradas[r.pos.id].inv = aBase(F.entradas[r.pos.id].nat, F.entradas[r.pos.id].rate || 1); F.fase = "valor"; F.i++; prefijar(); return pintarF(); }
     if (a === "saltar") { F.entradas[r.pos.id] = { saltada: true }; F.fase = "valor"; F.i++; prefijar(); return pintarF(); }
     if (a === "sugerido") {
       F.buf = centTexto(r.natSugerido).replace(/\./g, ""); guardarActual(r.natSugerido);
       F.entradas[r.pos.id].inv = r.inv; return avanzar();
+    }
+    if (a === "modoTotal") { r.modoTotal = !r.modoTotal; F.buf = ""; delete (F.entradas[r.pos.id] || {}).unitPrice; return pintarF(); }
+    if (a === "uds") { F.fase = "unidades"; F.bufValor = F.buf; F.buf = numTexto(r.unidades).replace(/\./g, ""); return pintarF(); }
+    if (a === "udsCancelar") { F.fase = "valor"; F.buf = F.bufValor || ""; return pintarF(); }
+    if (a === "sig" && F.fase === "unidades") {
+      var u = parseUnidades(F.buf || "0");
+      if (u > 0) { r.unidades = u; r.unidadesCambio = 0; r.unidadesAntes = null; F.entradas[r.pos.id] = Object.assign(F.entradas[r.pos.id] || {}, { units: u }); }
+      F.fase = "valor"; F.buf = F.bufValor || ""; return pintarF();
     }
     if (a === "sig") {
       if (F.fase === "aportado") {
@@ -5803,10 +5863,11 @@ function flujoCorte(soloIds) {
     vibrar("ligero");
     if (k === "⌫") F.buf = F.buf.slice(0, -1);
     else if (k === ",") { if (F.buf.indexOf(",") < 0) F.buf = (F.buf || "0") + ","; }
-    else { var dec = F.buf.split(",")[1]; if (dec && dec.length >= 2) return; if (F.buf.replace(",", "").length >= 11) return; F.buf = (F.buf === "0" ? "" : F.buf) + k; }
+    else { var dec = F.buf.split(",")[1]; if (dec && dec.length >= (F.fase === "unidades" ? 6 : 2)) return; if (F.buf.replace(",", "").length >= 13) return; F.buf = (F.buf === "0" ? "" : F.buf) + k; }
     var r = F.filas[F.i], mon = r.pos.currency || base();
-    $("#pantalla").innerHTML = pantallaTxt(F.fase === "aportado" ? base() : mon);
-    $("#conv").textContent = convTxt(r, mon, F.fase === "valor" && r.unidades > 0);
+    $("#pantalla").innerHTML = F.fase === "unidades" ? pantallaUds() : pantallaTxt(F.fase === "aportado" ? base() : mon);
+    if (F.fase === "unidades") return;
+    $("#conv").textContent = convTxt(r, mon, F.fase === "valor" && porUnidad(r));
   }
   function cambio(e) { if (e.target.name === "fecha" && e.target.value) { F.fecha = e.target.value; cargarFilas(); } }
   /* Teclado físico y gestos */
