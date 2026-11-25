@@ -880,7 +880,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.6";
+var APP_VERSION = "2.2.7";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -3402,7 +3402,7 @@ VISTAS.ajustes = function () {
     item("nombre", "corazon", "Cómo te llamo", S.settings.nombre ? esc(S.settings.nombre) : "Para saludarte por tu nombre") +
     item("fondo", "globo", "Fondo y hora", lugar + " · " + (S.settings.zona ? "hora de " + esc(nombreZona(S.settings.zona)) : "hora del móvil")) +
     '<button class="ajuste" data-a="sonidoEntrada">' + insignia("rayo", "circulo", 7, 36) + '<span class="txt"><strong>Sonido de la entrada</strong><small>Suena con la animación cuando el móvil lo permite. En iPhone, al volver a la app sin cerrarla y sin el modo silencio</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.sonidoEntrada !== false) + '"><span class="pista"></span></span></button>' +
-    '<button class="ajuste" data-a="vibracion">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Vibración</strong><small>En momentos con motivo. En iPhone, un toque suave (iOS 18+, no oficial)</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.vibracion !== false) + '"><span class="pista"></span></span></button>' +
+    '<button class="ajuste" data-a="vibracion">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Vibración</strong><small>En momentos con motivo. En iPhone con iOS 26.5 o posterior, Apple ya no deja vibrar a una web: ahí no vibra</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.vibracion !== false) + '"><span class="pista"></span></span></button>' +
     '<button class="ajuste" data-a="movimiento">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Reducir animaciones</strong><small>También la entrada y los momentos de logro</small></span><span class="interruptor" role="switch" aria-checked="' + !!S.settings.reducirMovimiento + '"><span class="pista"></span></span></button>' + "</div>");
   html += bloque("Mi estructura", '<div class="panel lista">' +
     item("lista:familias", "planeta", "Familias", S.familias.length + " · qué es renta fija, variable…") +
@@ -5692,6 +5692,23 @@ function pedirBiometria(id) {
   return navigator.credentials.get({ publicKey: { challenge: azar(32), allowCredentials: [{ type: "public-key", id: deB64(id) }], userVerification: "required", timeout: 60000 } });
 }
 
+/* Registro de los intentos automáticos de Face ID / huella (solo en este móvil, para poder diagnosticar). */
+function bioAnotar(x) {
+  var l; try { l = JSON.parse(localStorage.getItem("m1m0ney2.bioAuto") || "[]"); } catch (e) { l = []; }
+  if (!Array.isArray(l)) l = [];
+  try {
+    x.t = new Date().toISOString().slice(0, 16).replace("T", " "); l.push(x);
+    localStorage.setItem("m1m0ney2.bioAuto", JSON.stringify(l.slice(-6)));
+  } catch (e) {}
+}
+function bioResumen() {
+  var l; try { l = JSON.parse(localStorage.getItem("m1m0ney2.bioAuto") || "[]"); } catch (e) { l = []; }
+  if (!Array.isArray(l) || !l.length) return "Aún no ha habido ningún intento";
+  var i = l.length - 1; while (i > 0 && l[i].n !== 1) i--;
+  var u = l[i], reint = l.length - 1 - i;
+  return (reint ? "Primer intento: " : "") + u.t + " · intento " + u.n + " · " + (u.err === "ok" ? "funcionó" : u.err + " en " + u.ms + " ms") + " · " + (u.vis ? "visible" : "oculta") + " · " + (u.foco ? "con foco" : "sin foco") + (reint ? " · " + reint + (reint === 1 ? " reintento" : " reintentos") + ", el último " + (l[l.length - 1].err === "ok" ? "funcionó" : l[l.length - 1].err) : "");
+}
+
 /* ---------- Pantalla de cerrojo ---------- */
 
 function cerrar(opciones) {
@@ -5727,15 +5744,20 @@ function cerrar(opciones) {
   /* Tras la animación, Face ID / huella saltan solos (iOS 17.4+ ya no exige tocar). Si el sistema aún no está listo
      (la app recién abierta a veces no tiene el foco), se reintenta al recibirlo y un par de veces más, con calma.
      Si al final no se puede, queda el botón y vale tocar en cualquier sitio; el motivo se guarda para poder verlo. */
-  var intentos = 0, enCurso = false;
+  var intentos = 0, enCurso = false, esperas = 0;
   window._bioAuto = function () {
     if (!conf.bio || modo !== "bio" || !_cerrado || enCurso || intentos >= 3) return;
+    /* Safari solo regala un intento sin toque por carga: no gastarlo si la app aún no está a la vista y con el foco. */
+    var foco = document.hasFocus ? document.hasFocus() : true, vis = document.visibilityState === "visible";
+    if ((!vis || !foco) && esperas < 12) { esperas++; return setTimeout(window._bioAuto, 150); }
     intentos++; enCurso = true;
     try { window.focus(); } catch (e) {}
-    pedirBiometria(conf.bio).then(function (r) { enCurso = false; abrir(r); }, function (err) {
+    var t0 = Date.now();
+    pedirBiometria(conf.bio).then(function (r) { enCurso = false; bioAnotar({ n: intentos, vis: vis, foco: foco, ms: Date.now() - t0, err: "ok" }); abrir(r); }, function (err) {
       enCurso = false;
-      var nombre = (err && err.name) || "Error";
-      try { localStorage.setItem("m1m0ney2.bioAuto", nombre + " · " + new Date().toISOString().slice(0, 16)); } catch (e) {}
+      var nombre = (err && err.name) || "Error", ms = Date.now() - t0;
+      bioAnotar({ n: intentos, vis: vis, foco: foco, ms: ms, err: nombre, msg: String((err && err.message) || "").slice(0, 120) });
+      if (_cerrado && modo === "bio") pintarC(ms < 400 && nombre === "NotAllowedError" ? "El móvil no ha dejado lanzar Face ID solo. Toca en cualquier sitio" : "No se ha reconocido. Toca para probar otra vez o usa el PIN");
       /* Cancelado por ti: no insistir. Si fue porque no tenía el foco o iba demasiado rápido, reintentar. */
       if (nombre !== "AbortError" && intentos < 3 && _cerrado) setTimeout(window._bioAuto, intentos * 900);
     });
@@ -5776,7 +5798,6 @@ function cerrar(opciones) {
     if (modo === "pin" && /^[0-9]$/.test(e.key)) tecla(e.key); else if (modo === "pin" && e.key === "Backspace") tecla("⌫");
   });
   pintarC();
-  /* Safari exige un toque para Face ID: por eso se muestra «Desbloquear» en vez de lanzarlo solo. */
 }
 
 /* Al pasar a segundo plano: la multitarea enseña el cielo, nunca tus cifras. Al volver tras los minutos elegidos, se cierra. */
@@ -5806,7 +5827,8 @@ function hojaCerrojo(cambiando) {
     else cuerpo += '<div class="panel lista">' +
       '<div class="fila"><span class="txt"><strong>PIN de 6 cifras</strong><small>Activo</small></span><button type="button" class="btn mini" data-h="cambiarPin">Cambiar</button></div>' +
       '<div class="fila"><span class="txt"><strong>Face ID o huella</strong><small>' + (conf.bio ? "Activo en este móvil" : hayBio ? "Disponible" : "Este navegador no lo ofrece") + "</small></span>" +
-      (conf.bio ? '<button type="button" class="btn mini" data-h="quitarBio">Quitar</button>' : hayBio ? '<button type="button" class="btn mini prim" data-h="bio">Activar</button>' : "") + "</div></div>" +
+      (conf.bio ? '<button type="button" class="btn mini" data-h="quitarBio">Quitar</button>' : hayBio ? '<button type="button" class="btn mini prim" data-h="bio">Activar</button>' : "") + "</div>" +
+      (conf.bio ? '<div class="fila"><span class="txt"><strong>Último Face ID automático</strong><small>' + esc(bioResumen()) + "</small></span></div>" : "") + "</div>" +
       campo("Cerrar tras", selector("minutos", [1, 5, 15, 60].map(function (m) { return { v: m, t: m === 60 ? "1 hora" : m + " min" }; }), conf.minutos || 5), "Sin usar la app. En la multitarea del móvil se ve el cielo, nunca tus cifras.") +
       '<div class="botonera"><button type="button" class="btn" data-h="probar">Cerrar ahora</button><button type="button" class="btn peligro" data-h="quitar">Quitar cerrojo</button></div>';
     abrirHoja("Cerrojo", cuerpo, {
