@@ -883,7 +883,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.8";
+var APP_VERSION = "2.2.9";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -5563,12 +5563,33 @@ function sonarEntrada(Aext) {
   if (!Aext && !sonidoEntradaActivo()) return null;
   var A = Aext || contextoAudio(); if (!A) return null;
   if (!Aext && A.state !== "running") {
-    /* Recién tocado: Safari aún está arrancando el audio. Suena en cuanto pueda (unas centésimas tarde). */
-    var cancel = false, stop = null;
-    A.resume().then(function () { if (!cancel && A.state === "running") stop = reproducirEntrada(A); }).catch(function () {});
+    /* El audio aún no está listo (app recién abierta, o iOS lo tenía en pausa al volver). Se intenta arrancar,
+       pero solo suena si llega a tiempo: nunca segundos después, descolocado de la animación
+       (antes, el primer toque en la app soltaba de golpe un sonido que se había quedado esperando). */
+    var cancel = false, stop = null, pedido = performance.now();
+    A.resume().then(function () {
+      if (!cancel && A.state === "running" && performance.now() - pedido < ENTRADA_TOLERANCIA) stop = reproducirEntrada(A);
+    }).catch(function () {});
+    setTimeout(function () { if (!stop) cancel = true; }, ENTRADA_TOLERANCIA);
     return function () { cancel = true; if (stop) stop(); };
   }
   return reproducirEntrada(A);
+}
+var ENTRADA_TOLERANCIA = 250, _bufs = null;
+/* Sala y ruido de la pieza, calculados una vez (durante el logo) para que el sonido arranque a la vez que la imagen. */
+function buffersEntrada(A) {
+  if (_bufs && _bufs.A === A) return _bufs;
+  var R = Math.random, n = Math.floor(A.sampleRate * 3.2), ir = A.createBuffer(2, n, A.sampleRate), pre = Math.floor(A.sampleRate * 0.02);
+  for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = pre; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - (i - pre) / (n - pre), 2.8); }
+  var bf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d2 = bf.getChannelData(0); for (var j = 0; j < d2.length; j++) d2[j] = R() * 2 - 1;
+  _bufs = { A: A, ir: ir, ruido: bf };
+  return _bufs;
+}
+function prepararAudio() {
+  if (!sonidoEntradaActivo()) return;
+  var A = contextoAudio(); if (!A) return;
+  try { buffersEntrada(A); } catch (e) {}
+  if (A.state !== "running") A.resume().catch(function () {});
 }
 /* La pieza, en re mayor (tonalidad cálida, como la app): crece, se ordena, golpea y se resuelve en calma. */
 function reproducirEntrada(A) {
@@ -5579,11 +5600,10 @@ function reproducirEntrada(A) {
   var comp = A.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.3;
   var lim = A.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
   bus.connect(comp); comp.connect(lim); lim.connect(A.destination);
-  var sala = A.createConvolver(), n = Math.floor(A.sampleRate * 3.2), ir = A.createBuffer(2, n, A.sampleRate), pre = Math.floor(A.sampleRate * 0.02);
-  for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = pre; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - (i - pre) / (n - pre), 2.8); }
-  sala.buffer = ir; var salaLp = A.createBiquadFilter(); salaLp.type = "lowpass"; salaLp.frequency.value = 5500;
+  var B = buffersEntrada(A), sala = A.createConvolver();
+  sala.buffer = B.ir; var salaLp = A.createBiquadFilter(); salaLp.type = "lowpass"; salaLp.frequency.value = 5500;
   var salaG = A.createGain(); salaG.gain.value = 0.42; sala.connect(salaLp); salaLp.connect(salaG); salaG.connect(bus);
-  var ruido = (function () { var bf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d2 = bf.getChannelData(0); for (var j = 0; j < d2.length; j++) d2[j] = R() * 2 - 1; return bf; })();
+  var ruido = B.ruido;
   var pan = function (v) { if (!A.createStereoPanner) return null; var p = A.createStereoPanner(); p.pan.value = v; return p; };
   /* salida de una voz: (paneo) → bus y, si se pide, a la sala */
   var salida = function (nodo, panV, envio) {
@@ -5663,6 +5683,7 @@ function pantallaLogo(ms, conToque, seguir) {
   var p = document.getElementById("puerta") || document.createElement("div");
   p.id = "puerta"; p.className = ""; p.innerHTML = LOGO_M + '<div class="pide-m"><span class="anillo-p"></span><span class="txt-p">Toca para entrar</span></div>';
   if (!p.parentNode) document.body.appendChild(p);
+  try { prepararAudio(); } catch (e) {}
   var salir = function () { p.classList.add("fuera"); setTimeout(function () { p.remove(); }, 450); };
   setTimeout(function () {
     if (!conToque) { seguir(); return salir(); }
