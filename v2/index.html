@@ -853,6 +853,9 @@ html.ios-reservado { --barra-b: 10px; }
 /* El cerrojo espera escondido detrás de la animación y aparece al terminar */
 #cerrojo.tras-cine { visibility: hidden; }
 
+/* Interruptor invisible para el pulso háptico en iPhone (ver vigilarHapticos). */
+.hap-sw { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0.001; z-index: 3; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
 </style>
 </head>
 <body>
@@ -880,7 +883,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.7";
+var APP_VERSION = "2.2.8";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1177,24 +1180,64 @@ function comprobarSaldo(S, x, excluirId) {
 /* Participaciones de una posición en una fecha: las de la última foto más las que entraron y salieron
    después con movimientos (compras, ventas, retiradas, traspasos). Sin foto con participaciones: la suma
    de los movimientos, o las que pusiste en la ficha más los movimientos. null si la app no lo sabe. */
+/* ---------- Participaciones conocidas o estimadas ----------
+   Hay movimientos con participaciones apuntadas y otros sin ellas. Para que FIFO no se rompa, un movimiento
+   sin participaciones en una posición que sí las lleva se estima con el precio por participación más cercano
+   (la foto o el movimiento con participaciones más próximo, mejor si es anterior). La siguiente foto con
+   participaciones lo reconcilia: lo pagado no cambia, solo cuántas participaciones tiene cada lote. */
+function contextoUds(S, excluirId) {
+  var precios = {}, lleva = {};
+  function anota(id, fecha, valor, u) { if (!id || !(u > 0) || !(valor > 0)) return; lleva[id] = true; (precios[id] = precios[id] || []).push([fecha, valor / u]); }
+  (S.cortes || []).forEach(function (c) { Object.keys(c.v || {}).forEach(function (id) { var e = c.v[id]; if (e && e.units > 0) { lleva[id] = true; anota(id, c.date, e.val, e.units); } }); });
+  S.movimientos.forEach(function (m) {
+    if (m.id === excluirId) return;
+    if (m.units > 0) anota(m.posId, m.date, m.amount, m.units);
+    if (m.kind === "move" && m.unitsSrc > 0) anota(m.counterId, m.date, m.amount, m.unitsSrc);
+  });
+  S.posiciones.forEach(function (p) { if (p.units > 0) lleva[p.id] = true; });
+  Object.keys(precios).forEach(function (id) { precios[id].sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }); });
+  var parado = {}; S.posiciones.forEach(function (p) { parado[p.id] = esParado(S, p); });
+  function precio(id, fecha) {
+    var l = precios[id]; if (!l || !l.length) return null;
+    var antes = null; for (var i = 0; i < l.length; i++) { if (l[i][0] <= fecha) antes = l[i][1]; else break; }
+    return antes != null ? antes : l[0][1];
+  }
+  /* Participaciones de un lado del movimiento: { u, est } (u = 0 si no se pueden conocer). */
+  function uds(m, lado) {
+    var id, u;
+    if (lado === "entra") { if (!(m.kind === "buy" || m.kind === "in" || m.kind === "move")) return { u: 0 }; id = m.posId; u = m.units; }
+    else if (m.kind === "move") { id = m.counterId; u = m.unitsSrc; }
+    else if (m.kind === "sell" || m.kind === "out") { id = m.posId; u = m.units; }
+    else return { u: 0 };
+    if (u > 0) return { u: u, est: false, id: id };
+    if (!id || !lleva[id] || parado[id] || !(m.amount > 0)) return { u: 0, id: id };
+    var pr = precio(id, m.date); if (!(pr > 0)) return { u: 0, id: id };
+    return { u: Math.round(m.amount / pr * 1e6) / 1e6, est: true, id: id };
+  }
+  return { uds: uds, lleva: lleva, precio: precio };
+}
+/* Cambio de participaciones de una posición por un movimiento: { d, est }. */
+function deltaUds(cx, m, id) {
+  var d = 0, est = false, a = cx.uds(m, "entra"), b = cx.uds(m, "sale");
+  if (a.id === id && a.u > 0) { d += a.u; est = est || a.est; }
+  if (b.id === id && b.u > 0) { d -= b.u; est = est || b.est; }
+  return { d: d, est: est };
+}
 function unidadesEn(S, posId, prev, fecha, excluirId) {
   var antes = prev && prev.v[posId] && prev.v[posId].units != null ? prev.v[posId].units : null;
-  var cambio = 0, total = 0, hay = false;
+  var cambio = 0, total = 0, hay = false, est = false, estDesde = false, cx = contextoUds(S, excluirId);
   S.movimientos.forEach(function (m) {
     if (m.id === excluirId || (fecha && m.date > fecha)) return;
-    var d = 0;
-    if ((m.kind === "buy" || m.kind === "in") && m.posId === posId && m.units > 0) d = m.units;
-    else if ((m.kind === "sell" || m.kind === "out") && m.posId === posId && m.units > 0) d = -m.units;
-    else if (m.kind === "move") { if (m.posId === posId && m.units > 0) d += m.units; if (m.counterId === posId && m.unitsSrc > 0) d -= m.unitsSrc; }
+    var x = deltaUds(cx, m, posId), d = x.d;
     if (!d) return;
-    hay = true; total += d;
-    if (esPosterior(m, prev)) cambio += d;
+    hay = true; total += d; if (x.est) est = true;
+    if (esPosterior(m, prev)) { cambio += d; if (x.est) estDesde = true; }
   });
   var r = function (x) { return Math.max(0, Math.round(x * 1e6) / 1e6); };
-  if (antes != null) return { unidades: r(antes + cambio), antes: antes, cambio: r(cambio + antes) - antes };
+  if (antes != null) return { unidades: r(antes + cambio), antes: antes, cambio: r(cambio + antes) - antes, estimadas: estDesde };
   var p = porId(S.posiciones, posId);
-  if (p && p.units > 0) return { unidades: r(p.units + total), antes: p.units, cambio: total };
-  if (hay && total > 0) return { unidades: r(total), antes: 0, cambio: total };
+  if (p && p.units > 0) return { unidades: r(p.units + total), antes: p.units, cambio: total, estimadas: est };
+  if (hay && total > 0) return { unidades: r(total), antes: 0, cambio: total, estimadas: est };
   return { unidades: null, antes: null, cambio: 0 };
 }
 
@@ -1236,7 +1279,7 @@ function propuestaCorte(S, fecha) {
     sug = Math.max(0, sug); /* ninguna posición vale menos de 0 */
     return {
       pos: p, parado: parado, anterior: ant, inv: inv, flujo: flujo, rate: rate, natSugerido: sug,
-      unidades: ud.unidades, unidadesAntes: ud.antes, unidadesCambio: ud.cambio
+      unidades: ud.unidades, unidadesAntes: ud.antes, unidadesCambio: ud.cambio, unidadesEstimadas: !!ud.estimadas
     };
   });
 }
@@ -1383,7 +1426,7 @@ function costeMedio(S, posId, hasta, excluirId) {
    (la antigüedad se conserva); las participaciones que entran se reparten en proporción.
    Una posición que empezó con una foto (sin compra apuntada) arranca con un lote de esa foto. */
 function lotesTodos(S, hasta, excluirId) {
-  var L = {};
+  var L = {}, cx = contextoUds(S, excluirId);
   var ev = S.movimientos.filter(function (m) { return m.id !== excluirId && (!hasta || m.date <= hasta); }).slice().sort(ordenMovs);
   /* Lote inicial: lo que la primera foto con participaciones tiene y tus movimientos anteriores no explican
      (lo que ya tenías al empezar). Es el lote más antiguo. */
@@ -1396,10 +1439,9 @@ function lotesTodos(S, hasta, excluirId) {
       var u = 0, cst = 0, primera = c.date;
       ev.forEach(function (m) {
         if (esPosterior(m, c)) return;
-        var d = 0;
-        if ((m.kind === "buy" || m.kind === "in") && m.posId === id && m.units > 0) { d = m.units; cst += m.amount; }
-        else if ((m.kind === "sell" || m.kind === "out") && m.posId === id && m.units > 0) d = -m.units;
-        else if (m.kind === "move") { if (m.posId === id && m.units > 0) { d += m.units; cst += m.amount; } if (m.counterId === id && m.unitsSrc > 0) d -= m.unitsSrc; }
+        var a = cx.uds(m, "entra"), b = cx.uds(m, "sale"), d = 0;
+        if (a.id === id && a.u > 0) { d += a.u; cst += m.amount; }
+        if (b.id === id && b.u > 0) d -= b.u;
         if (d) { u += d; if (m.date < primera) primera = m.date; }
       });
       var u0 = e.units - u; if (u0 <= 1e-9) return;
@@ -1417,9 +1459,7 @@ function lotesTodos(S, hasta, excluirId) {
       var tarde = 0; /* movimientos con fecha anterior a la foto pero apuntados después: la foto no los contaba */
       ev.forEach(function (m) {
         if (m.semilla || m.ajuste || m.date > c.date || !esPosterior(m, c)) return;
-        if ((m.kind === "buy" || m.kind === "in") && m.posId === id && m.units > 0) tarde += m.units;
-        else if ((m.kind === "sell" || m.kind === "out") && m.posId === id && m.units > 0) tarde -= m.units;
-        else if (m.kind === "move") { if (m.posId === id && m.units > 0) tarde += m.units; if (m.counterId === id && m.unitsSrc > 0) tarde -= m.unitsSrc; }
+        tarde += deltaUds(cx, m, id).d;
       });
       ev.push({ ajuste: true, posId: id, date: c.date, u: e.units + tarde });
     });
@@ -1444,17 +1484,18 @@ function lotesTodos(S, hasta, excluirId) {
       if (tot > 1e-9 && Math.abs(tot - m.u) > 1e-6) { var f = m.u / tot; l.forEach(function (x) { x.u *= f; }); }
       return;
     }
-    if ((m.kind === "buy" || m.kind === "in") && m.units > 0) lista(m.posId).push({ u: m.units, c: m.amount, d: m.date });
-    else if ((m.kind === "sell" || m.kind === "out") && m.units > 0) sacar(m.posId, m.units);
+    var ent = cx.uds(m, "entra"), sal = cx.uds(m, "sale");
+    if ((m.kind === "buy" || m.kind === "in") && ent.u > 0) lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
+    else if ((m.kind === "sell" || m.kind === "out") && sal.u > 0) sacar(m.posId, sal.u);
     else if (m.kind === "move") {
-      var salen = m.unitsSrc > 0 && m.counterId ? sacar(m.counterId, m.unitsSrc) : null;
-      if (m.units > 0) {
+      var salen = sal.u > 0 && m.counterId ? sacar(m.counterId, sal.u) : null;
+      if (ent.u > 0) {
         if (esTraspaso(S, m) && salen && salen.lotes.length && !salen.falta) {
           var tot = salen.lotes.reduce(function (a2, y) { return a2 + y.u; }, 0);
-          salen.lotes.forEach(function (y) { lista(m.posId).push({ u: m.units * y.u / tot, c: y.c, d: y.d }); });
+          salen.lotes.forEach(function (y) { lista(m.posId).push({ u: ent.u * y.u / tot, c: y.c, d: y.d, est: ent.est }); });
           lista(m.posId).sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : 0; });
-        } else if (esTraspaso(S, m)) lista(m.posId).push({ u: m.units, c: Math.max(0, m.amount - (m.gain || 0)), d: m.date });
-        else lista(m.posId).push({ u: m.units, c: m.amount, d: m.date });
+        } else if (esTraspaso(S, m)) lista(m.posId).push({ u: ent.u, c: Math.max(0, m.amount - (m.gain || 0)), d: m.date, est: ent.est });
+        else lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
       }
     }
   });
@@ -1476,6 +1517,10 @@ function gananciaPropuesta(S, posId, importe, unidades, fecha, excluirId) {
   if (unidades > 0) {
     var cf = costeFIFO(S, posId, unidades, fecha, excluirId);
     if (cf != null) return importe - cf;
+  } else if (importe > 0) {
+    /* Sin participaciones en una posición que sí las lleva: se estiman con el precio más cercano y se aplica FIFO. */
+    var cx = contextoUds(S, excluirId), pr = cx.lleva[posId] ? cx.precio(posId, fecha || hoyISO()) : null;
+    if (pr > 0) { var cfe = costeFIFO(S, posId, Math.round(importe / pr * 1e6) / 1e6, fecha, excluirId); if (cfe != null) return importe - cfe; }
   }
   var uc = cortePrevioA(S, fecha || hoyISO());
   var fl = flujosDesde(S, uc, fecha, excluirId).inv;
@@ -2827,10 +2872,14 @@ function pintar(animar) {
   cargarMiniaturas(main);
 }
 
-/* Tacto: vibración real en Android; en iPhone (iOS 18+), el toque de un interruptor nativo da un pulso háptico. No es oficial: si Apple lo quita, simplemente no vibra. */
+/* Tacto: vibración real en Android. En iPhone no hay API: el único pulso es el de un interruptor nativo.
+   Hasta iOS 26.4 bastaba con pulsarlo desde el código; desde iOS 26.5 solo vibra si es tu dedo el que lo toca.
+   Por eso, en iPhone, los botones con motivo (pestañas, teclados, interruptores, botón principal) llevan
+   encima un interruptor invisible: tu dedo lo toca, el móvil da el pulso y el toque pasa al botón de debajo. */
 var _hap = null, PULSOS = { ligero: 8, medio: 14, exito: [12, 70, 18], error: [30, 60, 30], logro: [15, 50, 15, 50, 40] };
 function vibrar(tipo) {
   if (!S || S.settings.vibracion === false) return;
+  if (performance.now() - _hapTocado < 700) return; /* ya vibró con tu dedo */
   var pat = PULSOS[tipo] || 10;
   if (navigator.vibrate) { try { if (navigator.vibrate(pat)) return; } catch (e) {} }
   if (!/iP(hone|od|ad)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
@@ -2842,6 +2891,34 @@ function vibrar(tipo) {
   var n = Array.isArray(pat) ? Math.ceil(pat.length / 2) : 1;
   _hap.click();
   for (var i = 1; i < n; i++) setTimeout(function () { _hap.click(); }, i * 110);
+}
+var _hapTocado = -1e9, HAP_SEL = "#tabbar button, .teclado button, .interruptor, .btn.prim";
+var esIOSHap = (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) && "switch" in document.createElement("input");
+function ponerHapticos() {
+  if (!esIOSHap || !S || S.settings.vibracion === false) { document.querySelectorAll(".hap-sw").forEach(function (x) { x.remove(); }); return; }
+  document.querySelectorAll(HAP_SEL).forEach(function (el) {
+    var tiene = el.querySelector(":scope > .hap-sw");
+    if (el.disabled) { if (tiene) tiene.remove(); return; }
+    if (tiene) return;
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    var i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); i.className = "hap-sw";
+    i.tabIndex = -1; i.setAttribute("aria-hidden", "true");
+    el.appendChild(i);
+  });
+}
+function vigilarHapticos() {
+  if (!esIOSHap) return;
+  /* El toque cae en el interruptor invisible: el móvil vibra, y el clic se entrega al botón de debajo (una sola vez). */
+  window.addEventListener("click", function (e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains("hap-sw")) return;
+    e.stopPropagation();
+    if (e.isTrusted) _hapTocado = performance.now();
+    var host = t.parentNode; if (host && host.click && !host.disabled) host.click();
+  }, true);
+  var pend = false;
+  new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; ponerHapticos(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  ponerHapticos();
 }
 function irA(tab, sub) {
   var cambia = ui.tab !== tab;
@@ -3402,7 +3479,7 @@ VISTAS.ajustes = function () {
     item("nombre", "corazon", "Cómo te llamo", S.settings.nombre ? esc(S.settings.nombre) : "Para saludarte por tu nombre") +
     item("fondo", "globo", "Fondo y hora", lugar + " · " + (S.settings.zona ? "hora de " + esc(nombreZona(S.settings.zona)) : "hora del móvil")) +
     '<button class="ajuste" data-a="sonidoEntrada">' + insignia("rayo", "circulo", 7, 36) + '<span class="txt"><strong>Sonido de la entrada</strong><small>Suena con la animación cuando el móvil lo permite. En iPhone, al volver a la app sin cerrarla y sin el modo silencio</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.sonidoEntrada !== false) + '"><span class="pista"></span></span></button>' +
-    '<button class="ajuste" data-a="vibracion">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Vibración</strong><small>En momentos con motivo. En iPhone con iOS 26.5 o posterior, Apple ya no deja vibrar a una web: ahí no vibra</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.vibracion !== false) + '"><span class="pista"></span></span></button>' +
+    '<button class="ajuste" data-a="vibracion">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Vibración</strong><small>En momentos con motivo. En iPhone, al tocar pestañas, teclados, interruptores y el botón principal</small></span><span class="interruptor" role="switch" aria-checked="' + (S.settings.vibracion !== false) + '"><span class="pista"></span></span></button>' +
     '<button class="ajuste" data-a="movimiento">' + insignia("rayo", "cuadrado", 0, 36) + '<span class="txt"><strong>Reducir animaciones</strong><small>También la entrada y los momentos de logro</small></span><span class="interruptor" role="switch" aria-checked="' + !!S.settings.reducirMovimiento + '"><span class="pista"></span></span></button>' + "</div>");
   html += bloque("Mi estructura", '<div class="panel lista">' +
     item("lista:familias", "planeta", "Familias", S.familias.length + " · qué es renta fija, variable…") +
@@ -3687,7 +3764,7 @@ function hojaVerPos(id) {
   if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado", true) +
     fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
   var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
-  if (udsP && udsP.unidades > 0) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos)" : "") + ".</p>";
+  if (udsP && udsP.unidades > 0) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en el último corte: el valor es el del corte anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
@@ -6033,7 +6110,7 @@ function flujoCorte(soloIds) {
     var pregunta = fUds ? "¿Cuántas participaciones tienes?" : aport ? "¿Cuánto has puesto en total" + (mon !== base() ? ", en " + base() : "") + "?" : conUnidades ? "Precio por participación hoy" : primero ? "¿Cuánto vale hoy?" : "¿Cuánto vale ahora?";
     /* Participaciones: las de la foto anterior más las de tus movimientos desde entonces. */
     var lineaUds = conUnidades ? '<div class="anterior uds">' + (r.unidadesCambio && r.unidadesAntes != null ?
-        'Participaciones: <span class="num">' + numTexto(r.unidadesAntes) + " " + (r.unidadesCambio > 0 ? "+ " : "− ") + numTexto(Math.abs(r.unidadesCambio)) + " = " + numTexto(r.unidades) + "</span> <small>por tus movimientos</small>" :
+        'Participaciones: <span class="num">' + numTexto(r.unidadesAntes) + " " + (r.unidadesCambio > 0 ? "+ " : "− ") + numTexto(Math.abs(r.unidadesCambio)) + " = " + numTexto(r.unidades) + "</span> <small>" + (r.unidadesEstimadas ? "≈ estimadas: algún movimiento no tenía participaciones. Corrígelas con lo que dice tu banco" : "por tus movimientos") + "</small>" :
         'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button> · <button type="button" class="textlink" data-f="modoTotal">Escribir el total</button></div>' :
       (!aport && !fUds && r.unidades > 0 ? '<div class="anterior uds">Participaciones: <span class="num">' + numTexto(r.unidades) + '</span> · <button type="button" class="textlink" data-f="modoTotal">Escribir el precio</button></div>' : "");
     var ref = aport ? '<div class="anterior">Lo que pagaste o metiste, sumado. Vale hoy <span class="num">' + dinero(F.entradas[p.id].nat, mon, 2) + "</span></div>" :
@@ -6890,7 +6967,7 @@ function arrancar() {
     if (S.onboarded && revisarLogros(S).length) guardar();
     if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes → Copia"); }, 1200);
   };
-  vigilarCerrojo();
+  vigilarCerrojo(); vigilarHapticos();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */
   mostrar();
 
