@@ -815,7 +815,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.0.2";
+var APP_VERSION = "2.0.3";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2280,7 +2280,9 @@ function montarTirar() {
     if (modo === "lista") { if (e.cancelable) e.preventDefault(); return marcar(y); }
     var dy = y - y0;
     if (dy <= 0 || app.scrollTop > 0) { if (d) cerrar(); y0 = dy <= 0 ? y0 : null; return; }
-    d = 120 * (1 - Math.exp(-dy / 140)); /* muelle: cuesta cada vez más, hasta que no da más */
+    /* Mientras se tira para el +, el fondo se queda quieto: sin el rebote nativo, solo baja el círculo. */
+    if (e.cancelable) e.preventDefault();
+    d = 120 * (1 - Math.exp(-dy / 140)); /* el círculo sí va con muelle: cuesta cada vez más, hasta que no da más */
     var k = Math.min(1, d / UMBRAL_TIRAR);
     ind.classList.add("on"); ind.style.setProperty("--d", d.toFixed(1) + "px"); ind.style.setProperty("--k", k.toFixed(3));
     if (k >= 1) { if (e.cancelable) e.preventDefault(); abrirLista(y); }
