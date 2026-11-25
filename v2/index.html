@@ -70,13 +70,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .ic { flex: none; }
 
 /* ---------- Pantalla de carga ---------- */
-#carga { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0a0f14;
+#carga { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #000;
   transition: opacity var(--t-lento) var(--suave); }
 #carga.fuera { opacity: 0; pointer-events: none; }
-.carga-cielo { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0;
-  animation: aparecer 900ms var(--suave) forwards; }
-.carga-marca { position: relative; color: #fff; font: 600 15px/1 var(--font-mono); letter-spacing: .5em; opacity: 0;
-  animation: aparecer 700ms 200ms var(--suave) forwards; text-shadow: 0 2px 20px rgba(0,0,0,.5); }
 @keyframes aparecer { to { opacity: 1; } }
 
 /* ---------- Cielo ---------- */
@@ -837,11 +833,30 @@ html.ios-reservado { --barra-b: 10px; }
 .con-unidad .unidad { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ink-3); font: 500 14px var(--font-mono); }
 .campo > span.con-unidad { font-size: inherit; font-weight: inherit; margin: 0; color: inherit; }
 .botones-col { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+/* Iconos del panel de abajo un poco más grandes */
+.tabbar button .ic { width: 26px; height: 26px; }
+.tabbar button { gap: 2px; }
+/* Carga y «Toca para entrar»: fondo negro y el logo en el centro exacto (la misma imagen en las dos, sin salto) */
+#puerta { position: fixed; inset: 0; z-index: 62; background: #000; transition: opacity .45s var(--suave); }
+#puerta.fuera { opacity: 0; pointer-events: none; }
+#puerta.pide { cursor: pointer; }
+.logo-m { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0;
+  font: 600 28px/1 var(--font-mono); letter-spacing: .3em; color: rgba(255,255,255,.94); white-space: nowrap; padding-left: .3em; }
+.cero-m { display: inline-block; flex: none; width: .62em; height: .62em; margin: 0 .3em 0 0; border: .12em solid var(--accent, #8fe3ff); border-radius: 50%; box-shadow: 0 0 14px var(--accent, #8fe3ff); }
+#carga .logo-m { animation: aparecer .35s var(--suave) both; opacity: 0; }
+.pide-m { position: fixed; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 18px; opacity: 0; transition: opacity .5s var(--suave); }
+#puerta.pide .pide-m { opacity: 1; }
+.anillo-p { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--accent, #8fe3ff); box-shadow: 0 0 22px rgba(143,227,255,.35); animation: latido 1.8s ease-in-out infinite; }
+.txt-p { font-size: 11.5px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.55); white-space: nowrap; }
+@keyframes latido { 0%, 100% { transform: scale(.9); opacity: .6; } 50% { transform: scale(1.06); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .anillo-p { animation: none; } }
+/* El cerrojo espera escondido detrás de la animación y aparece al terminar */
+#cerrojo.tras-cine { visibility: hidden; }
 
 </style>
 </head>
 <body>
-<div id="carga" aria-hidden="true"><div class="carga-cielo"></div><div class="carga-marca">M1M0NEY</div></div>
+<div id="carga" aria-hidden="true"><div class="logo-m">M1M<span class="cero-m"></span>NEY</div></div>
 <div id="fondo" aria-hidden="true"></div>
 <div id="app" hidden>
   <header class="cielo" id="cielo"></header>
@@ -865,7 +880,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.2.4";
+var APP_VERSION = "2.2.5";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1603,7 +1618,7 @@ function aniosConVentas(S) {
 
 /* ---------- Avisos y «lo próximo» ---------- */
 
-function diasDesdeUltimoCorte(S) { var u = ultimoCorte(S); return u ? diasEntre(u.date, hoyISO()) : null; }
+function diasDesdeUltimoCorte(S) { var u = ultimoCorte(S); return u ? Math.max(0, diasEntre(u.date, hoyISO())) : null; }
 function movimientosPendientes(S) { var u = ultimoCorte(S); return S.movimientos.filter(function (m) { return esPosterior(m, u); }); }
 
 /* Cada cuánto actualiza Joan una posición (cada mes por defecto). Las trimestrales y anuales
@@ -2795,7 +2810,7 @@ function pintar(animar) {
   aplicarTema();
   $("#tabbar").innerHTML = TABS.map(function (t) {
     return '<button type="button" data-a="tab:' + t.id + '" class="' + (ui.tab === t.id ? "on" : "") + '"' +
-      (ui.tab === t.id ? ' aria-current="page"' : "") + ">" + icono(t.ic, 22) + "<span>" + t.nombre + "</span></button>";
+      (ui.tab === t.id ? ' aria-current="page"' : "") + ">" + icono(t.ic, 26) + "<span>" + t.nombre + "</span></button>";
   }).join("");
   $("#fab").innerHTML = icono("mas", 26);
   var v = VISTAS[ui.tab]();
@@ -5406,8 +5421,8 @@ function motivoCinematica() {
   return "entrada";
 }
 /* Reparto para el dial: hasta 4 familias reales; sin datos, un dial neutro sin etiquetas. */
-function familiasDial() {
-  var uc = ultimoCorte(S);
+function familiasDial(privado) {
+  var uc = privado ? null : ultimoCorte(S); /* con cerrojo, antes de desbloquear no se enseña tu reparto real */
   var g = uc ? agrupar(S, uc, "familia").filter(function (x) { return x.val > 0; }) : [];
   if (!g.length) return { fam: [["#8fe3ff", 40, ""], ["#45c9c2", 25, ""], ["#c2a184", 20, ""], ["#e0aa2e", 15, ""]], etiquetas: false };
   var top = g.slice(0, 4), resto = g.slice(4).reduce(function (a, x) { return a + x.peso; }, 0);
@@ -5417,8 +5432,8 @@ function familiasDial() {
   fam.forEach(function (f) { f[1] = f[1] / suma * 100; });
   return { fam: fam, etiquetas: true };
 }
-function htmlCine() {
-  var CX = 195, CY = 422, D = familiasDial(), FAM = D.fam, semilla = 11;
+function htmlCine(privado) {
+  var CX = 195, CY = 422, D = familiasDial(privado), FAM = D.fam, semilla = 11;
   var rnd = function () { semilla = (semilla * 16807) % 2147483647; return (semilla - 1) / 2147483646; };
   var caida = function () { var a = rnd() * 2 * Math.PI, d = 190 + rnd() * 290; return [d * Math.cos(a), d * Math.sin(a) * 1.3, rnd() * 0.45]; };
   var bounds = [], acc = 0; FAM.forEach(function (f) { bounds.push(acc); acc += f[1]; });
@@ -5452,9 +5467,9 @@ function htmlCine() {
 }
 /* ---------- Sonido de la entrada ----------
    Original, sintetizado en el momento con Web Audio: ni archivos ni nada de fuera (funciona en modo avión).
-   Estilo cinematográfico: un zumbido grave que crece mientras las partículas se juntan, chispas metálicas al
-   formar el dial, un cristal al aparecer la lente, un barrido al encogerse, un silencio de tensión y el golpe
-   (grave + metal + cola larga) cuando cae el «1» de M1M0NEY. Va sincronizado con la animación (4,8 s).
+   En re mayor, como una pequeña pieza: colchón que crece y brillos mientras las partículas se juntan, acorde al
+   formarse el dial, campana al aparecer la lente, aliento hacia el golpe, silencio, golpe (grave + metal afinado)
+   cuando cae el «1» y el acorde que se queda flotando en calma mientras entra la app. Sincronizado (4,8 s).
    En iPhone: una web no puede sonar hasta que la tocas una vez, y el interruptor de silencio la calla. */
 var _audio = null;
 function contextoAudio() {
@@ -5470,93 +5485,170 @@ function sonidoEntradaActivo() { return !!(S && S.settings.sonidoEntrada !== fal
 function sonarEntrada(Aext) {
   if (!Aext && !sonidoEntradaActivo()) return null;
   var A = Aext || contextoAudio(); if (!A) return null;
-  if (!Aext && A.state !== "running") { A.resume().catch(function () {}); if (A.state !== "running") return null; }
-  var t0 = A.currentTime + 0.05;
-  var master = A.createGain(); master.gain.value = 0.7;
-  var comp = A.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
-  master.connect(comp); comp.connect(A.destination);
-  /* cola de sala: respuesta al impulso generada (ruido que se apaga en 2,6 s) */
-  var sala = A.createConvolver(), n = Math.floor(A.sampleRate * 2.6), ir = A.createBuffer(2, n, A.sampleRate);
-  for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
-  sala.buffer = ir; var salaG = A.createGain(); salaG.gain.value = 0.35; sala.connect(salaG); salaG.connect(master);
-  var ruido = (function () { var b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d2 = b.getChannelData(0); for (var j = 0; j < d2.length; j++) d2[j] = Math.random() * 2 - 1; return b; })();
-  var env = function (g, t, a, pico, r, fin) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pico, t + a); g.gain.exponentialRampToValueAtTime(fin || 0.0001, t + a + r); };
-  var conSala = function (nodo, seco) { nodo.connect(master); if (seco !== false) nodo.connect(sala); };
-  /* 1 · Zumbido grave que crece (0 – 3,1 s) */
-  [55, 55.4, 82.5].forEach(function (f, k) {
-    var o = A.createOscillator(), lp = A.createBiquadFilter(), g = A.createGain();
-    o.type = "sawtooth"; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.setValueAtTime(90, t0); lp.frequency.exponentialRampToValueAtTime(420, t0 + 3.0); lp.Q.value = 6;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(k === 2 ? 0.08 : 0.17, t0 + 2.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
-    o.connect(lp); lp.connect(g); conSala(g); o.start(t0); o.stop(t0 + 3.7);
+  if (!Aext && A.state !== "running") {
+    /* Recién tocado: Safari aún está arrancando el audio. Suena en cuanto pueda (unas centésimas tarde). */
+    var cancel = false, stop = null;
+    A.resume().then(function () { if (!cancel && A.state === "running") stop = reproducirEntrada(A); }).catch(function () {});
+    return function () { cancel = true; if (stop) stop(); };
+  }
+  return reproducirEntrada(A);
+}
+/* La pieza, en re mayor (tonalidad cálida, como la app): crece, se ordena, golpea y se resuelve en calma. */
+function reproducirEntrada(A) {
+  var t0 = A.currentTime + 0.05, R = Math.random;
+  var hz = { D1: 36.71, D2: 73.42, A2: 110, D3: 146.83, Fs3: 185, A3: 220, D4: 293.66, Fs4: 369.99, A4: 440, D5: 587.33, E5: 659.26, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66, E6: 1318.51 };
+  /* Mezcla: bus → compresor suave → limitador → salida. Reverb estéreo con pre-retardo y sin agudos chillones. */
+  var bus = A.createGain(); bus.gain.value = 0.9;
+  var comp = A.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.3;
+  var lim = A.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+  bus.connect(comp); comp.connect(lim); lim.connect(A.destination);
+  var sala = A.createConvolver(), n = Math.floor(A.sampleRate * 3.2), ir = A.createBuffer(2, n, A.sampleRate), pre = Math.floor(A.sampleRate * 0.02);
+  for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = pre; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - (i - pre) / (n - pre), 2.8); }
+  sala.buffer = ir; var salaLp = A.createBiquadFilter(); salaLp.type = "lowpass"; salaLp.frequency.value = 5500;
+  var salaG = A.createGain(); salaG.gain.value = 0.42; sala.connect(salaLp); salaLp.connect(salaG); salaG.connect(bus);
+  var ruido = (function () { var bf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d2 = bf.getChannelData(0); for (var j = 0; j < d2.length; j++) d2[j] = R() * 2 - 1; return bf; })();
+  var pan = function (v) { if (!A.createStereoPanner) return null; var p = A.createStereoPanner(); p.pan.value = v; return p; };
+  /* salida de una voz: (paneo) → bus y, si se pide, a la sala */
+  var salida = function (nodo, panV, envio) {
+    var p = panV ? pan(panV) : null, ult = nodo; if (p) { nodo.connect(p); ult = p; }
+    ult.connect(bus); if (envio) { var g = A.createGain(); g.gain.value = envio; ult.connect(g); g.connect(sala); }
+  };
+  var env = function (g, t, a, pico, r) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pico, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + r); };
+  var osc = function (tipo, f, det) { var o = A.createOscillator(); o.type = tipo; o.frequency.value = f; if (det) o.detune.value = det; return o; };
+
+  /* 1 · Colchón que crece mientras todo se junta (0 – 3,95 s), con el filtro abriéndose */
+  [["D2", -0.25], ["A2", 0.25], ["D3", -0.1], ["Fs3", 0.15]].forEach(function (v) {
+    var lp = A.createBiquadFilter(), g = A.createGain();
+    lp.type = "lowpass"; lp.Q.value = 0.8; lp.frequency.setValueAtTime(180, t0); lp.frequency.exponentialRampToValueAtTime(1700, t0 + 3.6);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.055, t0 + 2.9); g.gain.setValueAtTime(0.055, t0 + 3.85); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.97);
+    [-7, 7].forEach(function (det) { var o = osc("sawtooth", hz[v[0]], det); o.connect(lp); o.start(t0); o.stop(t0 + 4.0); });
+    lp.connect(g); salida(g, v[1], 0.5);
   });
-  /* 2 · Succión: ruido que sube de tono mientras las partículas se juntan (0,2 – 1,9 s) */
-  (function () { var r = A.createBufferSource(), bp = A.createBiquadFilter(), g = A.createGain(); r.buffer = ruido; r.loop = true;
-    bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(300, t0 + 0.2); bp.frequency.exponentialRampToValueAtTime(5200, t0 + 1.85);
-    g.gain.setValueAtTime(0.0001, t0 + 0.2); g.gain.exponentialRampToValueAtTime(0.16, t0 + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.0);
-    r.connect(bp); bp.connect(g); conSala(g); r.start(t0 + 0.2); r.stop(t0 + 2.1); })();
-  /* 3 · Chispas metálicas cuando las marcas se colocan en el dial (1,45 – 1,95 s) */
-  for (var c = 0; c < 9; c++) (function (k) {
-    var t = t0 + 1.45 + k * 0.055 + Math.random() * 0.02, o = A.createOscillator(), g = A.createGain();
-    o.type = "sine"; o.frequency.value = 2400 + Math.random() * 2600; env(g, t, 0.002, 0.035, 0.09);
-    o.connect(g); conSala(g); o.start(t); o.stop(t + 0.12);
-  })(c);
-  /* 4 · Cristal al aparecer la lente (2,05 s) */
-  [1046.5, 1568, 2637].forEach(function (f, k) { var t = t0 + 2.05, o = A.createOscillator(), g = A.createGain(); o.type = "sine"; o.frequency.value = f; env(g, t, 0.004, [0.07, 0.04, 0.02][k], 1.1); o.connect(g); conSala(g); o.start(t); o.stop(t + 1.2); });
-  /* 5 · Barrido hacia abajo al encogerse el gráfico (3,1 – 3,7 s) y silencio de tensión antes del golpe */
-  (function () { var r = A.createBufferSource(), bp = A.createBiquadFilter(), g = A.createGain(); r.buffer = ruido;
-    bp.type = "bandpass"; bp.Q.value = 2; bp.frequency.setValueAtTime(3800, t0 + 3.1); bp.frequency.exponentialRampToValueAtTime(220, t0 + 3.7);
-    g.gain.setValueAtTime(0.0001, t0 + 3.1); g.gain.exponentialRampToValueAtTime(0.24, t0 + 3.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.75);
-    r.connect(bp); bp.connect(g); conSala(g); r.start(t0 + 3.1); r.stop(t0 + 3.8); })();
-  /* 6 · El golpe al caer el «1» (4,03 s): grave que cae, metal inarmónico y estallido */
+  /* grave profundo que sube por debajo */
+  (function () { var o = osc("sine", hz.D1), g = A.createGain(); g.gain.setValueAtTime(0.0001, t0 + 0.4); g.gain.exponentialRampToValueAtTime(0.22, t0 + 3.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.96); o.connect(g); salida(g, 0, 0); o.start(t0 + 0.4); o.stop(t0 + 4); })();
+
+  /* 2 · Brillos: cada partícula, una nota de la escala pentatónica, repartidas a izquierda y derecha (0,3 – 1,9 s) */
+  var notas = [hz.D5, hz.E5, hz.Fs5, hz.A5, hz.B5, hz.D6];
+  for (var k = 0; k < 26; k++) (function (k) {
+    var x = k / 25, t = t0 + 0.3 + 1.55 * Math.pow(x, 0.7) + R() * 0.03, o = osc("sine", notas[Math.floor(R() * notas.length)]), g = A.createGain();
+    env(g, t, 0.003, 0.012 + 0.022 * x, 0.28); o.connect(g); salida(g, R() * 1.6 - 0.8, 0.6); o.start(t); o.stop(t + 0.35);
+  })(k);
+  /* 3 · El dial queda formado (1,9 s): un acorde pulsado, suave */
+  [hz.D4, hz.A4].forEach(function (f, k2) { var t = t0 + 1.9, o = osc("triangle", f), g = A.createGain(); env(g, t, 0.004, 0.05 - k2 * 0.015, 0.7); o.connect(g); salida(g, k2 ? 0.2 : -0.2, 0.4); o.start(t); o.stop(t + 0.8); });
+  /* 4 · Aparece la lente (2,05 s): campana de cristal */
+  [[hz.A5, 0.06], [hz.E6, 0.035], [hz.A5 * 2.76, 0.012]].forEach(function (p) { var t = t0 + 2.05, o = osc("sine", p[0]), g = A.createGain(); env(g, t, 0.003, p[1], 1.7); o.connect(g); salida(g, 0.1, 0.8); o.start(t); o.stop(t + 1.8); });
+  /* 5 · Se encoge el gráfico: aliento que crece hacia el golpe (3,1 – 3,95 s) y corte seco: un instante de silencio */
+  (function () { var r = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain(); r.buffer = ruido;
+    hp.type = "highpass"; hp.Q.value = 0.9; hp.frequency.setValueAtTime(500, t0 + 3.1); hp.frequency.exponentialRampToValueAtTime(7000, t0 + 3.93);
+    g.gain.setValueAtTime(0.0001, t0 + 3.1); g.gain.exponentialRampToValueAtTime(0.16, t0 + 3.92); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.96);
+    r.connect(hp); hp.connect(g); salida(g, 0, 0.3); r.start(t0 + 3.1); r.stop(t0 + 3.98); })();
+
+  /* 6 · El golpe al caer el «1» (4,03 s) */
   var T = t0 + 4.03;
-  (function () { var o = A.createOscillator(), sh = A.createWaveShaper(), g = A.createGain(), curva = new Float32Array(1024);
-    for (var q = 0; q < 1024; q++) { var x = q / 512 - 1; curva[q] = Math.tanh(2.6 * x); } sh.curve = curva;
-    o.type = "sine"; o.frequency.setValueAtTime(92, T); o.frequency.exponentialRampToValueAtTime(34, T + 0.9);
-    env(g, T, 0.006, 0.75, 1.6); o.connect(sh); sh.connect(g); conSala(g, false); o.start(T); o.stop(T + 1.8); })();
-  [196, 302.4, 471.8, 693.6, 1013].forEach(function (f, k) { var o = A.createOscillator(), g = A.createGain(); o.type = k ? "sine" : "triangle"; o.frequency.value = f;
-    env(g, T, 0.003, [0.16, 0.1, 0.08, 0.05, 0.035][k], 1.4 - k * 0.18); o.connect(g); conSala(g); o.start(T); o.stop(T + 1.5); });
-  (function () { var r = A.createBufferSource(), lp = A.createBiquadFilter(), g = A.createGain(); r.buffer = ruido; lp.type = "lowpass"; lp.frequency.setValueAtTime(5000, T); lp.frequency.exponentialRampToValueAtTime(300, T + 0.5);
-    env(g, T, 0.002, 0.35, 0.5); r.connect(lp); lp.connect(g); conSala(g); r.start(T); r.stop(T + 0.6); })();
-  /* 7 · Teclas digitales mientras entran las letras (4,1 – 4,34 s) */
-  [4.1, 4.16, 4.22, 4.28, 4.34].forEach(function (d) { var t = t0 + d, o = A.createOscillator(), hp = A.createBiquadFilter(), g = A.createGain();
-    o.type = "square"; o.frequency.value = 1760; hp.type = "highpass"; hp.frequency.value = 1200; env(g, t, 0.001, 0.025, 0.04);
-    o.connect(hp); hp.connect(g); g.connect(master); o.start(t); o.stop(t + 0.06); });
+  (function () { /* grave que cae, con un punto de saturación */
+    var o = osc("sine", 68), sh = A.createWaveShaper(), g = A.createGain(), curva = new Float32Array(1024);
+    for (var q = 0; q < 1024; q++) { var xx = q / 512 - 1; curva[q] = Math.tanh(2.2 * xx); } sh.curve = curva;
+    o.frequency.setValueAtTime(68, T); o.frequency.exponentialRampToValueAtTime(36, T + 0.7);
+    env(g, T, 0.004, 0.8, 1.5); o.connect(sh); sh.connect(g); salida(g, 0, 0.15); o.start(T); o.stop(T + 1.6); })();
+  /* metal afinado en re: notas del acorde con un pelo de desafinación, como una placa grande */
+  [[hz.D3, 1, 0.12, 2.0], [hz.A3, 1.003, 0.08, 1.6], [hz.D4, 0.997, 0.07, 1.4], [hz.Fs4, 1.006, 0.045, 1.1], [hz.D5, 1.011, 0.03, 0.8], [hz.D3 * 2.76, 1, 0.02, 0.6]].forEach(function (p, k3) {
+    var o = osc(k3 ? "sine" : "triangle", p[0] * p[1]), g = A.createGain(); env(g, T, 0.002, p[2], p[3]); o.connect(g); salida(g, (k3 % 2 ? 0.25 : -0.25), 0.9); o.start(T); o.stop(T + p[3] + 0.1);
+  });
+  (function () { /* chasquido inicial */ var r = A.createBufferSource(), bp = A.createBiquadFilter(), g = A.createGain(); r.buffer = ruido;
+    bp.type = "bandpass"; bp.frequency.value = 2400; bp.Q.value = 0.7; env(g, T, 0.001, 0.3, 0.07); r.connect(bp); bp.connect(g); salida(g, 0, 0.6); r.start(T); r.stop(T + 0.1); })();
+  /* 7 · Las letras entran de izquierda a derecha: toques digitales que van del oído izquierdo al derecho */
+  [4.1, 4.16, 4.22, 4.28, 4.34].forEach(function (dl, i2) { var t = t0 + dl, o = osc("sine", 2637), g = A.createGain(); env(g, t, 0.001, 0.022, 0.05); o.connect(g); salida(g, -0.6 + i2 * 0.3, 0.2); o.start(t); o.stop(t + 0.07); });
+  /* 8 · Resolución: el acorde de re mayor se queda flotando y se apaga en calma (4,1 – 7 s) */
+  (function () { var lp = A.createBiquadFilter(), g = A.createGain(); lp.type = "lowpass"; lp.frequency.value = 2200;
+    g.gain.setValueAtTime(0.0001, t0 + 4.1); g.gain.exponentialRampToValueAtTime(0.07, t0 + 4.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 7.0);
+    [[hz.D3, "triangle", -0.3], [hz.A3, "sine", 0.3], [hz.Fs4, "sine", -0.15], [hz.A4, "sine", 0.15]].forEach(function (v) {
+      var o = osc(v[1], v[0], R() * 6 - 3), pv = pan(v[2]); if (pv) { o.connect(pv); pv.connect(lp); } else o.connect(lp); o.start(t0 + 4.1); o.stop(t0 + 7.05); });
+    lp.connect(g); salida(g, 0, 0.7); })();
+
   /* Parar (al saltar la entrada): baja en 0,15 s y se desconecta */
   return function parar() {
     var ahora = A.currentTime;
-    try { master.gain.cancelScheduledValues(ahora); master.gain.setValueAtTime(master.gain.value, ahora); master.gain.exponentialRampToValueAtTime(0.0001, ahora + 0.15); } catch (e) {}
-    setTimeout(function () { try { comp.disconnect(); } catch (e) {} }, 250);
+    try { bus.gain.cancelScheduledValues(ahora); bus.gain.setValueAtTime(bus.gain.value, ahora); bus.gain.exponentialRampToValueAtTime(0.0001, ahora + 0.15); } catch (e) {}
+    setTimeout(function () { try { lim.disconnect(); } catch (e) {} }, 250);
   };
 }
 
-/* Al volver a la app tras un rato fuera también se entra: la cinemática vuelve a sonar (si no hay cerrojo que abrir antes). */
+/* ---------- La entrada completa: (toque) → animación con sonido y tacto → cerrojo ----------
+   Decisión de Joan (25 nov 2026): Face ID / huella DESPUÉS de la animación, no antes.
+   En iPhone una web solo puede sonar y vibrar después de un toque: si el sonido está activado y aún no se ha
+   tocado la app, primero sale «Toca para entrar». Con cerrojo, la animación no enseña tu reparto real. */
+function necesitaToque() {
+  if (!sonidoEntradaActivo() || !(navigator.maxTouchPoints > 0)) return false;
+  var a = contextoAudio(); return !!a && a.state !== "running";
+}
+/* Pantalla de carga: fondo negro y el logo en el centro (como cualquier app al abrirse). Si hace falta un toque
+   para que la entrada suene y vibre, debajo del logo aparece «Toca para entrar»; si no, sigue sola. */
+var LOGO_M = '<div class="logo-m">M1M<span class="cero-m"></span>NEY</div>';
+function pantallaLogo(ms, conToque, seguir) {
+  var p = document.getElementById("puerta") || document.createElement("div");
+  p.id = "puerta"; p.className = ""; p.innerHTML = LOGO_M + '<div class="pide-m"><span class="anillo-p"></span><span class="txt-p">Toca para entrar</span></div>';
+  if (!p.parentNode) document.body.appendChild(p);
+  var salir = function () { p.classList.add("fuera"); setTimeout(function () { p.remove(); }, 450); };
+  setTimeout(function () {
+    if (!conToque) { seguir(); return salir(); }
+    p.classList.add("pide"); p.setAttribute("role", "button"); p.setAttribute("aria-label", "Toca para entrar");
+    p.onclick = function () {
+      p.onclick = null;
+      var a = contextoAudio(); if (a && a.state !== "running") a.resume().catch(function () {});
+      vibrar("medio"); seguir(); salir();
+    };
+  }, Math.max(0, ms));
+}
+function secuenciaEntrada(motivo, alFinal, msLogo) {
+  var conLlave = !!cerrojoConf();
+  var fin = function () {
+    if (conLlave) {
+      var c = document.getElementById("cerrojo");
+      if (c && _cerrado) { c.classList.remove("tras-cine"); if (window._bioAuto) window._bioAuto(); }
+      else cerrar({ auto: true });
+    }
+    if (alFinal) alFinal();
+  };
+  var cine = function () { if (!motivo) return fin(); entradaCine(motivo, fin, { privado: conLlave }); };
+  pantallaLogo(msLogo == null ? 1500 : msLogo, !!motivo && necesitaToque(), cine);
+}
+/* Al volver a la app tras un rato fuera también se entra: animación y, después, el cerrojo. */
 var _fueraDesde = null, CINE_VUELTA_MIN = 5;
 document.addEventListener("visibilitychange", function () {
   if (document.hidden) { _fueraDesde = Date.now(); return; }
-  var fuera = _fueraDesde && Date.now() - _fueraDesde >= CINE_VUELTA_MIN * 60000; _fueraDesde = null;
-  if (!fuera || !S || !S.onboarded || document.getElementById("cine") || !$("#flujo").hidden) return;
-  if (typeof _cerrado !== "undefined" && _cerrado) { _cinePendiente = true; return; }
-  var m = motivoCinematica(); if (m) entradaCine(m, function () { pintar(true); });
+  var msFuera = _fueraDesde ? Date.now() - _fueraDesde : 0, fuera = msFuera >= CINE_VUELTA_MIN * 60000; _fueraDesde = null;
+  var conf = typeof cerrojoConf === "function" ? cerrojoConf() : null;
+  if (conf && msFuera > (conf.minutos || 5) * 60000) return; /* con cerrojo vencido la app se recarga: animación y Face ID solos */
+  if (!fuera || !S || !S.onboarded || document.getElementById("cine") || document.getElementById("puerta") || !$("#flujo").hidden) return;
+  setTimeout(function () { /* deja que el cerrojo se cierre primero; se esconde hasta que acabe la animación */
+    var m = motivoCinematica(); if (!m) return;
+    var c = document.getElementById("cerrojo"); if (c && typeof _cerrado !== "undefined" && _cerrado) c.classList.add("tras-cine");
+    secuenciaEntrada(m, function () { pintar(true); }, 1500);
+  }, 0);
 });
 var _cinePendiente = false;
 function cineTrasAbrir() { if (!_cinePendiente) return; _cinePendiente = false; var m = motivoCinematica(); if (m && S && S.onboarded) entradaCine(m, function () { pintar(true); }); }
-function entradaCine(motivo, alTerminar) {
+function entradaCine(motivo, alTerminar, opciones) {
+  opciones = opciones || {};
   if (document.getElementById("cine")) return;
   var c = document.createElement("div"); c.id = "cine"; c.className = "cn"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "M1M0NEY");
-  c.innerHTML = htmlCine();
+  c.innerHTML = htmlCine(opciones.privado);
   document.body.appendChild(c);
   document.body.classList.add("en-cine");
   var inicio = Date.now();
   var ajustar = function () { var k = Math.min(window.innerWidth / 390, window.innerHeight / 844) * 1.0; c.firstChild.style.transform = "translate(-50%,-50%) scale(" + Math.max(0.7, Math.min(1.6, k)) + ")"; };
   ajustar(); window.addEventListener("resize", ajustar);
   var hecho = false, t = setTimeout(salir, CINE_FIN), parar = sonarEntrada();
+  /* Tacto con motivo: cuando el dial se forma y en el golpe del «1» (en iPhone puede no notarse: iOS solo vibra justo al tocar). */
+  var golpes = [setTimeout(function () { vibrar("ligero"); }, 1900), setTimeout(function () { vibrar("logro"); }, 4030)];
   function salir() {
-    if (hecho) return; hecho = true; clearTimeout(t);
+    if (hecho) return; hecho = true; clearTimeout(t); golpes.forEach(clearTimeout);
     if (parar && Date.now() - inicio < CINE_FIN - 100) parar(); /* saltada: el sonido se corta; si termina sola, la cola suena hasta el final */
     S.settings.entradaVista = APP_VERSION;
     if (motivo === "logro") try { localStorage.setItem("m1m0ney2.cineLogro", hoyISO()); } catch (e) {}
     guardar();
-    c.classList.add("sale"); document.body.classList.remove("en-cine");
+    /* Con cerrojo, su fondo es el de la animación: no se ve la pantalla de inicio entre una y otro. */
+    c.classList.add("sale"); if (!opciones.privado) document.body.classList.remove("en-cine");
     window.removeEventListener("resize", ajustar);
     setTimeout(function () { c.remove(); }, 560);
     if (alTerminar) alTerminar();
@@ -5604,7 +5696,7 @@ function pedirBiometria(id) {
 
 /* ---------- Pantalla de cerrojo ---------- */
 
-function cerrar() {
+function cerrar(opciones) {
   var conf = cerrojoConf(); if (!conf || _cerrado) return;
   _cerrado = true;
   var c = document.getElementById("cerrojo") || document.createElement("div");
@@ -5628,12 +5720,15 @@ function cerrar() {
   function abrir() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); vibrar("exito");
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
-    document.body.classList.remove("tapado");
+    document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);
   }
   function bio() {
     pedirBiometria(conf.bio).then(abrir, function () { modo = "bio"; pintarC("No se ha reconocido. Prueba otra vez o usa el PIN"); });
   }
+  /* Tras la animación se intenta Face ID / huella sin tocar. Si el móvil exige un toque, se queda el botón, sin mensaje de error. */
+  window._bioAuto = function () { if (conf.bio && modo === "bio" && _cerrado) pedirBiometria(conf.bio).then(abrir, function () {}); };
+  if (opciones && opciones.auto) setTimeout(window._bioAuto, 350);
   function tecla(k) {
     if (espera()) return;
     if (k === "bio") return bio();
@@ -5650,7 +5745,8 @@ function cerrar() {
     });
   }
   c.onclick = function (e) {
-    var b = e.target.closest("[data-c]"); if (!b) return;
+    var b = e.target.closest("[data-c]");
+    if (!b) { if (modo === "bio" && conf.bio) bio(); return; } /* si el móvil pidió un toque, vale tocar en cualquier sitio */
     var a = b.dataset.c;
     if (a === "bio") return bio();
     if (a === "usarPin") { modo = "pin"; return pintarC(); }
@@ -5676,7 +5772,9 @@ function vigilarCerrojo() {
     var conf = cerrojoConf(); if (!conf) return;
     if (document.hidden) { _ocultaDesde = Date.now(); document.body.classList.add("tapado"); }
     else {
-      if (_ocultaDesde && Date.now() - _ocultaDesde > (conf.minutos || 5) * 60000) cerrar();
+      /* Se recarga la app en vez de cerrarla sin más: así, tras la animación, Face ID / huella se piden solos.
+         Safari deja pedirlos sin tocar una sola vez por cada carga de la página. */
+      if (_ocultaDesde && Date.now() - _ocultaDesde > (conf.minutos || 5) * 60000) { _ocultaDesde = null; location.reload(); return; }
       else if (!_cerrado) document.body.classList.remove("tapado");
       _ocultaDesde = null;
     }
@@ -6741,18 +6839,16 @@ function arrancar() {
 
   var carga = $("#carga"), frio = !sessionStorage.getItem("m1m0ney2.sesion");
   sessionStorage.setItem("m1m0ney2.sesion", "1");
-  $(".carga-cielo").style.backgroundImage = fondoCielo(franja());
+  /* Primero la animación (con «Toca para entrar» si hace falta para el sonido) y después el cerrojo. */
   var conLlave = !!cerrojoConf();
-  var motivo = conLlave ? null : motivoCinematica();
-  if (conLlave) _cinePendiente = true; /* con cerrojo, la entrada suena al abrirlo */
+  var motivo = motivoCinematica();
   var mostrar = function () {
     $("#app").hidden = false;
     if (!S) { S = estadoVacio(); }
     var seguir = function () { if (!S.onboarded) flujoBienvenida(); else pintar(true); };
-    if (motivo) { entradaCine(motivo, seguir); } else seguir();
-    carga.classList.add("fuera");
-    setTimeout(function () { carga.remove(); }, 400);
-    if (conLlave) cerrar();
+    /* 1,5 s de carga con el logo (desde que se abre la app) y luego la animación o, sin ella, el cerrojo. */
+    secuenciaEntrada(motivo, seguir, 1500 - (window.performance ? performance.now() : 0));
+    setTimeout(function () { carga.remove(); }, 50);
     /* Tras recargar ya no hay «Deshacer» posible: la copia interna de vaciar o restaurar sobra. */
     try { localStorage.removeItem(KEY_DESHACER); } catch (e) {}
     limpiarFotos();
@@ -6761,7 +6857,7 @@ function arrancar() {
   };
   vigilarCerrojo();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */
-  if (frio && !motivo && !(S && S.settings.reducirMovimiento)) setTimeout(mostrar, 250); else mostrar();
+  mostrar();
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(function () {});
