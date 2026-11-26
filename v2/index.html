@@ -397,7 +397,7 @@ main { padding-bottom: calc(26px + var(--safe-b) + 64px + 40px); }
 
 /* Hojas: cristal oscuro, como en el diseño */
 #velo { background: rgba(2,4,8,.55); }
-#hoja { left: 8px; right: 8px; bottom: 8px; border-radius: 32px; max-height: calc(100vh - 40px);
+#hoja { left: 8px; right: 8px; bottom: 8px; border-radius: 32px; max-height: calc(100vh - var(--safe-t) - 24px); max-height: calc(100dvh - var(--safe-t) - 24px);
   background: linear-gradient(160deg, rgba(30,38,50,.86), rgba(12,16,22,.9)); border: 1px solid rgba(255,255,255,.14);
   -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%); padding-bottom: calc(22px + var(--safe-b)); }
 .asa { background: rgba(255,255,255,.35); }
@@ -856,6 +856,10 @@ html.ios-reservado { --barra-b: 10px; }
 /* Interruptor invisible para el pulso háptico en iPhone (ver vigilarHapticos). */
 .hap-sw { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0.001; z-index: 3; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
+/* La cabecera de la hoja (título y cerrar) se queda arriba al desplazar: siempre a mano, nunca bajo la isla del iPhone. */
+.hoja-cab { position: sticky; top: -8px; z-index: 4; margin: 0 calc(-1 * var(--pad)) 14px; padding: 8px var(--pad) 10px;
+  background: linear-gradient(180deg, rgba(26,33,44,.98) 84%, rgba(26,33,44,0)); border-radius: 32px 32px 0 0; }
+
 </style>
 </head>
 <body>
@@ -883,7 +887,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.3.0";
+var APP_VERSION = "2.3.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
