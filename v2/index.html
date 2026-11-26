@@ -860,6 +860,14 @@ html.ios-reservado { --barra-b: 10px; }
 .hoja-cab { position: sticky; top: -8px; z-index: 4; margin: 0 calc(-1 * var(--pad)) 14px; padding: 8px var(--pad) 10px;
   background: linear-gradient(180deg, rgba(26,33,44,.98) 84%, rgba(26,33,44,0)); border-radius: 32px 32px 0 0; }
 
+/* Un texto largo sin espacios (una dirección web pegada) no ensancha la hoja ni la deja moverse de lado. */
+#hoja, #flujo { overflow-x: hidden; }
+#hoja :not(.num):not(input):not(textarea):not(select), #flujo :not(.num):not(input):not(textarea):not(select) { overflow-wrap: anywhere; }
+#hoja .txt, #flujo .txt { min-width: 0; }
+.logro-emoji { max-width: 100%; overflow: hidden; }
+.logro { overflow: hidden; }
+#hoja .chip, #flujo .chip { flex: 0 1 auto; max-width: 100%; }
+
 </style>
 </head>
 <body>
@@ -887,7 +895,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 2;
-var APP_VERSION = "2.3.1";
+var APP_VERSION = "2.3.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -926,7 +934,7 @@ function parseNum(v) {
   var s = String(v).trim().replace(/[\s€$£¥]|A\$|C\$|CHF/g, "");
   if (!s) return 0;
   /* Pegado en formato inglés («1,234.56»: coma antes del último punto): la coma es de miles. */
-  if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, "");
+  if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^-?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replace(/,/g, ""); /* «1,000,000»: dos o más grupos de miles */
   else if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
   /* «1.500» son mil quinientos; «0.085» es un decimal (nadie escribe miles empezando por 0). */
   else if (/^-?\d{1,3}(\.\d{3})+$/.test(s) && !/^-?0\./.test(s)) s = s.replace(/\./g, "");
@@ -1176,7 +1184,8 @@ function comprobarSaldo(S, x, excluirId) {
   var uds = x.kind === "move" ? x.unitsSrc : (x.kind === "sell" || x.kind === "out") ? x.units : null;
   if (uds > 0 && !esParado(S, p)) {
     var ud = unidadesEn(S2, origen, ultimoCorte(S2), hoyISO());
-    if (ud.unidades != null && uds > ud.unidades + 1e-6) return { posId: origen, pos: p, tipo: "participaciones", disponible: ud.unidades, pide: uds, falta: uds - ud.unidades };
+    /* Si parte de las participaciones son estimadas (algún movimiento no las tenía), la cifra de tu banco manda: no se bloquea. */
+    if (ud.unidades != null && !ud.estimadas && uds > ud.unidades + 1e-6) return { posId: origen, pos: p, tipo: "participaciones", disponible: ud.unidades, pide: uds, falta: uds - ud.unidades };
   }
   return null;
 }
@@ -1825,6 +1834,18 @@ function compararConV1(v1, S) {
 /* ---------- Validación y saneado al cargar ---------- */
 
 function sanear(S) {
+  if (!S || typeof S !== "object" || Array.isArray(S)) throw new Error("formato");
+  /* Listas y números con el tipo que toca: una copia dañada o editada a mano no puede dejar cifras como «0abc». */
+  var LISTAS = ["familias", "tipos", "proveedores", "posiciones", "cortes", "movimientos", "ingresos", "fuentes", "plantillas", "planes", "areas", "objetivos", "ideas", "trazos", "lienzo", "perfiles"];
+  LISTAS.forEach(function (k) { if (S[k] != null && !Array.isArray(S[k])) S[k] = []; if (Array.isArray(S[k])) S[k] = S[k].filter(function (x) { return x && typeof x === "object"; }); });
+  if (S.settings != null && (typeof S.settings !== "object" || Array.isArray(S.settings))) S.settings = null;
+  var num = function (v) { if (v == null || v === "") return v == null ? v : null; var n = typeof v === "number" ? v : Number(v); return isFinite(n) ? n : 0; };
+  (S.cortes || []).forEach(function (c) {
+    if (!c.v || typeof c.v !== "object") c.v = {};
+    Object.keys(c.v).forEach(function (id) { var e = c.v[id]; if (!e || typeof e !== "object") { delete c.v[id]; return; } ["val", "inv", "nat", "units", "unitPrice"].forEach(function (k) { if (k in e) e[k] = num(e[k]); }); });
+  });
+  (S.movimientos || []).forEach(function (m) { ["amount", "nat", "units", "unitsSrc", "gain", "tax"].forEach(function (k) { if (k in m) m[k] = num(m[k]); }); });
+  (S.ingresos || []).forEach(function (i) { ["net", "gross", "natNet", "ret"].forEach(function (k) { if (k in i) i[k] = num(i[k]); }); });
   /* 2.2: las fuentes de dividendos e intereses son rendimientos del ahorro (cuentan para Hacienda y como mercado). */
   (S && S.fuentes || []).forEach(function (f) { if (f.ahorro == null && /dividend|inter[eé]s|cup[oó]n/i.test(f.nombre || "")) f.ahorro = true; });
   var base = estadoVacio();
@@ -2970,7 +2991,8 @@ function vibrar(tipo) {
   if (!S || S.settings.vibracion === false) return;
   if (performance.now() - _hapTocado < 700) return; /* ya vibró con tu dedo */
   var pat = PULSOS[tipo] || 10;
-  if (navigator.vibrate) { try { if (navigator.vibrate(pat)) return; } catch (e) {} }
+  /* Android: sin un toque previo Chrome bloquea la vibración (y lo anota como error), así que ni se pide. */
+  if (navigator.vibrate) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; try { if (navigator.vibrate(pat)) return; } catch (e) {} }
   if (!/iP(hone|od|ad)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
   if (!_hap) {
     _hap = document.createElement("label"); _hap.setAttribute("aria-hidden", "true");
@@ -3004,6 +3026,10 @@ function vigilarHapticos() {
     if (e.isTrusted) _hapTocado = performance.now();
     var host = t.parentNode; if (host && host.click && !host.disabled) host.click();
   }, true);
+  /* Sus eventos input/change no son escritura tuya: no deben marcar la hoja como «sin guardar» ni recalcular nada. */
+  ["input", "change"].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (e.target && e.target.classList && e.target.classList.contains("hap-sw")) e.stopPropagation(); }, true);
+  });
   var pend = false;
   new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; ponerHapticos(); }); })
     .observe(document.body, { childList: true, subtree: true });
@@ -3678,7 +3704,8 @@ function abrirHoja(titulo, cuerpo, op) {
   h.scrollTop = 0;
   ponerUnidades(h);
   var form = h.querySelector("form");
-  form.onsubmit = function (e) { e.preventDefault(); if (op.alEnviar) op.alEnviar(leerForm(form), form); };
+  /* Un solo envío: si la hoja ya se está cerrando (o la ha sustituido otra), el segundo toque de un doble toque no guarda otra vez. */
+  form.onsubmit = function (e) { e.preventDefault(); if (hojaActual !== op || !h.classList.contains("on")) return; if (op.alEnviar) op.alEnviar(leerForm(form), form); };
   form.oninput = function (e) { if (op.alCambiar) op.alCambiar(e, form); };
   cargarMiniaturas(h);
   if (op.foco) { var f = h.querySelector(op.foco); if (f) setTimeout(function () { f.focus(); }, 280); }
@@ -3689,6 +3716,8 @@ function cerrarHoja() {
   hojaActual = null;
   setTimeout(function () { if (!hojaActual) { h.hidden = true; velo.hidden = true; h.innerHTML = ""; h.style.zIndex = ""; velo.style.zIndex = ""; } }, 260);
 }
+/* Guardar una edición buscando el registro por su id (no por el objeto: si los datos se recargaron con la hoja abierta, el objeto ya no es el mismo). */
+function reemplazarPorId(lista, id, x) { x.id = x.id || id; var i = lista.findIndex(function (y) { return y.id === id; }); if (i >= 0) lista[i] = x; else lista.push(x); }
 function leerForm(form) {
   var o = {};
   Array.prototype.forEach.call(form.elements, function (el) {
@@ -3799,13 +3828,13 @@ function hojaPosicion(p, borrador) {
     },
     alEnviar: function (f, form) {
       var x = Object.assign(d, leerPos(form));
-      if (!x.name.trim()) { form.querySelector('[name="name"]').focus(); return; }
+      if (!x.name.trim()) { form.querySelector('[name="name"]').focus(); return avisar("Ponle un nombre"); }
       if (!x.tipoId) { avisar("Elige un tipo, o crea uno"); return; }
       cerrarHoja();
       cambiar(function () {
         x.name = x.name.trim();
         if (nuevo) { x.id = uid("p"); x.createdAt = new Date().toISOString(); S.posiciones.push(x); }
-        else S.posiciones[S.posiciones.indexOf(p)] = x;
+        else reemplazarPorId(S.posiciones, p.id, x);
         if (x.currency !== base() && S.settings.monedas.indexOf(x.currency) < 0) S.settings.monedas.push(x.currency);
       }, nuevo ? "Posición añadida: " + x.name : "Guardado");
     }
@@ -3904,9 +3933,9 @@ function hojaTipo(t, alTerminar) {
       if (a === "borrar") return borrarConDestino("tipo", t);
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return;
+      if (!f.nombre.trim()) return avisar("Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), familiaId: f.familiaId || null, parado: !!f.parado, riesgo: Number(f.riesgo) || 3, regla: f.regla, icono: f.icono || "punto", forma: f.forma || "circulo", color: Number(f.color) || 0 });
-      if (nuevo) { x.id = uid("t"); S.tipos.push(x); } else S.tipos[S.tipos.indexOf(t)] = x;
+      if (nuevo) { x.id = uid("t"); S.tipos.push(x); } else reemplazarPorId(S.tipos, t.id, x);
       sanear(S); guardar();
       if (alTerminar) return alTerminar(x);
       cerrarHoja(); pintar(); hojaLista("tipos");
@@ -3921,9 +3950,9 @@ function hojaFamilia(fm, alTerminar) {
     foco: nuevo ? '[name="nombre"]' : null,
     alAccion: function (a) { if (a === "borrar") borrarConDestino("familia", fm); },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return;
+      if (!f.nombre.trim()) return avisar("Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), color: Number(f.color) || 0 });
-      if (nuevo) { x.id = uid("f"); S.familias.push(x); } else S.familias[S.familias.indexOf(fm)] = x;
+      if (nuevo) { x.id = uid("f"); S.familias.push(x); } else reemplazarPorId(S.familias, fm.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("familias");
     }
   });
@@ -3945,9 +3974,9 @@ function hojaProveedor(pr, alTerminar) {
       }
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return;
+      if (!f.nombre.trim()) return avisar("Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), clase: f.clase, color: Number(f.color) || 0 });
-      if (nuevo) { x.id = uid("pr"); S.proveedores.push(x); } else S.proveedores[S.proveedores.indexOf(pr)] = x;
+      if (nuevo) { x.id = uid("pr"); S.proveedores.push(x); } else reemplazarPorId(S.proveedores, pr.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("proveedores");
     }
   });
@@ -3964,9 +3993,9 @@ function hojaFuente(fu, alTerminar) {
       if (a === "borrar") { cerrarHoja(); cambiar(function () { S.fuentes = S.fuentes.filter(function (x) { return x !== fu; }); S.ingresos.forEach(function (i) { if (i.sourceId === fu.id) i.sourceId = null; }); }, "Fuente borrada: " + fu.nombre); }
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return;
+      if (!f.nombre.trim()) return avisar("Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), icono: f.icono || "ingreso", ahorro: !!f.ahorro });
-      if (nuevo) { x.id = uid("fi"); S.fuentes.push(x); } else S.fuentes[S.fuentes.indexOf(fu)] = x;
+      if (nuevo) { x.id = uid("fi"); S.fuentes.push(x); } else reemplazarPorId(S.fuentes, fu.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("fuentes");
     }
   });
@@ -4108,7 +4137,7 @@ function hojaMovimiento(kind, m, pre) {
       var rate = cambioActual(S, mon);
       if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
       var nat = aCent(f.amount);
-      if (!nat) { form.querySelector('[name="amount"]').focus(); return; }
+      if (!nat) { form.querySelector('[name="amount"]').focus(); return avisar(String(f.amount || "").trim() ? "No entiendo ese importe. Escríbelo así: 1.808,50" : "Escribe el importe"); }
       var x = Object.assign(d, { kind: d.kind, posId: f.posId, counterId: etiquetas[d.kind] ? (f.counterId || null) : null, amount: aBase(nat, rate || 1),
         currency: mon, nat: mon !== base() ? nat : null, date: f.date || hoyISO(), units: f.units ? parseUnidades(f.units) : null, note: (f.note || "").trim(),
         gain: null });
@@ -4196,7 +4225,7 @@ function hojaPlantilla(pl) {
     alEnviar: function (f) {
       var x = Object.assign(d, { nombre: f.nombre.trim(), posId: f.posId, counterId: f.counterId || null, amount: Math.max(0, aCent(f.amount)) });
       if (!x.amount) return avisar("Pon un importe");
-      if (nuevo) { x.id = uid("pl"); S.plantillas.push(x); } else S.plantillas[S.plantillas.indexOf(pl)] = x;
+      if (nuevo) { x.id = uid("pl"); S.plantillas.push(x); } else reemplazarPorId(S.plantillas, pl.id, x);
       guardar(); pintar(); hojaPlantillas();
     }
   });
@@ -4233,10 +4262,13 @@ function hojaIngreso(i, borrador) {
     alEnviar: function (f, form) {
       var mon = f.currency || base(), rate = cambioActual(S, mon);
       if (!rate) return avisar("Falta el cambio de " + mon);
-      var nat = aCent(f.net), ah = esFuenteAhorro(S, f.sourceId);
+      var nat = aCent(f.net), ah = esFuenteAhorro(S, f.sourceId), retP = f.ret ? parseNum(f.ret) : 0, bruto = f.gross ? aCent(f.gross) : null;
+      if (retP < 0 || retP >= 100) return avisar("La retención va de 0 a 99 %");
+      if (bruto != null && bruto < 0) return avisar("El bruto tiene que ser mayor que 0");
+      if (!nat && ah && bruto) nat = Math.round(bruto * (1 - retP / 100));
+      if (!nat) { form.querySelector(ah ? '[name="gross"]' : '[name="net"]').focus(); return avisar(ah ? "Escribe el bruto o lo que te llegó" : "Escribe cuánto te llegó"); }
       if (nat < 0) return avisar("El importe tiene que ser mayor que 0");
-      if (!nat && ah && f.gross) nat = Math.round(aCent(f.gross) * (1 - (f.ret ? parseNum(f.ret) : 0) / 100));
-      if (!nat) { form.querySelector(ah ? '[name="gross"]' : '[name="net"]').focus(); return; }
+      if (bruto != null && bruto > 0 && nat > bruto) return avisar("Lo que te llegó no puede ser más que el bruto");
       var x = Object.assign(d, { sourceId: f.sourceId || null, net: aBase(nat, rate), natNet: mon !== base() ? nat : null, currency: mon, date: f.date || hoyISO(),
         gross: f.gross ? Math.max(0, aBase(aCent(f.gross), rate)) : null, ret: f.ret ? parseNum(f.ret) : null, note: (f.note || "").trim() });
       if (ah && f.posId) x.posId = f.posId; else delete x.posId;
@@ -5345,7 +5377,7 @@ function analisisExtra(uc) {
     '<div class="partes tres">' + esc3.map(function (e) { return '<div><span class="k" style="color:' + e.c + '">' + e.n + " · " + numTexto(st.rentab[e.n]) + ' %</span><b class="num">' + eur(e.s[e.s.length - 1]) + "</b></div>"; }).join("") + "</div>" +
     '<p class="tiny">Si sigues metiendo ' + eur(Math.max(0, aport)) + " al mes (tu media del último año) y el conjunto rinde cada porcentaje. No tiene en cuenta impuestos ni inflación: es una orientación, no una previsión.</p></div>");
   html += bloque("Planificador", '<button type="button" class="panel fila plan-entrada" data-a="plan">' + insignia("grafica", "hexagono", 7, 44) + '<span class="txt"><strong>' + (S.planes.length ? "Tu plan de reparto" : "Dibuja el reparto al que quieres llegar") + "</strong><small>" +
-    (S.planes.length ? resumenPlan() : "La app calcula cuánto meter cada mes y en qué") + "</small></span>" + icono("adelante", 18, "chev") + "</button>");
+    (S.planes.length ? esc(resumenPlan()) : "La app calcula cuánto meter cada mes y en qué") + "</small></span>" + icono("adelante", 18, "chev") + "</button>");
   return html;
 }
 function resumenPlan() {
@@ -5971,6 +6003,14 @@ function bioResumen() {
   return (reint ? "Primer intento: " : "") + u.t + " · intento " + u.n + " · " + (u.err === "ok" ? "funcionó" : u.err + " en " + u.ms + " ms") + " · " + (u.vis ? "visible" : "oculta") + " · " + (u.foco ? "con foco" : "sin foco") + (reint ? " · " + reint + (reint === 1 ? " reintento" : " reintentos") + ", el último " + (l[l.length - 1].err === "ok" ? "funcionó" : l[l.length - 1].err) : "");
 }
 
+/* Con el cerrojo puesto, lo de detrás no existe para el teclado ni para VoiceOver: ni se lee ni se pulsa. */
+function inertesCerrojo(si) {
+  ["app", "tabbar", "hoja", "flujo", "velo", "fondo"].forEach(function (id) {
+    var el = document.getElementById(id); if (!el) return;
+    el.inert = !!si; if (si) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
+  });
+}
+
 /* ---------- Pantalla de cerrojo ---------- */
 
 function cerrar(opciones) {
@@ -5979,6 +6019,7 @@ function cerrar(opciones) {
   var c = document.getElementById("cerrojo") || document.createElement("div");
   c.id = "cerrojo"; c.setAttribute("role", "dialog"); c.setAttribute("aria-modal", "true"); c.setAttribute("aria-label", "App cerrada");
   document.body.appendChild(c);
+  inertesCerrojo(true);
   var pin = "", modo = conf.bio ? "bio" : "pin";
   function espera() { var h = Number(localStorage.getItem("m1m0ney2.cerrojoEspera") || 0); return Math.max(0, Math.ceil((h - Date.now()) / 1000)); }
   function pintarC(msg, mal) {
@@ -5995,7 +6036,7 @@ function cerrar(opciones) {
     if (w) setTimeout(function () { if (_cerrado && modo === "pin") pintarC(); }, 1000);
   }
   function abrir() {
-    _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); vibrar("exito");
+    _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); vibrar("exito"); inertesCerrojo(false);
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);
@@ -6024,7 +6065,7 @@ function cerrar(opciones) {
       if (nombre !== "AbortError" && intentos < 3 && _cerrado) setTimeout(window._bioAuto, intentos * 900);
     });
   };
-  window.addEventListener("focus", function () { if (_cerrado) window._bioAuto(); });
+  if (!window._bioFoco) { window._bioFoco = true; window.addEventListener("focus", function () { if (_cerrado && window._bioAuto) window._bioAuto(); }); }
   if (opciones && opciones.auto) setTimeout(window._bioAuto, 150);
   function tecla(k) {
     if (espera()) return;
@@ -6039,7 +6080,7 @@ function cerrar(opciones) {
       localStorage.setItem("m1m0ney2.cerrojoFallos", String(n)); pin = ""; vibrar("error");
       if (n >= 5) { localStorage.setItem("m1m0ney2.cerrojoEspera", String(Date.now() + 30000)); localStorage.setItem("m1m0ney2.cerrojoFallos", "0"); }
       pintarC(n >= 5 ? "" : "PIN incorrecto · " + (5 - n) + (5 - n === 1 ? " intento" : " intentos") + " antes de esperar", true);
-    });
+    }).catch(function () { pin = ""; pintarC("No se ha podido comprobar el PIN. Prueba otra vez", true); });
   }
   c.onclick = function (e) {
     var b = e.target.closest("[data-c]");
@@ -6725,7 +6766,7 @@ function recibirArchivo() {
       var j = JSON.parse(new TextDecoder().decode(b).replace(/^﻿/, ""));
       if (j && Array.isArray(j.positions) && Array.isArray(j.snapshots)) return previsualizarImport({ tipo: "v1", datos: j, nombre: f.name });
       throw new Error("formato");
-    }).catch(function (e) { avisar(/formato|JSON|posiciones/.test(String(e && e.message)) ? "Ese archivo no es una copia de M1M0NEY" : "No se ha podido leer: " + (e && e.message || "error")); });
+    }).catch(function () { avisar("Ese archivo está dañado o no es una copia de M1M0NEY. No he cambiado nada"); });
   };
   inp.click();
 }
@@ -6740,7 +6781,7 @@ function previsualizarImport(imp) {
       comprobacion = dif.length ? '<div class="nota mal">' + dif.length + " cortes no cuadran con la v1. No sigas y avísame.</div>" :
         '<div class="nota">Comprobado: los ' + N.cortes.length + " cortes dan el mismo patrimonio y aportado que en la v1, al céntimo.</div>";
     } else N = imp.datos;
-  } catch (e) { return avisar(e.message || "No se ha podido leer"); }
+  } catch (e) { return avisar("Ese archivo está dañado o no es una copia de M1M0NEY. No he cambiado nada"); }
   var t = totales(N, ultimoCorte(N));
   var hayDatos = S.posiciones.length || S.cortes.length;
   var masViejo = hayDatos && N.updatedAt && S.updatedAt && N.updatedAt < S.updatedAt;
