@@ -991,15 +991,73 @@ button.fig:active { transform: scale(.98); }
 html.ios-reservado #pie { height: 30px; }
 body.en-cine #pie { opacity: 0; }
 
+/* ===== 2.4 · Fase 3a: barra de 5 huecos con «+», rueda y Ajustes fuera de la barra [C1, A3] ===== */
+.tabbar button.on { background: rgba(243,245,248,.92); color: #10151C; opacity: 1; }
+html[data-tema="claro"] .tabbar button.on { background: rgba(14,19,26,.86); color: #F3F5F8; }
+.tabbar .mas { background: none !important; overflow: visible; }
+.tabbar .mas .mas-c { flex-shrink: 0; width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento);
+  box-shadow: 0 8px 20px -8px var(--acento); transition: transform var(--m-rueda) var(--c-salida), background-color var(--m-rueda); }
+.tabbar .mas .mas-c .ic { width: 26px; height: 26px; }
+.tabbar .mas:active .mas-c { transform: scale(.94); }
+.tabbar .mas.abierto .mas-c { transform: rotate(45deg); background: var(--sup-2); color: var(--tinta-1); box-shadow: var(--brillo); border: 1px solid var(--filete-2); }
+/* Rueda dentada de Ajustes (Inicio) y «‹ Inicio» (Ajustes): 44 px, cristal tintado sin desenfoque propio */
+.cielo { position: relative; }
+.cielo > .ir-ajustes { position: absolute; top: calc(var(--safe-t) + 8px); right: var(--pad); width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center;
+  background: var(--sup-1); border: 1px solid var(--filete); box-shadow: var(--brillo); color: var(--tinta-1); z-index: 2; }
+.ir-ajustes:active { transform: scale(.94); }
+.volver-inicio { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -6px 0 6px -6px; padding: 0 12px 0 6px; border-radius: 22px;
+  font: 600 1rem var(--f-texto); color: var(--tinta-1); background: none; }
+.volver-inicio .ic { width: 18px; height: 18px; }
+/* Rueda */
+#rueda-velo { position: fixed; inset: 0; z-index: 9; background: rgba(2,4,8,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity var(--m-rueda) var(--c-salida); }
+#rueda-velo.on { opacity: 1; }
+#rueda { position: fixed; inset: 0; z-index: 12; pointer-events: none; --cx: 50vw; --cy: 50vh; }
+#rueda.fija .rueda, #rueda.fija .rueda-sec, #rueda.fija .rueda-centro { pointer-events: auto; }
+#rueda .rueda { position: absolute; left: calc(var(--cx) - 140px); top: calc(var(--cy) - 140px); width: 280px; height: 280px; border-radius: 50%; }
+.rueda-sec { position: absolute; inset: 0; padding: 0; border: 0; background: none; color: var(--tinta-1); cursor: pointer; pointer-events: none;
+  transform-origin: 140px 140px; transform: scale(.42); opacity: 0;
+  transition: transform var(--m-rueda) var(--c-salida) calc(var(--i) * 30ms), opacity var(--m-rueda) var(--c-salida) calc(var(--i) * 30ms); -webkit-tap-highlight-color: transparent; }
+#rueda.on .rueda-sec { transform: scale(1); opacity: 1; }
+.rueda-sec .rs-fondo { position: absolute; inset: 0; width: 280px; height: 280px; overflow: visible; }
+.rueda-sec .rs-fondo path { fill: rgba(20,26,34,.62); stroke: rgba(255,255,255,.16); stroke-width: 2; transition: fill .12s; }
+html[data-tema="claro"] .rueda-sec .rs-fondo path { fill: rgba(255,255,255,.62); stroke: rgba(17,22,28,.12); }
+.rs-et { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.rs-et .ic { width: 24px; height: 24px; }
+.rs-et b { font: 600 14px/1.1 var(--f-texto); }
+.rs-punto { position: absolute; top: -2px; right: -8px; width: 8px; height: 8px; border-radius: 4px; background: var(--acento); box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
+#rueda.on .rueda-sec.on { transform: scale(1.04); transition-delay: 0s; }
+html #rueda .rueda-sec.on .rs-fondo path, html #rueda.fija .rueda-sec:active .rs-fondo path { fill: var(--acento); stroke: transparent; }
+.rueda-sec.on .rs-et, #rueda.fija .rueda-sec:active .rs-et { color: var(--sobre-acento); }
+#rueda.fija .rueda-sec:focus-visible { outline: none; }
+#rueda.fija .rueda-sec:focus-visible .rs-fondo path { stroke: var(--acento); stroke-width: 4; }
+.rueda-centro { position: absolute; left: 102px; top: 102px; width: 76px; height: 76px; border-radius: 38px; border: 1px solid var(--filete);
+  background: var(--sup-1); pointer-events: none; opacity: 0; transition: opacity var(--m-rueda); }
+#rueda.on .rueda-centro { opacity: 1; }
+.rueda-info, .rueda-tit { position: absolute; left: 16px; right: 16px; text-align: center; color: #F3F5F8; display: flex; flex-direction: column; gap: 3px; }
+.rueda-info { top: calc(var(--cy) + 152px); opacity: 0; transition: opacity .12s; }
+#rueda.con-info .rueda-info { opacity: 1; }
+.rueda-info b, .rueda-tit b { font: 600 1.0625rem/1.3 var(--f-texto); }
+.rueda-info small, .rueda-tit small { font: 500 .8125rem/1.3 var(--f-texto); color: rgba(243,245,248,.8); }
+.rueda-tit { top: calc(var(--cy) - 140px - 64px); opacity: 0; transition: opacity var(--m-rueda); }
+#rueda.fija.on .rueda-tit { opacity: 1; }
+#rueda.fija .rueda-info { display: none; }
+body.con-rueda #tirar { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .rueda-sec, .tabbar .mas .mas-c { transition: none; } }
+html[data-movimiento="reducido"] .rueda-sec, html[data-movimiento="reducido"] .tabbar .mas .mas-c { transition: none; }
+:root { --m-toque: 120ms; --m-cambio: 240ms; --m-pestana: 280ms; --m-rueda: 220ms; --m-hoja-entra: 420ms; --m-hoja-sale: 280ms; --m-cifra: 700ms; --m-progreso: 900ms; --m-logro: 900ms; }
+@media (prefers-reduced-motion: reduce) { :root { --m-cambio: 0ms; --m-pestana: 0ms; --m-rueda: 0ms; --m-hoja-entra: 120ms; --m-hoja-sale: 120ms; --m-cifra: 0ms; --m-progreso: 0ms; --m-logro: 0ms; } }
+.cielo > .ir-ajustes ~ .saludo, .cielo > .ir-ajustes ~ .hola { padding-right: 52px; }
+
 </style>
 </head>
 <body>
 <div id="carga" aria-hidden="true"><div class="logo-m">M1M<span class="cero-m"></span>NEY</div></div>
-<div id="fondo" aria-hidden="true"></div><div id="pie" aria-hidden="true"></div>
+<div id="fondo" aria-hidden="true"></div>
 <div id="app" hidden>
   <header class="cielo" id="cielo"></header>
   <main id="vista" tabindex="-1"></main>
-  <button class="fab" id="fab" aria-label="Añadir"></button>
+  <div id="pie" aria-hidden="true"></div>
   <nav class="tabbar" id="tabbar" aria-label="Secciones"></nav>
 </div>
 <div id="velo" hidden></div>
@@ -1018,7 +1076,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase2b";
+var APP_VERSION = "2.4.0-fase3a";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -3318,102 +3376,214 @@ function aplicarTema() {
    (ni con la barra de Safari que aparece y desaparece, ni dentro de un marco que crece con la página). */
 function desplazador() { return document.getElementById("app"); }
 
-/* Tirar hacia abajo desde arriba del todo: al pasar el umbral, sin soltar, aparece la lista de lo que se puede añadir (diseño 17 · C).
-   Seguir bajando resalta una opción tras otra, con un toque en cada una; soltar la abre. Volver arriba y soltar cancela. */
-var UMBRAL_TIRAR = 78, PASO_LISTA = 60;
+/* ---------- Menú rápido en rueda [C1, A3 · 2.4 fase 3.2] ----------
+   Cuatro sectores: Foto (izquierda), Salió (arriba), Moví (derecha) y Entró (abajo).
+   Se abre tirando hacia abajo (la rueda sale bajo el dedo y se elige por el ángulo) o con el «+» de la barra (rueda fija). */
+var UMBRAL_TIRAR = 78, RUEDA_R = 140, RUEDA_RI = 62, RUEDA_CENTRO = 38;
+var RUEDA = [
+  { id: "foto", dir: 180, ic: "fotoMes", corto: "Foto", largo: "Foto del mes", linea: "Apunta lo que vale cada cosa hoy" },
+  { id: "salio", dir: 270, ic: "salio", corto: "Salió", largo: "Salió dinero", linea: "Sale de tus cosas · tu aportado baja lo que costó" },
+  { id: "movi", dir: 0, ic: "movi", corto: "Moví", largo: "Moví dinero", linea: "Entre tus cosas: compra, venta, traspaso" },
+  { id: "entro", dir: 90, ic: "entro", corto: "Entró", largo: "Entró dinero", linea: "Dinero nuevo · tu aportado sube" }
+];
+function accionRueda(id) {
+  if (id === "foto") return flujoCorte();
+  if (id === "salio") return flujoMovimiento("out");
+  if (id === "movi") return flujoMovimiento(null, { solo: ["buy", "sell", "move"], titulo: "Moví dinero", sub: "Entre tus cosas: compra, venta, traspaso" });
+  if (id === "entro") return flujoMovimiento(null, { solo: ["in"], titulo: "Entró dinero", sub: "Dinero nuevo · tu aportado sube" });
+}
+function sectorRueda(dir) {
+  var R = RUEDA_R, r = RUEDA_RI, c = R, a1 = (dir - 37.5) * Math.PI / 180, a2 = (dir + 37.5) * Math.PI / 180;
+  var p = function (rad, a) { return (c + rad * Math.cos(a)).toFixed(2) + " " + (c + rad * Math.sin(a)).toFixed(2); };
+  return "M" + p(R, a1) + "A" + R + " " + R + " 0 0 1 " + p(R, a2) + "L" + p(r, a2) + "A" + r + " " + r + " 0 0 0 " + p(r, a1) + "Z";
+}
+var _rueda = null;
+function fotoToca() { try { return loProximo(S).some(function (x) { return x.id === "corte"; }); } catch (e) { return false; } }
+function montarRueda() {
+  if (_rueda) return _rueda;
+  var velo = document.createElement("div"); velo.id = "rueda-velo"; velo.hidden = true;
+  var w = document.createElement("div"); w.id = "rueda"; w.hidden = true;
+  var R = RUEDA_R, mid = (RUEDA_R + RUEDA_RI) / 2;
+  w.innerHTML = '<div class="rueda-tit"><b>¿Qué apuntas?</b><small>Toca una opción. También sale tirando hacia abajo.</small></div>' +
+    '<div class="rueda" role="menu" aria-label="¿Qué apuntas?">' + RUEDA.map(function (o, i) {
+      var d = sectorRueda(o.dir), a = o.dir * Math.PI / 180, x = R + mid * Math.cos(a), y = R + mid * Math.sin(a);
+      return '<button type="button" role="menuitem" class="rueda-sec" data-r="' + o.id + '" style="--i:' + i + ";clip-path:path('" + d + "');-webkit-clip-path:path('" + d + "')\" aria-label=\"" + o.largo + '">' +
+        '<svg class="rs-fondo" viewBox="0 0 ' + 2 * R + " " + 2 * R + '" aria-hidden="true"><path d="' + d + '"/></svg>' +
+        '<span class="rs-et" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px">' + icono(o.ic, 24) + "<b>" + o.corto + "</b>" + (o.id === "foto" ? '<i class="rs-punto" hidden></i>' : "") + "</span></button>";
+    }).join("") + '<button type="button" class="rueda-centro" aria-label="Cerrar" tabindex="-1"></button></div>' +
+    '<div class="rueda-info" aria-live="polite"><b></b><small></small></div>';
+  $("#app").insertBefore(velo, $("#tabbar")); document.body.appendChild(w);
+  var st = { abierta: false, modo: null, cx: 0, cy: 0, sel: -1, salio: false, fijadaEn: 0, foco: null };
+  var info = function (i) {
+    var o = RUEDA[i]; w.querySelector(".rueda-info b").textContent = o ? o.largo : ""; w.querySelector(".rueda-info small").textContent = o ? o.linea : "";
+    w.classList.toggle("con-info", !!o);
+  };
+  var marcar = function (i) {
+    if (i === st.sel) return; st.sel = i;
+    w.querySelectorAll(".rueda-sec").forEach(function (b, k) { b.classList.toggle("on", k === i); });
+    w.classList.toggle("eligiendo", i >= 0); info(i);
+  };
+  var colocar = function (x, y, modo) {
+    var bar = $("#tabbar").getBoundingClientRect(), safeT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-t")) || 0;
+    var topMin = Math.max(16, safeT + 8) + R + (modo === "fija" ? 70 : 0), bajoMax = bar.top - 16 - R - (modo === "gesto" ? 56 : 0);
+    var cx = Math.min(Math.max(x, 16 + R), window.innerWidth - 16 - R), cy = modo === "fija" ? bar.top - 230 : y;
+    cy = Math.min(Math.max(cy, topMin), Math.max(topMin, bajoMax));
+    st.cx = cx; st.cy = cy; w.style.setProperty("--cx", cx + "px"); w.style.setProperty("--cy", cy + "px");
+  };
+  var abrir = function (x, y, modo) {
+    st.abierta = true; st.modo = modo; st.sel = -1; st.salio = false; st.foco = document.activeElement;
+    colocar(x, y, modo);
+    w.querySelector(".rs-punto").hidden = !fotoToca();
+    w.querySelectorAll(".rueda-sec").forEach(function (b) { b.classList.remove("on"); });
+    w.classList.remove("eligiendo", "con-info", "on"); w.classList.toggle("fija", modo === "fija"); w.classList.toggle("gesto", modo === "gesto");
+    velo.hidden = false; w.hidden = false; void w.offsetWidth; w.classList.add("on"); velo.classList.add("on");
+    document.body.classList.add("con-rueda");
+    var mas = document.querySelector("#tabbar .mas"); if (mas) { mas.classList.add("abierto"); mas.setAttribute("aria-expanded", "true"); mas.setAttribute("aria-label", "Cerrar"); }
+    if (modo === "fija") fijar(true);
+  };
+  var fijar = function (inicial) {
+    st.modo = "fija"; st.fijadaEn = Date.now(); w.classList.add("fija"); w.classList.remove("gesto");
+    if (!inicial) marcar(-1);
+    ponerHapticos();
+    setTimeout(function () { var b = w.querySelector('.rueda-sec[data-r="foto"]'); if (b && st.abierta) b.focus({ preventScroll: true }); }, 30);
+  };
+  var cerrar = function (sinFoco) {
+    if (!st.abierta) return; st.abierta = false;
+    w.classList.remove("on"); velo.classList.remove("on"); document.body.classList.remove("con-rueda");
+    var mas = document.querySelector("#tabbar .mas"); if (mas) { mas.classList.remove("abierto"); mas.setAttribute("aria-expanded", "false"); mas.setAttribute("aria-label", "Apuntar"); }
+    setTimeout(function () { if (!st.abierta) { w.hidden = true; velo.hidden = true; } }, 260);
+    if (!sinFoco && st.modo === "fija" && mas) mas.focus({ preventScroll: true });
+  };
+  var elegir = function (i) { var o = RUEDA[i]; cerrar(true); if (o) accionRueda(o.id); };
+  /* Por el ángulo del dedo respecto al centro, a partir de 62 px. */
+  var porDedo = function (x, y) {
+    var dx = x - st.cx, dy = y - st.cy, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < RUEDA_RI) return -1;
+    st.salio = true;
+    var ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, mejor = -1, md = 1e9;
+    RUEDA.forEach(function (o, k) { var df = Math.abs(((ang - o.dir + 540) % 360) - 180); if (df < md) { md = df; mejor = k; } });
+    return mejor;
+  };
+  w.addEventListener("click", function (e) {
+    if (st.modo !== "fija" || Date.now() - st.fijadaEn < 400) return;
+    var b = e.target.closest(".rueda-sec");
+    if (b) return elegir(RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r));
+    if (e.target.closest(".rueda-centro") || !e.target.closest(".rueda")) cerrar();
+  });
+  velo.addEventListener("click", function () { if (st.modo === "fija" && Date.now() - st.fijadaEn > 400) cerrar(); });
+  w.addEventListener("mouseover", function (e) { if (st.modo !== "fija") return; var b = e.target.closest(".rueda-sec"); info(b ? RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r) : -1); });
+  w.addEventListener("focusin", function (e) { var b = e.target.closest(".rueda-sec"); if (b) info(RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r)); });
+  document.addEventListener("keydown", function (e) {
+    if (!st.abierta) return;
+    if (e.key === "Escape") { e.preventDefault(); return cerrar(); }
+    var dir = { ArrowLeft: "foto", ArrowUp: "salio", ArrowRight: "movi", ArrowDown: "entro" }[e.key];
+    if (dir) { e.preventDefault(); var b = w.querySelector('.rueda-sec[data-r="' + dir + '"]'); if (b) b.focus(); }
+    if (e.key === "Tab") { /* el foco no sale de la rueda mientras está abierta */
+      var bs = Array.prototype.slice.call(w.querySelectorAll(".rueda-sec")), i = bs.indexOf(document.activeElement);
+      e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
+    }
+  });
+  _rueda = { abrir: abrir, cerrar: cerrar, fijar: fijar, marcar: marcar, porDedo: porDedo, elegir: elegir, st: st, el: w };
+  return _rueda;
+}
+function abrirRuedaFija() {
+  var r = montarRueda(); if (r.st.abierta) return r.cerrar();
+  if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cerrojo") || $("#cine")) return;
+  r.abrir(window.innerWidth / 2, 0, "fija");
+}
 function montarTirar() {
   var app = desplazador(), ind = document.createElement("div");
   ind.id = "tirar"; ind.setAttribute("aria-hidden", "true");
   ind.innerHTML = '<span class="bola">' + icono("mas", 22) + "</span>";
   document.body.appendChild(ind);
-  var lista = document.createElement("div");
-  lista.id = "listaMas"; lista.setAttribute("aria-hidden", "true");
-  lista.innerHTML = '<div class="velo-lista"></div>' + OPCIONES_MAS.map(function (o, i) {
-    return '<div class="op-lista" data-i="' + i + '" style="--c:' + o[4] + ";--i:" + i + '">' + icono(o[1], 22) + "<b>" + o[2] + "</b><small>" + o[3] + "</small></div>";
-  }).join("") + '<div class="pie-lista">Suelta para elegir · vuelve arriba para cancelar</div>';
-  document.body.appendChild(lista);
-  try { var np = Number(localStorage.getItem("m1m0ney2.pistaTirar") || 0); if (np < 3) localStorage.setItem("m1m0ney2.pistaTirar", String(np + 1)); } catch (e) {}
+  var rueda = montarRueda();
   /* Nunca zoom: ni doble toque ni pellizco (salvo en el visor de fotos). */
   document.addEventListener("gesturestart", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); });
   document.addEventListener("dblclick", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); }, { passive: false });
-  var y0 = null, d = 0, modo = null, oy = 0, sel = -1;
+  var y0 = null, d = 0, modo = null;
   var libre = function (e) {
-    if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo")) return false;
+    if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || rueda.st.abierta) return false;
+    if (["inicio", "patrimonio", "objetivos", "imagine"].indexOf(ui.tab) < 0) return false;
     if (e.target.closest(".item, input, textarea, select, .bandeja, .herramientas, .tabbar")) return false;
     if (ui.tab === "objetivos" && ui.herr === "dibujar") return false;
     return app.scrollTop <= 0;
   };
-  var abrirLista = function (y) {
-    modo = "lista"; sel = -1;
-    oy = Math.min(Math.max(y, 110), window.innerHeight - 70 - (OPCIONES_MAS.length + 1) * PASO_LISTA);
-    lista.style.setProperty("--oy", oy + "px");
-    lista.querySelectorAll(".op-lista").forEach(function (el) { el.classList.remove("on"); });
-    lista.classList.add("on"); document.body.classList.add("con-lista");
-    ind.classList.remove("on", "listo"); vibrar("medio");
-  };
-  var marcar = function (y) {
-    var i = Math.floor((y - oy - 28) / PASO_LISTA);
-    if (i < 0 || i >= OPCIONES_MAS.length) i = -1;
-    if (i === sel) return;
-    sel = i;
-    lista.querySelectorAll(".op-lista").forEach(function (el) { el.classList.toggle("on", Number(el.dataset.i) === i); });
-    lista.classList.toggle("eligiendo", i >= 0);
-    if (i >= 0) vibrar("ligero");
-  };
-  var cerrar = function () {
-    lista.classList.remove("on", "eligiendo"); document.body.classList.remove("con-lista");
-    ind.classList.remove("on", "listo"); ind.style.setProperty("--d", "0px"); ind.style.setProperty("--k", "0");
-    y0 = null; d = 0; modo = null;
-  };
+  var limpiar = function () { ind.classList.remove("on", "listo"); ind.style.setProperty("--d", "0px"); ind.style.setProperty("--k", "0"); };
   app.addEventListener("touchstart", function (e) { if (e.touches.length === 1 && libre(e)) { y0 = e.touches[0].clientY; d = 0; modo = "tirar"; } else y0 = null; }, { passive: true });
   app.addEventListener("touchmove", function (e) {
     if (y0 == null) return;
-    var y = e.touches[0].clientY;
-    if (modo === "lista") { if (e.cancelable) e.preventDefault(); return marcar(y); }
+    var t = e.touches[0], y = t.clientY;
+    if (modo === "rueda") { if (e.cancelable) e.preventDefault(); return rueda.marcar(rueda.porDedo(t.clientX, y)); }
     var dy = y - y0;
-    if (dy <= 0 || app.scrollTop > 0) { if (d) cerrar(); y0 = dy <= 0 ? y0 : null; return; }
-    /* Mientras se tira para el +, el fondo se queda quieto: sin el rebote nativo, solo baja el círculo. */
+    if (dy <= 0 || app.scrollTop > 0) { if (d) { limpiar(); d = 0; } y0 = dy <= 0 ? y0 : null; return; }
+    /* Mientras se tira, el fondo se queda quieto: solo baja el círculo, con muelle. Sin vibración (iOS 26.5). */
     if (e.cancelable) e.preventDefault();
-    d = 120 * (1 - Math.exp(-dy / 140)); /* el círculo sí va con muelle: cuesta cada vez más, hasta que no da más */
+    d = 120 * (1 - Math.exp(-dy / 140));
     var k = Math.min(1, d / UMBRAL_TIRAR);
     ind.classList.add("on"); ind.style.setProperty("--d", d.toFixed(1) + "px"); ind.style.setProperty("--k", k.toFixed(3));
-    if (k >= 1) { if (e.cancelable) e.preventDefault(); abrirLista(y); }
+    if (dy >= UMBRAL_TIRAR) { modo = "rueda"; limpiar(); rueda.abrir(t.clientX, y, "gesto"); }
   }, { passive: false });
   var soltar = function () {
     if (y0 == null) return;
-    var elegida = modo === "lista" ? sel : -1;
-    cerrar();
-    if (elegida >= 0) { vibrar("exito"); marcarPistaTirar(); accionMas(OPCIONES_MAS[elegida][0]); }
+    y0 = null; limpiar();
+    if (modo !== "rueda") { modo = null; return; }
+    modo = null;
+    var st = rueda.st;
+    if (st.sel >= 0) return rueda.elegir(st.sel);   /* soltar sobre un sector: abre su flujo */
+    if (!st.salio) return rueda.fijar();             /* soltar en el centro sin haber salido: se queda fija para tocar */
+    rueda.cerrar(true);                              /* soltar en el centro después de señalar: cancela */
   };
   app.addEventListener("touchend", soltar, { passive: true });
-  app.addEventListener("touchcancel", function () { if (y0 != null) cerrar(); }, { passive: true });
-  /* En el ordenador: la tecla «+» o «n» abre la hoja con las mismas opciones. */
+  app.addEventListener("touchcancel", function () { if (y0 != null) { y0 = null; limpiar(); if (modo === "rueda") rueda.cerrar(true); modo = null; } }, { passive: true });
+  /* En el ordenador: las teclas «+» y «n» abren la rueda fija. */
   document.addEventListener("keydown", function (e) {
-    if ((e.key === "+" || e.key === "n") && !e.target.closest("input, textarea, select") && $("#hoja").hidden && $("#flujo").hidden && !$("#cerrojo")) menuMas();
+    if ((e.key === "+" || e.key === "n") && !e.target.closest("input, textarea, select") && $("#hoja").hidden && $("#flujo").hidden && !$("#cerrojo") && !rueda.st.abierta) { e.preventDefault(); abrirRuedaFija(); }
   });
 }
-/* Pista discreta las primeras veces, hasta que se usa el gesto. */
-function pistaTirar() { var n = 0; try { n = Number(localStorage.getItem("m1m0ney2.pistaTirar") || 0); } catch (e) {} return n < 3; }
-function marcarPistaTirar() { try { localStorage.setItem("m1m0ney2.pistaTirar", "3"); } catch (e) {} }
 
+/* Ajustes ya no es una pestaña: se abre con la rueda dentada de Inicio y vuelve con «‹ Inicio» o deslizando a la derecha. */
+function montarVolverAjustes() {
+  var app = desplazador(), x0 = null, y0 = 0, t0 = 0, horiz = null;
+  app.addEventListener("touchstart", function (e) {
+    x0 = null; if (ui.tab !== "ajustes" || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
+    var t = e.touches[0]; if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return;
+    if (e.target.closest("input, textarea, select, input[type=range]")) return;
+    x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); horiz = null;
+  }, { passive: true });
+  app.addEventListener("touchmove", function (e) {
+    if (x0 == null) return; var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (horiz == null && Math.abs(dx) + Math.abs(dy) >= 12) horiz = Math.abs(dx) > 1.5 * Math.abs(dy) && dx > 0;
+    if (horiz === false) { x0 = null; return; }
+    if (horiz) { if (e.cancelable) e.preventDefault(); $("#vista").style.transform = "translate3d(" + Math.max(0, dx) + "px,0,0)"; $("#cielo").style.transform = "translate3d(" + Math.max(0, dx) + "px,0,0)"; }
+  }, { passive: false });
+  app.addEventListener("touchend", function (e) {
+    if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0, v = dx / Math.max(1, performance.now() - t0);
+    var vale = horiz && (dx > window.innerWidth * 0.35 || v > 0.4); x0 = null;
+    $("#vista").style.transform = ""; $("#cielo").style.transform = "";
+    if (vale) irA("inicio");
+  }, { passive: true });
+}
 
 var TABS = [
   { id: "inicio", nombre: "Inicio", ic: "inicio" },
   { id: "patrimonio", nombre: "Patrimonio", ic: "patrimonio" },
   { id: "objetivos", nombre: "Objetivos", ic: "objetivos" },
-  { id: "imagine", nombre: "Imagine", ic: "imagine" },
-  { id: "ajustes", nombre: "Ajustes", ic: "rueda" }
+  { id: "imagine", nombre: "Imagine", ic: "imagine" }
 ];
+/* La barra: Inicio · Patrimonio · [+] · Objetivos · Imagine [C1]. */
+var BARRA = ["inicio", "patrimonio", "+", "objetivos", "imagine"];
 var VISTAS = {};
 var ACC_EXTRA = {}; /* acciones que añaden los módulos de Objetivos, Imagine, Plan…; flujos.js las une a ACC */
 
 function pintar(animar) {
   aplicarTema();
-  $("#tabbar").innerHTML = TABS.map(function (t) {
+  var abierta = _rueda && _rueda.st.abierta;
+  $("#tabbar").innerHTML = BARRA.map(function (id) {
+    if (id === "+") return '<button type="button" class="mas' + (abierta ? " abierto" : "") + '" data-a="rueda" aria-haspopup="menu" aria-expanded="' + !!abierta + '" aria-label="' + (abierta ? "Cerrar" : "Apuntar") + '"><span class="mas-c">' + icono("mas", 26) + "</span></button>";
+    var t = TABS.filter(function (x) { return x.id === id; })[0];
     return '<button type="button" data-a="tab:' + t.id + '" class="' + (ui.tab === t.id ? "on" : "") + '"' +
       (ui.tab === t.id ? ' aria-current="page"' : "") + ">" + icono(t.ic, 26) + "<span>" + t.nombre + "</span></button>";
   }).join("");
-  $("#fab").innerHTML = icono("mas", 26);
   var v = VISTAS[ui.tab]();
   document.body.classList.toggle("con-lienzo", !!v.lienzo);
   var f = franja();
@@ -3449,7 +3619,7 @@ function vibrar(tipo) {
   _hap.click();
   for (var i = 1; i < n; i++) setTimeout(function () { _hap.click(); }, i * 110);
 }
-var _hapTocado = -1e9, HAP_SEL = "#tabbar button, .teclado button, .interruptor, .btn.prim";
+var _hapTocado = -1e9, HAP_SEL = ".teclado button, .interruptor, .seg2 button, #tabbar .mas, #rueda.fija .rueda-sec, .hap-exito"; /* 2.4 · 3.5: solo toques con motivo */
 var esIOSHap = (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) && "switch" in document.createElement("input");
 function ponerHapticos() {
   if (!esIOSHap || !S || S.settings.vibracion === false) { document.querySelectorAll(".hap-sw").forEach(function (x) { x.remove(); }); return; }
@@ -3483,7 +3653,6 @@ function vigilarHapticos() {
 }
 function irA(tab, sub) {
   var cambia = ui.tab !== tab;
-  if (cambia) vibrar("ligero");
   ui.tab = tab; if (sub) ui.sub = sub;
   pintar(true);
   if (cambia) desplazador().scrollTop = 0;
@@ -3596,14 +3765,13 @@ VISTAS.inicio = function () {
   } else frase = "Tu primer corte. A partir del siguiente verás cómo cambia.";
   var dias = diasDesdeUltimoCorte(S);
   var nombre = S.settings.nombre ? ", " + esc(S.settings.nombre) : "";
-  var cielo = '<div class="saludo"><span>' + fechaLarga(hoyISO()) + "</span></div><div class=\"hola\">" + f.saludo + nombre + "</div>" +
+  var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaLarga(hoyISO()) + "</span></div><div class=\"hola\">" + f.saludo + nombre + "</div>" +
     '<div style="margin-top:auto"><div class="k">Patrimonio' + (uc && uc.provisional ? " · hoy, con tus movimientos" : dias != null ? " · " + (dias === 0 ? "hoy" : dias === 1 ? "ayer" : "hace " + dias + " días") : "") + "</div>" +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Patrimonio, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
       : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") +
     (prev ? '<button type="button" class="frase" data-a="desglose:cambio" aria-label="Ver de dónde sale el cambio">' + frase + "</button>" : '<div class="frase">' + frase + "</div>") + "</div>";
 
   var html = "";
-  if (pistaTirar()) html += '<div class="pista-tirar">' + icono("atras", 14) + "Desliza la pantalla hacia abajo para añadir</div>";
   var tareas = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
   if (tp && tareas.length < 3) tareas.push(tp);
   if (mr && tareas.length < 3) tareas.push({ texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
@@ -4075,7 +4243,7 @@ VISTAS.ajustes = function () {
   html += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "Se puede deshacer justo después") +
     item("borrarTodo", "borrar", "Borrar todo de este móvil", "Sin deshacer: datos, fotos y copias internas. La v1 no se toca") + "</div>");
   html += '<p class="tiny" style="text-align:center">M1M0NEY ' + APP_VERSION + " · tus datos no salen de este móvil</p>";
-  return { cielo: '<div class="k">Ajustes</div><div class="cielo-titulo">Tu app, a tu manera</div>', html: html };
+  return { cielo: '<button type="button" class="volver-inicio" data-a="tab:inicio">' + icono("atras", 18) + 'Inicio</button><div class="k">Ajustes</div><div class="cielo-titulo">Tu app, a tu manera</div>', html: html };
 };
 var ZONAS = [["Europe/Madrid", "Madrid"], ["Europe/London", "Londres"], ["America/New_York", "Nueva York"], ["Australia/Sydney", "Sídney"], ["Asia/Tokyo", "Tokio"], ["Europe/Athens", "Atenas"], ["Europe/Zurich", "Zúrich"]];
 function nombreZona(z) { var x = ZONAS.filter(function (y) { return y[0] === z; })[0]; return x ? x[1] : z.split("/").pop().replace(/_/g, " "); }
@@ -4235,8 +4403,8 @@ function rejillaIconos(nombre, valor) {
 function formas(nombre, valor, color, ic) {
   return selector(nombre, FORMAS.map(function (f) { return { v: f, t: "", ic: insignia(ic || "punto", f, color || 0, 30) }; }), valor || "");
 }
-function botonera(prim, secundario) {
-  return '<div class="botonera">' + (secundario || '<button type="button" class="btn" data-h="__cerrar">Cancelar</button>') + '<button type="submit" class="btn prim">' + prim + "</button></div>";
+function botonera(prim, secundario, exito) {
+  return '<div class="botonera">' + (secundario || '<button type="button" class="btn" data-h="__cerrar">Cancelar</button>') + '<button type="submit" class="btn prim' + (exito ? " hap-exito" : "") + '">' + prim + "</button></div>";
 }
 /* Clic en un chip de selector: marca y guarda el valor (sin repintar la hoja). */
 function marcarSelector(nombre, valor) {
@@ -4485,7 +4653,7 @@ function hojaMotivo(id) {
     '<p class="tiny" style="margin-top:12px">Una vez al año, sin prisa. La app no opina: solo te recuerda lo que tú decidiste.</p>';
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
-      if (a === "sigue") { cerrarHoja(); vibrar("medio"); return cambiar(function () { p.motivoRevisado = hoyISO(); }, "Motivo revisado · hasta dentro de un año"); }
+      if (a === "sigue") { cerrarHoja(); return cambiar(function () { p.motivoRevisado = hoyISO(); }, "Motivo revisado · hasta dentro de un año"); }
       if (a === "cambiar") { p.motivoRevisado = hoyISO(); guardar(); return hojaPosicion(p); }
       if (a === "vender") { cerrarHoja(); var nat = e.nat != null ? e.nat : e.val; return flujoMovimiento(esParado(S, p) ? "out" : "sell", { posId: p.id, buf: centTexto(nat).replace(/\./g, ""), total: nat, units: e.units || null }); }
     }
@@ -5333,7 +5501,7 @@ function montarLienzo() {
     if (tactil) {
       drag.timer = setTimeout(function () {
         if (!drag || drag.el !== it) return;
-        drag.cogido = true; it.classList.add("cogido", "levantado"); vibrar("medio");
+        drag.cogido = true; it.classList.add("cogido", "levantado");
         try { tab.setPointerCapture(drag.id); } catch (x) {}
       }, ESPERA_COGER);
     } else it.classList.add("cogido");
@@ -5345,7 +5513,7 @@ function montarLienzo() {
     if (!drag || e.pointerId !== drag.id) return;
     var q = pos(e), dx = q[0] - drag.sx, dy = q[1] - drag.sy;
     if (!drag.cogido) { if (Math.abs(dx) + Math.abs(dy) > 8) cancelarEspera(); return; }
-    if (!drag.movido && Math.abs(dx) + Math.abs(dy) > 6) { drag.movido = true; vibrar("ligero"); try { tab.setPointerCapture(e.pointerId); } catch (x) {} }
+    if (!drag.movido && Math.abs(dx) + Math.abs(dy) > 6) { drag.movido = true; try { tab.setPointerCapture(e.pointerId); } catch (x) {} }
     if (drag.movido) { e.preventDefault(); drag.el.style.left = Math.max(-40, drag.ox + dx) + "px"; drag.el.style.top = Math.max(0, drag.oy + dy) + "px"; }
   };
   /* Una vez cogido, la pantalla no se desplaza: el dedo mueve el objetivo. */
@@ -5354,7 +5522,7 @@ function montarLienzo() {
     if (trazo) { if (trazo.p.length > 1) { S.trazos.push({ c: trazo.c, p: trazo.p }); guardar(); } else trazo.el.remove(); trazo = null; return; }
     if (!drag) return;
     var d = drag; drag = null; clearTimeout(d.timer); d.el.classList.remove("cogido", "levantado");
-    if (d.movido) { vibrar("ligero"); d.L.x = parseInt(d.el.style.left, 10); d.L.y = parseInt(d.el.style.top, 10); d.L.z = siguienteZ(); d.el.style.zIndex = d.L.z; guardar(); return; }
+    if (d.movido) { d.L.x = parseInt(d.el.style.left, 10); d.L.y = parseInt(d.el.style.top, 10); d.L.z = siguienteZ(); d.el.style.zIndex = d.L.z; guardar(); return; }
     if (d.desplaza || (d.cogido && Date.now() - d.t0 >= ESPERA_COGER)) return; /* desplazó la pantalla, o lo cogió y lo dejó donde estaba */
     if (d.el.dataset.k === "obj") hojaDetalleObjetivo(d.d.id); else hojaEditarItem(d.d.id);
   };
@@ -5455,7 +5623,7 @@ function hojaDetalleObjetivo(id) {
   if (o.logrado && !o.repite) cuerpo += '<div class="nota">🌟 Logrado el ' + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " con " + eur(o.logrado.valor) : "") + ". Logrado se queda logrado: si después el mercado baja, el logro no se borra.</div>";
   cuerpo += '<div class="acciones-item"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + "Editar</button>" +
     (o.logrado && !o.repite ? '<button type="button" class="btn" data-h="reabrir">Reabrir</button>' : '<button type="button" class="btn" data-h="pausa">' + (o.pausa ? "Reanudar" : "Pausar") + "</button>") +
-    (o.clase === "vida" && !o.repite && !o.logrado ? '<button type="button" class="btn prim" data-h="lograr">🌟 Logrado</button>' : "") + "</div>";
+    (o.clase === "vida" && !o.repite && !o.logrado ? '<button type="button" class="btn prim hap-exito" data-h="lograr">🌟 Logrado</button>' : "") + "</div>";
   abrirHoja((o.emoji ? o.emoji + " " : "") + o.titulo, cuerpo, {
     alAccion: function (a, b, form) {
       if (a === "editar") return hojaFormObjetivo(o);
@@ -5469,13 +5637,13 @@ function hojaDetalleObjetivo(id) {
           hojaDetalleObjetivo(id);
         } });
       if (a === "alargar") { var d6 = fechaDe(sumarMeses(hoyISO(), 6)), nf = hoyISO(new Date(d6.getFullYear(), d6.getMonth() + 1, 0)); /* fin de mes, dentro de 6 meses */
-        cambiar(function () { o.fecha = nf; o.plazo = "largo"; }, "Nueva fecha: " + mesAnioL(nf)); vibrar("medio"); return hojaDetalleObjetivo(id); }
+        cambiar(function () { o.fecha = nf; o.plazo = "largo"; }, "Nueva fecha: " + mesAnioL(nf)); return hojaDetalleObjetivo(id); }
       if (a === "pausa") { cambiar(function () { o.pausa = !o.pausa; }, o.pausa ? "En pausa" : "Reanudado"); return hojaDetalleObjetivo(id); }
       if (a === "reabrir") { cambiar(function () { delete o.logrado; }, "Objetivo reabierto"); return hojaDetalleObjetivo(id); }
       if (a === "lograr") { cerrarHoja(); return celebrarLogro(o, function () { o.logrado = { fecha: hoyISO(), valor: 0 }; }); }
-      if (a === "marcarPeriodo") { vibrar("medio"); o.periodos = o.periodos || {}; if (o.periodos[p.clave]) delete o.periodos[p.clave]; else o.periodos[p.clave] = hoyISO(); guardar(); pintar(); return hojaDetalleObjetivo(id); }
+      if (a === "marcarPeriodo") { o.periodos = o.periodos || {}; if (o.periodos[p.clave]) delete o.periodos[p.clave]; else o.periodos[p.clave] = hoyISO(); guardar(); pintar(); return hojaDetalleObjetivo(id); }
       if (a.indexOf("paso:") === 0) {
-        var s = o.pasos[+a.slice(5)]; s.hecho = !s.hecho; s.fecha = s.hecho ? hoyISO() : null; if (s.hecho) vibrar("medio"); guardar(); pintar();
+        var s = o.pasos[+a.slice(5)]; s.hecho = !s.hecho; s.fecha = s.hecho ? hoyISO() : null; guardar(); pintar();
         if (o.pasos.length && o.pasos.every(function (x) { return x.hecho; }) && !o.logrado) { cerrarHoja(); return celebrarLogro(o, function () { o.logrado = { fecha: hoyISO(), valor: 0 }; }); }
         return hojaDetalleObjetivo(id);
       }
@@ -5781,7 +5949,7 @@ function montarCaptura() {
     var emojis = sacarEmojis(t), emo = ui.emojiCaptura || emojis[0] || "💡";
     if (emojis[0] && !ui.emojiCaptura) t = t.replace(emojis[0], "").trim() || t;
     var d = { id: uid("i"), titulo: t, emoji: emo, etapa: "semilla", nota: "", que: "", coste: "", tiempo: "", paso: "", pros: [], contras: [], sim: null, fotos: [], creada: hoyISO(), tocada: hoyISO(), archivada: false, nueva: true };
-    ui.emojiCaptura = null; ui.filtroIdeas = "todas"; vibrar("medio");
+    ui.emojiCaptura = null; ui.filtroIdeas = "todas";
     cambiar(function () { S.ideas.unshift(d); }, "Idea guardada");
     setTimeout(function () { delete d.nueva; }, 1200);
   };
@@ -6099,7 +6267,7 @@ function hojaPlanMes() {
     }).join("") + "</div>" +
     campo("¿De dónde sale el dinero?", selectorPos("origen", origen, null, "Dinero nuevo de fuera"), "Desde tu cuenta, el aportado no cambia: solo se mueve. Si es dinero nuevo, sube.") +
     '<p class="tiny">Ajusta un importe o quita una compra si este mes haces otra cosa. Se apuntan con fecha de hoy.</p>' +
-    botonera("Apuntar " + (lineas.length === 1 ? "la compra" : "las " + lineas.length + " compras"), '<button type="button" class="btn" data-h="verPlan">Ver el plan</button>');
+    botonera("Apuntar " + (lineas.length === 1 ? "la compra" : "las " + lineas.length + " compras"), '<button type="button" class="btn" data-h="verPlan">Ver el plan</button>', true);
   abrirHoja("Plan del mes", cuerpo, {
     alAccion: function (a) { if (a === "verPlan") hojaPlan(); },
     alEnviar: function (f) {
@@ -6172,7 +6340,6 @@ function hojaTuAnio(y) {
       if (a === "cerrar") { cerrarHoja(); pintar(); }
     }
   });
-  vibrar("exito");
 }
 
 Object.assign(ACC_EXTRA, {
@@ -6459,7 +6626,7 @@ function pantallaLogo(ms, conToque, seguir) {
     p.onclick = function () {
       p.onclick = null;
       var a = contextoAudio(); if (a && a.state !== "running") a.resume().catch(function () {});
-      vibrar("medio"); seguir(); salir();
+      seguir(); salir();
     };
   }, Math.max(0, ms));
 }
@@ -6503,8 +6670,7 @@ function entradaCine(motivo, alTerminar, opciones) {
   var ajustar = function () { var k = Math.min(window.innerWidth / 390, window.innerHeight / 844) * 1.0; c.firstChild.style.transform = "translate(-50%,-50%) scale(" + Math.max(0.7, Math.min(1.6, k)) + ")"; };
   ajustar(); window.addEventListener("resize", ajustar);
   var hecho = false, t = setTimeout(salir, CINE_FIN), parar = sonarEntrada();
-  /* Tacto con motivo: cuando el dial se forma y en el golpe del «1» (en iPhone puede no notarse: iOS solo vibra justo al tocar). */
-  var golpes = [setTimeout(function () { vibrar("ligero"); }, 1900), setTimeout(function () { vibrar("logro"); }, 4030)];
+  var golpes = []; /* 2.4 · 3.5 [M14]: sin vibración en la cinemática; solo vibran los toques */
   function salir() {
     if (hecho) return; hecho = true; clearTimeout(t); golpes.forEach(clearTimeout);
     /* Saltada: el sonido se corta ya. Si termina sola, la resolución final sigue sonando (2 s más) bajo el mismo vigilante. */
@@ -6578,7 +6744,8 @@ function bioResumen() {
 
 /* Con el cerrojo puesto, lo de detrás no existe para el teclado ni para VoiceOver: ni se lee ni se pulsa. */
 function inertesCerrojo(si) {
-  ["app", "tabbar", "hoja", "flujo", "velo", "fondo"].forEach(function (id) {
+  if (si && typeof _rueda !== "undefined" && _rueda && _rueda.st.abierta) _rueda.cerrar(true);
+  ["app", "tabbar", "hoja", "flujo", "velo", "fondo", "rueda"].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
     el.inert = !!si; if (si) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
   });
@@ -6609,7 +6776,7 @@ function cerrar(opciones) {
     if (w) setTimeout(function () { if (_cerrado && modo === "pin") pintarC(); }, 1000);
   }
   function abrir() {
-    _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); vibrar("exito"); inertesCerrojo(false);
+    _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); inertesCerrojo(false);
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);
@@ -6970,7 +7137,7 @@ function flujoCorte(soloIds) {
         '<p class="flujo-sub" style="margin-top:12px">Aportado: ' + eur(tN.inv) + ". A partir del próximo corte verás cuánto cambia y por qué.</p>") +
       (antes && tN.val > max && max > 0 ? '<p><span class="etiqueta neutra">Máximo histórico</span></p>' : "") +
       (stale ? '<p class="tiny">' + stale + (stale === 1 ? " posición se queda" : " posiciones se quedan") + " con su valor anterior, marcadas como «sin actualizar».</p>" : "") +
-      '<button class="btn prim ancho" data-f="guardar" style="margin-top:18px">' + icono("check", 18) + "Guardar corte</button>" +
+      '<button class="btn prim ancho hap-exito" data-f="guardar" style="margin-top:18px">' + icono("check", 18) + "Guardar corte</button>" +
       '<button class="btn ancho" data-f="revisar" style="margin-top:10px">Revisar</button></div></div>';
   }
   function hecho() {
@@ -7386,31 +7553,12 @@ function previsualizarImport(imp) {
   });
 }
 
-/* ---------- Menú del botón + ---------- */
-
-/* Las seis cosas que se pueden añadir. Las usan la lista que sigue al dedo (tirar hacia abajo) y, con teclado o VoiceOver, la hoja. */
-var OPCIONES_MAS = [["corte", "corte", "Foto del mes", "Actualizar valores", "#5aa9f0"], ["mov", "mover", "Movimiento", "Metí, saqué, compré…", "#23c48c"],
-  ["obj", "objetivos", "Objetivo", "Una meta nueva", "#45c9c2"], ["idea", "imagine", "Idea", "Va a Imagine", "#c98ae8"],
-  ["pos", "patrimonio", "Posición", "Algo nuevo que tienes", "#e0aa2e"], ["ing", "ingreso", "Ingreso", "Dinero que entra", "#f0803f"]];
-function accionMas(a) {
-  if (a === "corte") { cerrarHoja(); return flujoCorte(); }
-  if (a === "mov") { cerrarHoja(); return flujoMovimiento(); }
-  if (a === "obj") return hojaFormObjetivo(null);
-  if (a === "idea") { cerrarHoja(); ui.tab = "imagine"; ui.filtroIdeas = "todas"; pintar(true); desplazador().scrollTop = 0; return setTimeout(function () { var i = $("#captura input"); if (i) i.focus(); }, 320); }
-  if (a === "pos") return hojaPosicion(null);
-  if (a === "ing") return hojaIngreso(null);
-}
-function menuMas() {
-  abrirHoja("¿Qué quieres hacer?", '<div class="panel lista">' + OPCIONES_MAS.map(function (o, k) {
-    return '<button type="button" class="fila" data-h="' + o[0] + '">' + insignia(o[1], "cuadrado", [7, 2, 11, 10, 0, 3][k], 40) + '<span class="txt"><strong>' + o[2] + "</strong><small>" + o[3] + "</small></span></button>";
-  }).join("") + "</div>", {
-    alAccion: function (a) { return accionMas(a); }
-  });
-}
+/* El menú del «+» es la rueda (ui.js · montarRueda). */
 /* ---------- Apuntar un movimiento en cuatro pasos: qué, dónde, cuánto, confirmar ---------- */
 
 function flujoMovimiento(kind, pre) {
   if (!S.posiciones.some(function (p) { return p.active; })) return avisar("Primero añade una posición");
+  var solo = pre && pre.solo; if (solo && solo.length === 1 && !(solo[0] === "in")) { kind = solo[0]; solo = null; }
   var M = { paso: kind ? 1 : 0, kind: kind || null, posId: null, counterId: undefined, buf: "", fecha: hoyISO(), nota: "", units: "", unitsSrc: "", tributa: undefined, taxTxt: "", cerrar: false };
   if (pre && pre.posId) { M.posId = pre.posId; M.paso = 2; M.desdeFicha = true; if (pre.buf) M.buf = pre.buf; if (pre.total) { M.total = pre.total; M.cerrar = true; } if (pre.units > 0) M.units = String(pre.units).replace(".", ","); }
   var parado = function (p) { return esParado(S, p); };
@@ -7430,9 +7578,10 @@ function flujoMovimiento(kind, pre) {
   function pantalla() {
     var h = cab() + '<div class="flujo-cuerpo arriba"><div class="paso">';
     if (M.paso === 0) {
-      h += '<div class="k">Apuntar</div><h1 class="flujo-titulo">¿Qué hiciste?</h1><div class="kinds">' + Object.keys(MOV).map(function (k) {
+      var claves = solo || Object.keys(MOV);
+      h += '<div class="k">' + (pre && pre.titulo ? esc(pre.titulo) : "Apuntar") + '</div><h1 class="flujo-titulo">' + (pre && pre.titulo ? "¿Qué fue?" : "¿Qué hiciste?") + "</h1>" + (pre && pre.sub ? '<p class="quiet" style="margin:-6px 0 16px">' + esc(pre.sub) + "</p>" : "") + '<div class="kinds">' + claves.map(function (k) {
         return '<button class="kind" data-f="kind:' + k + '">' + insignia(MOV[k].ic, "cuadrado", k === "sell" || k === "out" ? 8 : k === "move" ? 7 : 2, 44) + "<b>" + MOV[k].nombre + "</b></button>";
-      }).join("") + '<button class="kind" data-f="ingreso">' + insignia("ingreso", "circulo", 7, 44) + "<b>Ingreso</b></button></div>";
+      }).join("") + (!solo || solo.indexOf("in") >= 0 ? '<button class="kind" data-f="ingreso">' + insignia("ingreso", "circulo", 7, 44) + "<b>Ingreso</b><small>nómina, alquiler…</small></button>" : "") + "</div>";
     } else if (M.paso === 1) {
       var lista = S.posiciones.filter(function (p) { return p.active && (M.kind === "buy" || M.kind === "sell" ? !parado(p) || true : true); });
       lista.sort(function (a, b) { return (parado(a) ? 1 : 0) - (parado(b) ? 1 : 0); });
@@ -7489,7 +7638,7 @@ function flujoMovimiento(kind, pre) {
         (M.fecha !== hoyISO() && M.fecha !== ayer ? '<p class="tiny fecha-elegida">' + icono("check", 14) + " Se apunta con fecha del " + fecha(M.fecha) + "</p>" : "") +
         '<label class="campo"><span>Nota (opcional)</span><input name="notaMov" value="' + esc(M.nota) + '" placeholder="' + ({ buy: "Aprovecho la caída tras resultados", in: "Aportación de cada mes", move: "Para desgravar antes de fin de año" }[M.kind] || "Por qué lo hiciste") + '" maxlength="140"></label>' +
         camposParticipaciones(q, c) +
-        '<button class="btn prim ancho" data-f="apuntar">' + icono("check", 18) + "Apuntar</button>";
+        '<button class="btn prim ancho hap-exito" data-f="apuntar">' + icono("check", 18) + "Apuntar</button>";
     }
     return h + "</div></div>";
   }
@@ -7606,7 +7755,7 @@ function flujoMovimiento(kind, pre) {
 /* ---------- Eventos ---------- */
 
 var ACC = {
-  tab: function (x) { irA(x); },
+  tab: function (x) { irA(x); }, rueda: function () { abrirRuedaFija(); },
   sub: function (x) { ui.sub = x; ui.filtro = null; pintar(true); },
   agrupar: function (x) { ui.agrupar = x; ui.filtro = null; pintar(); },
   filtro: function (x) { ui.filtro = !x || ui.filtro === x ? null : x; pintar(); },
@@ -7619,7 +7768,7 @@ var ACC = {
   movimiento: function () { S.settings.reducirMovimiento = !S.settings.reducirMovimiento; guardar(); pintar(); },
   sonidoEntrada: function () { S.settings.sonidoEntrada = S.settings.sonidoEntrada === false; guardar(); pintar(); if (S.settings.sonidoEntrada) sonarMomento("foto"); },
   contraste: function () { S.settings.contraste = !S.settings.contraste; guardar(); pintar(); vibrar("ligero"); },
-  vibracion: function () { S.settings.vibracion = S.settings.vibracion === false; guardar(); pintar(); vibrar("medio"); },
+  vibracion: function () { S.settings.vibracion = S.settings.vibracion === false; guardar(); pintar(); vibrar("ligero"); },
   vaciar: hojaVaciar, borrarTodo: hojaBorrarTodo, cortes: function () { hojaCortes(); }, lista: hojaLista, plantillas: hojaPlantillas, plantilla: usarPlantilla,
   mov: function (k) { flujoMovimiento(k || null); }, editMov: function (id) { hojaMovimiento(null, porId(S.movimientos, id)); },
   nuevoIng: function () { hojaIngreso(null); }, editIng: function (id) { hojaIngreso(porId(S.ingresos, id)); },
@@ -7728,7 +7877,7 @@ function arrastreHoja() {
     if (y0 == null) return;
     var v = d / Math.max(1, Date.now() - t0);
     h.style.transition = ""; y0 = null;
-    if (activo && (d > 120 || (d > 40 && v > 0.6))) { vibrar("ligero"); h.style.transform = ""; cerrarHoja(); }
+    if (activo && (d > 120 || (d > 40 && v > 0.6))) { h.style.transform = ""; cerrarHoja(); }
     else h.style.transform = "";
     activo = false; d = 0;
   });
@@ -7741,7 +7890,7 @@ function arrancar() {
   aplicarTema();
   /* Tocar fuera de una hoja con algo escrito no la cierra: avisa, y la ✕ o Cancelar sí la cierran. */
   $("#velo").onclick = function () { if (Date.now() - (window._hojaAbiertaEn || 0) < 450) return; /* el clic del mismo toque que abrió la hoja no la cierra */ if ($("#hoja").dataset.sucio) { vibrar("ligero"); return avisar("Tienes algo sin guardar. Para salir sin guardar, toca la ✕"); } cerrarHoja(); };
-  $("#fab").onclick = menuMas; /* invisible: queda para el teclado y VoiceOver */
+  montarVolverAjustes();
   montarTirar();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */
