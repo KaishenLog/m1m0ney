@@ -1,0 +1,1500 @@
+/* =========================================================================
+   M1M0NEY 2 · núcleo de datos y cálculo
+   Sin DOM: se puede probar con Node (module.exports al final).
+   Todo importe se guarda en CÉNTIMOS ENTEROS. Los cambios de divisa se
+   expresan como el BCE: unidades de la moneda por 1 unidad de la base (1 EUR = 1,08 USD).
+   ========================================================================= */
+"use strict";
+
+var SCHEMA = 3;
+var APP_VERSION = "2.5.0";
+var KEY = "m1m0ney2.v1";
+var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
+var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
+var KEY_V1 = "m1m0ney.v5";             /* la v1: solo se lee, jamás se escribe */
+
+var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+var MONEDAS = {
+  EUR: { nombre: "Euro", simbolo: "€" },
+  USD: { nombre: "Dólar estadounidense", simbolo: "$" },
+  AUD: { nombre: "Dólar australiano", simbolo: "A$" },
+  GBP: { nombre: "Libra esterlina", simbolo: "£" },
+  CHF: { nombre: "Franco suizo", simbolo: "CHF" },
+  JPY: { nombre: "Yen", simbolo: "¥" },
+  CAD: { nombre: "Dólar canadiense", simbolo: "C$" }
+};
+var CLASES_PROVEEDOR = ["Banco", "Bróker", "Exchange", "Plan de pensiones", "Aplicación", "Custodia propia", "Otro"];
+var FORMAS = ["circulo", "cuadrado", "hexagono", "gota", "rombo"];
+var NCOLORES = 12;
+
+/* ---------- Utilidades ---------- */
+
+function uid(p) { return p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function hoyISO(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+/* Fecha local (año-mes-día) de un instante guardado en ISO/UTC. */
+function fechaLocal(iso) { return iso ? hoyISO(new Date(iso)) : null; }
+function diasEntre(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+/* Lo que de verdad se teclea en un móvil español: 1.808,50 · 1808,5 · 1808.50 · -12 */
+function parseNum(v) {
+  if (v == null) return 0;
+  if (typeof v === "number") return isFinite(v) ? v : 0;
+  var s = String(v).trim().replace(/[\s€$£¥]|A\$|C\$|CHF/g, "");
+  if (!s) return 0;
+  /* Pegado en formato inglés («1,234.56»: coma antes del último punto): la coma es de miles. */
+  if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^-?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replace(/,/g, ""); /* «1,000,000»: dos o más grupos de miles */
+  else if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+  /* «1.500» son mil quinientos; «0.085» es un decimal (nadie escribe miles empezando por 0). */
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s) && !/^-?0\./.test(s)) s = s.replace(/\./g, "");
+  if (!/^-?\d*\.?\d*$/.test(s)) return 0; /* nada de «1e5» ni restos raros */
+  var n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+/* Unidades (participaciones, acciones, bitcoin): un solo punto sin coma es SIEMPRE decimal.
+   Un teclado con punto decimal (región Australia, por ejemplo) escribe «0.085» o «2.500». */
+function parseUnidades(v) {
+  if (v == null || typeof v === "number") return parseNum(v);
+  var s = String(v).trim().replace(/\s/g, "");
+  if (s.indexOf(",") < 0 && (s.match(/\./g) || []).length === 1) { var n = parseFloat(s); return isFinite(n) ? n : 0; }
+  return parseNum(s);
+}
+/* Texto tecleado → céntimos. Redondeo bancario no hace falta: half-up basta para importes. */
+function aCent(v) { return Math.round(parseNum(v) * 100); }
+function deCent(c) { return (c || 0) / 100; }
+
+/* ---------- Estado inicial (arranca vacía: cero importes) ---------- */
+
+function perfilEspana() {
+  return {
+    id: "fp-es", pais: "España", organismo: "Hacienda", impuesto: "IRPF",
+    vigenteDesde: "1900-01-01",
+    reglas: [
+      { id: "exento", nombre: "No tributa", clase: "exento" },
+      { id: "ahorro", nombre: "Ahorro (19–30 %)", clase: "tramos",
+        tramos: [{ hasta: 6000, pct: 19 }, { hasta: 50000, pct: 21 }, { hasta: 200000, pct: 23 },
+                 { hasta: 300000, pct: 27 }, { hasta: null, pct: 30 }] },
+      { id: "pension", nombre: "Plan de pensiones (como la nómina)", clase: "fijo", pct: 25 }
+    ],
+    normas: { traspasoConservaCoste: true }
+  };
+}
+
+function estadoVacio() {
+  var ahora = new Date().toISOString();
+  return {
+    schema: SCHEMA, createdAt: ahora, updatedAt: ahora, lastBackup: null, onboarded: false,
+    settings: {
+      base: "EUR", monedas: ["EUR"], fx: {},          /* fx.USD = {rate, date, origen} */
+      avisoDias: 35, tema: "hora", reducirMovimiento: false, sonidos: false,
+      inflacion: 2.5, gastoMensual: null, rentab: { prudente: 3, media: 5, optimista: 7 }, umbralAviso: { inv: 15, parado: 50 }, compraMinima: 5000,
+      perfilActivo: "fp-es", fondo: "sydney", fondoMias: {}, nombre: "", vibracion: true, sonidoEntrada: true, zona: null, recordatorio: null, entradaVista: null, sugDescartadas: []
+    },
+    perfiles: [perfilEspana()],
+    familias: [], tipos: [], proveedores: [], posiciones: [],
+    cortes: [], movimientos: [], ingresos: [], fuentes: [], plantillas: [],
+    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: []
+  };
+}
+
+/* Sugerencias descartables del primer arranque: ni marcas ni importes. */
+var SUGERENCIAS = {
+  familias: [
+    { nombre: "Renta variable", color: 7 }, { nombre: "Renta fija", color: 3 },
+    { nombre: "Liquidez", color: 5 }, { nombre: "Alternativos", color: 1 }
+  ],
+  tipos: [
+    { nombre: "Cuenta", familia: "Liquidez", color: 5, icono: "banco", forma: "cuadrado", riesgo: 1, parado: true, regla: "exento" },
+    { nombre: "Fondos indexados", familia: "Renta variable", color: 2, icono: "grafica", forma: "circulo", riesgo: 3, regla: "ahorro" },
+    { nombre: "Acciones", familia: "Renta variable", color: 6, icono: "velas", forma: "hexagono", riesgo: 4, regla: "ahorro" },
+    { nombre: "Cripto", familia: "Alternativos", color: 1, icono: "moneda", forma: "rombo", riesgo: 5, regla: "ahorro" }
+  ],
+  proveedores: ["Banco", "Bróker", "Exchange", "Plan de pensiones"],
+  fuentes: [
+    { nombre: "Nómina", icono: "maletin" }, { nombre: "Cuenta propia", icono: "herramienta" },
+    { nombre: "Alquiler", icono: "casa" }, { nombre: "Dividendos e intereses", icono: "moneda", ahorro: true },
+    { nombre: "Venta de algo", icono: "etiqueta" }, { nombre: "Regalo", icono: "regalo" }, { nombre: "Otros", icono: "punto" }
+  ]
+};
+
+/* ---------- Búsquedas ---------- */
+
+function porId(lista, id) {
+  for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i];
+  return null;
+}
+function tipoDe(S, pos) { return porId(S.tipos, pos && pos.tipoId); }
+function familiaDe(S, pos) { var t = tipoDe(S, pos); return t ? porId(S.familias, t.familiaId) : null; }
+function esParado(S, pos) { var t = tipoDe(S, pos); return !!(t && t.parado); }
+/* Posición de práctica (simulador, cuenta demo): se sigue y se fotografía, pero no cuenta en tu patrimonio. */
+function esPractica(S, pos) { if (typeof pos === "string") pos = porId(S.posiciones, pos); return !!(pos && pos.practica); }
+
+/* ---------- Divisas ---------- */
+
+/* Cambio vigente de una moneda frente a la base. La base siempre es 1. Sin cambio: null. */
+function cambioActual(S, moneda) {
+  if (!moneda || moneda === S.settings.base) return 1;
+  var f = S.settings.fx[moneda];
+  return f && f.rate > 0 ? f.rate : null;
+}
+/* Convierte céntimos de una moneda a céntimos de la base con un cambio dado. */
+function aBase(cent, rate) { return rate ? Math.round(cent / rate) : 0; }
+function deBase(cent, rate) { return rate ? Math.round(cent * rate) : 0; }
+
+/* ---------- Perfil fiscal ---------- */
+
+function perfilEn(S, fecha) {
+  /* El perfil que regía en esa fecha. Cambiar de perfil no reescribe el pasado. */
+  /* Solo rigen los perfiles que has activado alguna vez: un borrador para otro país no cuenta. */
+  var l = S.perfiles.filter(function (p) { return p.usado || p.id === S.settings.perfilActivo; })
+    .sort(function (a, b) { return a.vigenteDesde < b.vigenteDesde ? -1 : 1; });
+  var p = null;
+  for (var i = 0; i < l.length; i++) if (!fecha || l[i].vigenteDesde <= fecha) p = l[i];
+  return p || porId(S.perfiles, S.settings.perfilActivo) || l[0] || perfilEspana();
+}
+function perfilActivo(S) { return porId(S.perfiles, S.settings.perfilActivo) || perfilEn(S, hoyISO()); }
+/* La regla de una posición, buscada por id en el perfil indicado. Si no existe allí, null. */
+function reglaDe(S, pos, perfil) {
+  perfil = perfil || perfilActivo(S);
+  var id = pos.regla || (tipoDe(S, pos) || {}).regla || (esParado(S, pos) ? "exento" : "ahorro");
+  return porId(perfil.reglas, id);
+}
+/* Impuesto por tramos sobre una ganancia en céntimos. */
+function impuestoTramos(gananciaCent, tramos) {
+  var resto = Math.max(0, gananciaCent) / 100, imp = 0, previo = 0;
+  for (var i = 0; i < tramos.length && resto > 0; i++) {
+    var techo = tramos[i].hasta == null ? Infinity : tramos[i].hasta;
+    var trozo = Math.min(resto, techo - previo);
+    imp += trozo * tramos[i].pct / 100;
+    resto -= trozo; previo = techo;
+  }
+  return Math.round(imp * 100);
+}
+
+/* ---------- Cortes ---------- */
+
+function cortesOrdenados(S) {
+  return S.cortes.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+  });
+}
+function ultimoCorte(S) { var c = cortesOrdenados(S); return c[c.length - 1] || null; }
+function corteAnterior(S, corte) {
+  var c = cortesOrdenados(S), i = c.indexOf(corte);
+  return i > 0 ? c[i - 1] : null;
+}
+function cortePrevioA(S, fecha, excluirId) {
+  var c = cortesOrdenados(S).filter(function (x) { return x.date <= fecha && x.id !== excluirId; });
+  return c[c.length - 1] || null;
+}
+
+/* ¿Llega este movimiento después de la foto? Sí si es de un día posterior, o si es del mismo día
+   y se apuntó después. También si se apuntó tarde con fecha atrasada después de la foto: la foto
+   no lo pudo contar, así que entra en la siguiente (antes se perdía para siempre). */
+function esPosterior(m, corte) {
+  if (!corte) return true;
+  if (m.date > corte.date) return true;
+  if (!m.createdAt || !corte.createdAt || m.createdAt <= corte.createdAt) return false;
+  if (m.date === corte.date) return true;
+  return m.createdAt.slice(0, 10) > m.date; /* apuntado otro día que su fecha: atrasado de verdad (las importaciones llevan la misma fecha) */
+}
+
+/* Coste que sale de una posición de inversión al vender, sacar o mover: importe menos ganancia,
+   sin pasar de lo aportado que le queda. En dinero parado el coste es el importe. */
+function costeSaliente(m, invActual, parado) {
+  if (parado) return m.amount;
+  return Math.min(Math.max(0, m.amount - (m.gain || 0)), Math.max(0, invActual || 0));
+}
+/* ¿Este movimiento traslada el coste sin tributar? Solo un traspaso entre fondos (España) entre dos
+   posiciones de inversión. Lo que va a una cuenta parada es un reembolso: tributa. */
+function esTraspaso(S, m) {
+  if (m.kind !== "move" || !m.traspaso || !m.counterId) return false;
+  var a = porId(S.posiciones, m.counterId), b = porId(S.posiciones, m.posId);
+  return !!(a && b && !esParado(S, a) && !esParado(S, b));
+}
+function ordenMovs(a, b) {
+  return a.date !== b.date ? (a.date < b.date ? -1 : 1) : ((a.createdAt || "") < (b.createdAt || "") ? -1 : 1);
+}
+
+/* Cómo se mueve el capital aportado (en céntimos base) desde un corte.
+   Comprar NO crea capital: lo traslada de la contrapartida a la posición.
+   Vender, sacar o mover desde una inversión quita su coste, no el importe: la diferencia es ganancia
+   realizada («realizado»), que es del mercado, no tuya.
+   corteFin: si se da, solo cuenta lo que esa foto ya incluía. */
+function flujosDesde(S, corte, hasta, excluirId, corteFin) {
+  var inv = {}, delta = {}, realizado = 0;
+  S.posiciones.forEach(function (p) { inv[p.id] = corte && corte.v[p.id] ? corte.v[p.id].inv : 0; });
+  var par = {}; S.posiciones.forEach(function (p) { par[p.id] = esParado(S, p); });
+  function suma(id, d) {
+    if (!id) return;
+    if (inv[id] == null) inv[id] = 0;
+    inv[id] += d; delta[id] = (delta[id] || 0) + d;
+  }
+  S.movimientos.slice().sort(ordenMovs).forEach(function (m) {
+    if (!esPosterior(m, corte)) return;
+    if (hasta && m.date > hasta) return;
+    if (corteFin && esPosterior(m, corteFin)) return;
+    if (excluirId && m.id === excluirId) return;
+    var a = m.amount, c;
+    if (m.kind === "buy") { suma(m.posId, a); suma(m.counterId, -a); }
+    else if (m.kind === "in") suma(m.posId, a);
+    else if (m.kind === "move") {
+      if (!m.counterId || par[m.counterId] || par[m.counterId] == null) { suma(m.posId, a); suma(m.counterId, -a); }
+      else {
+        c = costeSaliente(m, inv[m.counterId], false);
+        suma(m.counterId, -c);
+        if (esTraspaso(S, m)) suma(m.posId, c);
+        else { suma(m.posId, a); if (!esPractica(S, m.posId)) realizado += a - c; }
+      }
+    }
+    else if (m.kind === "out") {
+      c = costeSaliente(m, inv[m.posId], par[m.posId]);
+      suma(m.posId, -c);
+      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
+    }
+    else if (m.kind === "sell") {
+      c = costeSaliente(m, inv[m.posId], par[m.posId]);
+      suma(m.posId, -c); suma(m.counterId, a);
+      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
+    }
+  });
+  return { inv: inv, delta: delta, realizado: realizado };
+}
+
+/* El patrimonio de hoy: la última foto más lo que has apuntado después. Si compras un fondo desde el banco,
+   el banco baja y el fondo sube al momento, sin esperar a la foto del mes. Es una estimación hasta la próxima foto
+   (el mercado no se mueve: cada cosa vale lo de la foto más lo que entró o salió). Sin movimientos nuevos, es la foto. */
+function estadoAlDia(S) {
+  var uc = ultimoCorte(S); if (!uc) return null;
+  var pend = movimientosPendientes(S).filter(function (m) { return m.date <= hoyISO(); });
+  if (!pend.length) return uc;
+  var hoy = hoyISO() < uc.date ? uc.date : hoyISO(), ent = {};
+  propuestaCorte(S, hoy).forEach(function (r) {
+    if (!r.anterior && !r.natSugerido && !r.inv) return;
+    ent[r.pos.id] = { nat: r.natSugerido, rate: (r.anterior && r.anterior.rate) || r.rate, inv: r.inv };
+  });
+  var c = construirCorte(S, hoy, ent, { createdAt: new Date().toISOString() });
+  Object.keys(c.v).forEach(function (id) { var a = uc.v[id]; if (a && a.stale) c.v[id].stale = true; });
+  c.provisional = true; c.pendientes = pend.length; c.base = uc;
+  return c;
+}
+
+/* ¿Hay de dónde sacar? Un movimiento no puede dejar una posición en negativo: ni pagar desde el banco más de lo
+   que tiene, ni vender o sacar más de lo que vale, ni más participaciones de las que tienes.
+   Cuenta con la última foto más los movimientos apuntados después (sin el que se está editando).
+   Devuelve null si cabe, o { posId, tipo: "dinero" | "valor" | "participaciones", disponible, pide, falta }. */
+function comprobarSaldo(S, x, excluirId) {
+  var origen = (x.kind === "buy" || x.kind === "move") ? x.counterId : (x.kind === "sell" || x.kind === "out") ? x.posId : null;
+  if (!origen) return null;
+  var p = porId(S.posiciones, origen); if (!p) return null;
+  var S2 = excluirId ? Object.assign({}, S, { movimientos: S.movimientos.filter(function (m) { return m.id !== excluirId; }) }) : S;
+  var hoy = estadoAlDia(S2), e = hoy && hoy.v[origen];
+  var hay = e ? e.val : (flujosValorDesde(S2, null, hoyISO())[origen] || 0);
+  if (x.amount > hay + 0) return { posId: origen, pos: p, tipo: esParado(S, p) ? "dinero" : "valor", disponible: Math.max(0, hay), pide: x.amount, falta: x.amount - Math.max(0, hay) };
+  var uds = x.kind === "move" ? x.unitsSrc : (x.kind === "sell" || x.kind === "out") ? x.units : null;
+  if (uds > 0 && !esParado(S, p)) {
+    var ud = unidadesEn(S2, origen, ultimoCorte(S2), hoyISO());
+    /* Si parte de las participaciones son estimadas (algún movimiento no las tenía), la cifra de tu banco manda: no se bloquea. */
+    if (ud.unidades != null && !ud.estimadas && uds > ud.unidades + 1e-6) return { posId: origen, pos: p, tipo: "participaciones", disponible: ud.unidades, pide: uds, falta: uds - ud.unidades };
+  }
+  return null;
+}
+
+/* Participaciones de una posición en una fecha: las de la última foto más las que entraron y salieron
+   después con movimientos (compras, ventas, retiradas, traspasos). Sin foto con participaciones: la suma
+   de los movimientos, o las que pusiste en la ficha más los movimientos. null si la app no lo sabe. */
+/* ---------- Participaciones conocidas o estimadas ----------
+   Hay movimientos con participaciones apuntadas y otros sin ellas. Para que FIFO no se rompa, un movimiento
+   sin participaciones en una posición que sí las lleva se estima con el precio por participación más cercano
+   (la foto o el movimiento con participaciones más próximo, mejor si es anterior). La siguiente foto con
+   participaciones lo reconcilia: lo pagado no cambia, solo cuántas participaciones tiene cada lote. */
+function contextoUds(S, excluirId) {
+  var precios = {}, lleva = {};
+  function anota(id, fecha, valor, u) { if (!id || !(u > 0) || !(valor > 0)) return; lleva[id] = true; (precios[id] = precios[id] || []).push([fecha, valor / u]); }
+  (S.cortes || []).forEach(function (c) { Object.keys(c.v || {}).forEach(function (id) { var e = c.v[id]; if (e && e.units > 0) { lleva[id] = true; anota(id, c.date, e.val, e.units); } }); });
+  S.movimientos.forEach(function (m) {
+    if (m.id === excluirId) return;
+    if (m.units > 0) anota(m.posId, m.date, m.amount, m.units);
+    if (m.kind === "move" && m.unitsSrc > 0) anota(m.counterId, m.date, m.amount, m.unitsSrc);
+  });
+  S.posiciones.forEach(function (p) { if (p.units > 0) lleva[p.id] = true; });
+  Object.keys(precios).forEach(function (id) { precios[id].sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }); });
+  var parado = {}; S.posiciones.forEach(function (p) { parado[p.id] = esParado(S, p); });
+  function precio(id, fecha) {
+    var l = precios[id]; if (!l || !l.length) return null;
+    var antes = null; for (var i = 0; i < l.length; i++) { if (l[i][0] <= fecha) antes = l[i][1]; else break; }
+    return antes != null ? antes : l[0][1];
+  }
+  /* Participaciones de un lado del movimiento: { u, est } (u = 0 si no se pueden conocer). */
+  function uds(m, lado) {
+    var id, u;
+    if (lado === "entra") { if (!(m.kind === "buy" || m.kind === "in" || m.kind === "move")) return { u: 0 }; id = m.posId; u = m.units; }
+    else if (m.kind === "move") { id = m.counterId; u = m.unitsSrc; }
+    else if (m.kind === "sell" || m.kind === "out") { id = m.posId; u = m.units; }
+    else return { u: 0 };
+    if (u > 0) return { u: u, est: false, id: id };
+    if (!id || !lleva[id] || parado[id] || !(m.amount > 0)) return { u: 0, id: id };
+    var pr = precio(id, m.date); if (!(pr > 0)) return { u: 0, id: id };
+    return { u: Math.round(m.amount / pr * 1e6) / 1e6, est: true, id: id };
+  }
+  return { uds: uds, lleva: lleva, precio: precio };
+}
+/* Cambio de participaciones de una posición por un movimiento: { d, est }. */
+function deltaUds(cx, m, id) {
+  var d = 0, est = false, a = cx.uds(m, "entra"), b = cx.uds(m, "sale");
+  if (a.id === id && a.u > 0) { d += a.u; est = est || a.est; }
+  if (b.id === id && b.u > 0) { d -= b.u; est = est || b.est; }
+  return { d: d, est: est };
+}
+function unidadesEn(S, posId, prev, fecha, excluirId) {
+  var antes = prev && prev.v[posId] && prev.v[posId].units != null ? prev.v[posId].units : null;
+  var cambio = 0, total = 0, hay = false, est = false, estDesde = false, cx = contextoUds(S, excluirId);
+  S.movimientos.forEach(function (m) {
+    if (m.id === excluirId || (fecha && m.date > fecha)) return;
+    var x = deltaUds(cx, m, posId), d = x.d;
+    if (!d) return;
+    hay = true; total += d; if (x.est) est = true;
+    if (esPosterior(m, prev)) { cambio += d; if (x.est) estDesde = true; }
+  });
+  var r = function (x) { return Math.max(0, Math.round(x * 1e6) / 1e6); };
+  if (antes != null) return { unidades: r(antes + cambio), antes: antes, cambio: r(cambio + antes) - antes, estimadas: estDesde };
+  var p = porId(S.posiciones, posId);
+  if (p && p.units > 0) return { unidades: r(p.units + total), antes: p.units, cambio: total, estimadas: est };
+  if (hay && total > 0) return { unidades: r(total), antes: 0, cambio: total, estimadas: est };
+  return { unidades: null, antes: null, cambio: 0 };
+}
+
+/* Cuánto VALOR entra o sale de cada posición por los movimientos desde una foto (en céntimos base).
+   Del banco al fondo: el banco baja y el fondo sube lo mismo. Vender: la posición baja el importe y la cuenta lo recibe. */
+function flujosValorDesde(S, corte, hasta) {
+  var v = {}, suma = function (id, d) { if (id) v[id] = (v[id] || 0) + d; };
+  S.movimientos.forEach(function (m) {
+    if (!esPosterior(m, corte) || (hasta && m.date > hasta)) return;
+    var a = m.amount;
+    if (m.kind === "buy" || m.kind === "move") { suma(m.posId, a); suma(m.counterId, -a); }
+    else if (m.kind === "in") suma(m.posId, a);
+    else if (m.kind === "out") suma(m.posId, -a);
+    else if (m.kind === "sell") { suma(m.posId, -a); suma(m.counterId, a); }
+  });
+  return v;
+}
+
+/* Propuesta de un corte nuevo para una fecha: el aportado sale solo, el valor se sugiere. */
+function propuestaCorte(S, fecha) {
+  var prev = cortePrevioA(S, fecha);
+  var fl = flujosDesde(S, prev, fecha).delta, fv = flujosValorDesde(S, prev, fecha);
+  return S.posiciones.filter(function (p) {
+    /* Una posición cerrada ya no entra en las fotos nuevas: si se arrastrara su último valor,
+       el patrimonio contaría dinero que ya no está. Cerrarla con valor avisa antes. */
+    return p.active && (!p.candidata || (prev && prev.v[p.id]));
+  }).map(function (p) {
+    var ant = prev && prev.v[p.id] ? prev.v[p.id] : null;
+    var parado = esParado(S, p);
+    /* Dinero parado: lo que entró o salió cuenta en su saldo (del banco al fondo, el banco baja). */
+    var flujo = prev ? (parado ? (fv[p.id] || 0) : (fl[p.id] || 0)) : 0;
+    var inv = ant ? Math.max(0, ant.inv + flujo) : Math.max(0, fl[p.id] || 0);
+    var rate = cambioActual(S, p.currency) || (ant && ant.rate) || 1;
+    var natAnt = ant ? (ant.nat != null ? ant.nat : ant.val) : 0;
+    var ud = parado ? { unidades: null, cambio: 0 } : unidadesEn(S, p.id, prev, fecha);
+    /* Con participaciones y precio de la foto anterior, la sugerencia es participaciones de hoy × ese precio. */
+    var sug = ant ? natAnt + deBase(fv[p.id] || 0, rate) : deBase(parado ? (fv[p.id] || 0) : (fl[p.id] || 0), rate);
+    if (ant && ant.unitPrice && ud.unidades > 0 && ud.cambio) sug = Math.round(ant.unitPrice * ud.unidades);
+    sug = Math.max(0, sug); /* ninguna posición vale menos de 0 */
+    return {
+      pos: p, parado: parado, anterior: ant, inv: inv, flujo: flujo, rate: rate, natSugerido: sug,
+      unidades: ud.unidades, unidadesAntes: ud.antes, unidadesCambio: ud.cambio, unidadesEstimadas: !!ud.estimadas
+    };
+  });
+}
+
+/* Construye el objeto corte a partir de lo tecleado.
+   entradas[posId] = { nat (céntimos en su moneda), inv?, units?, unitPrice?, saltada? } */
+function construirCorte(S, fecha, entradas, opciones) {
+  opciones = opciones || {};
+  var prop = propuestaCorte(S, fecha), v = {}, fx = {};
+  prop.forEach(function (r) {
+    var e = entradas[r.pos.id] || { saltada: true };
+    var rate = e.rate || r.rate;
+    /* Saltada: conserva su valor anterior más lo que entró o salió con movimientos (si no, el banco no bajaría). */
+    var nat = e.saltada ? (r.anterior ? r.natSugerido : 0) : e.nat;
+    var val = aBase(nat, rate);
+    var inv = r.parado ? val : (e.inv != null ? e.inv : r.inv);
+    if (!r.anterior && e.saltada && !nat && !inv) return; /* nunca tuvo nada: no entra */
+    var fila = { val: val, inv: inv, nat: nat };
+    if (r.pos.currency && r.pos.currency !== S.settings.base) { fila.rate = rate; fx[r.pos.currency] = rate; }
+    if (e.units != null) fila.units = e.units;
+    else if (r.unidades != null && !r.parado) fila.units = r.unidades; /* las participaciones viajan de foto en foto aunque tecleases el total */
+    if (e.unitPrice != null) fila.unitPrice = e.unitPrice;
+    if (e.saltada && r.anterior) fila.stale = true;
+    v[r.pos.id] = fila;
+  });
+  return {
+    id: opciones.id || uid("c"), date: fecha,
+    createdAt: opciones.createdAt || new Date().toISOString(),
+    note: opciones.note || null, fx: fx, v: v
+  };
+}
+
+/* ---------- Totales y repartos ---------- */
+
+function filasCorte(S, corte, conPractica) {
+  if (!corte) return [];
+  return S.posiciones.map(function (p) {
+    var e = corte.v[p.id];
+    if (!e || (p.practica && !conPractica)) return null;
+    return { pos: p, inv: e.inv, val: e.val, ben: e.val - e.inv, rate: e.inv ? (e.val - e.inv) / e.inv * 100 : null, stale: !!e.stale };
+  }).filter(Boolean);
+}
+function filasVisibles(S, corte) { return filasCorte(S, corte).filter(function (r) { return r.inv || r.val; }); }
+
+/* El total y la lista salen del mismo sitio: no pueden descuadrar. */
+function totales(S, corte) {
+  var inv = 0, val = 0;
+  filasCorte(S, corte).forEach(function (r) { inv += r.inv; val += r.val; });
+  return { inv: inv, val: val, ben: val - inv, rate: inv ? (val - inv) / inv * 100 : 0 };
+}
+
+/* Impuesto latente: lo que se pagaría vendiéndolo todo hoy, según la regla de cada posición. */
+function impuestoLatente(S, corte, perfil) {
+  perfil = perfil || perfilActivo(S);
+  var porRegla = {}, sinRegla = [], total = 0;
+  filasCorte(S, corte).forEach(function (r) {
+    var regla = reglaDe(S, r.pos, perfil);
+    if (!regla) { sinRegla.push(r.pos); return; }
+    if (!porRegla[regla.id]) porRegla[regla.id] = { regla: regla, ganancia: 0, valor: 0 };
+    porRegla[regla.id].ganancia += r.ben;
+    porRegla[regla.id].valor += r.val;
+  });
+  Object.keys(porRegla).forEach(function (k) {
+    var g = porRegla[k], imp = 0;
+    if (g.regla.clase === "tramos") {
+      /* pérdidas compensan ganancias; y se suma a lo ya vendido este año, restando pérdidas pendientes de otros años */
+      var y = (corte && corte.date ? corte.date : hoyISO()).slice(0, 4);
+      imp = Math.max(0, impuestoTramos(compensacionAhorro(S, y, { extra: g.ganancia }).base, g.regla.tramos) - impuestoTramos(compensacionAhorro(S, y).base, g.regla.tramos));
+    }
+    else if (g.regla.clase === "fijo") imp = Math.round(Math.max(0, g.valor) * (g.regla.pct || 0) / 100);
+    g.impuesto = imp; total += imp;
+  });
+  return { total: total, porRegla: porRegla, sinRegla: sinRegla };
+}
+
+function agrupar(S, corte, clave) {
+  var mapa = {}, total = 0;
+  filasVisibles(S, corte).forEach(function (r) {
+    var g;
+    if (clave === "tipo") { var t = tipoDe(S, r.pos); g = t ? { id: t.id, nombre: t.nombre, color: t.color } : null; }
+    else if (clave === "familia") { var f = familiaDe(S, r.pos); g = f ? { id: f.id, nombre: f.nombre, color: f.color } : null; }
+    else if (clave === "proveedor") { var pr = porId(S.proveedores, r.pos.providerId); g = pr ? { id: pr.id, nombre: pr.nombre, color: pr.color } : null; }
+    else if (clave === "moneda") { var m = r.pos.currency || S.settings.base; g = { id: m, nombre: m, color: ["EUR","USD","AUD","GBP","CHF","JPY","CAD"].indexOf(m) * 2 + 2 }; }
+    else if (clave === "riesgo") { var tr = tipoDe(S, r.pos); var n = tr ? tr.riesgo || 3 : 3; g = { id: "r" + n, nombre: "Riesgo " + n, color: [5, 11, 3, 1, 8][n - 1] }; }
+    if (!g) g = { id: "__sin", nombre: clave === "proveedor" ? "Sin proveedor" : clave === "familia" ? "Sin familia" : "Sin tipo", color: 0 };
+    if (!mapa[g.id]) mapa[g.id] = { grupo: g, val: 0, inv: 0, n: 0 };
+    mapa[g.id].val += r.val; mapa[g.id].inv += r.inv; mapa[g.id].n++;
+    total += r.val;
+  });
+  return Object.keys(mapa).map(function (k) {
+    var x = mapa[k]; x.peso = total ? x.val / total * 100 : 0; x.ben = x.val - x.inv; return x;
+  }).sort(function (a, b) { return b.val - a.val; });
+}
+
+/* Cambio entre dos cortes, partido en lo que pusiste tú y lo que hizo el mercado.
+   Tuyo = dinero que entró o salió de tu bolsillo. La ganancia de una venta es del mercado aunque
+   acabe en tu cuenta, y una retirada saca el importe entero, no solo su coste.
+   Se suma tramo a tramo entre cortes seguidos: cada tramo usa lo que su foto ya incluía. */
+function cambioEntre(S, a, b) {
+  var ta = totales(S, a), tb = totales(S, b), realizado = 0;
+  if (b) {
+    var cs = cortesOrdenados(S), ia = a ? cs.indexOf(a) : -1, ib = cs.indexOf(b);
+    if (ib < 0) { realizado = flujosDesde(S, a, b.date).realizado; }   /* b aún no guardado (cierre de mes) */
+    else for (var i = Math.max(ia, 0) + (a ? 1 : 0); i <= ib; i++) {
+      var prev = i > 0 ? cs[i - 1] : null;
+      if (!a && i === 0) continue;
+      realizado += flujosDesde(S, prev, cs[i].date, null, cs[i]).realizado;
+    }
+  }
+  /* Dividendos e intereses cobrados en el tramo: entraron en tu cuenta, pero los ganó tu dinero, no tu bolsillo. */
+  var rend = b ? rendimientosEntre(S, a ? a.date : null, b.date) : 0;
+  var aportado = (tb.inv - ta.inv) - realizado - rend;
+  return { total: tb.val - ta.val, aportado: aportado, tuyo: aportado, mercado: (tb.val - ta.val) - aportado, realizado: realizado, rendimientos: rend };
+}
+/* Lo cobrado en dividendos e intereses (neto) entre dos fechas: (desde, hasta]. soloInversiones: solo los que salen
+   de una posición de inversión, en bruto (para la rentabilidad de lo invertido). */
+function rendimientosEntre(S, desde, hasta, soloInversiones) {
+  return (S.ingresos || []).reduce(function (a2, i) {
+    if (!esFuenteAhorro(S, i.sourceId) || (desde && i.date <= desde) || i.date > hasta || esPractica(S, i.posId)) return a2;
+    if (soloInversiones) { var p = porId(S.posiciones, i.posId); if (!p || esParado(S, p)) return a2; return a2 + brutoIngreso(i); }
+    return a2 + (i.net || 0);
+  }, 0);
+}
+
+/* Coste medio: ya no decide las ventas (manda FIFO); se queda por compatibilidad. */
+
+function costeMedio(S, posId, hasta, excluirId) {
+  var u = 0, c = 0;
+  S.movimientos.filter(function (m) { return m.posId === posId && m.id !== excluirId && (!hasta || m.date <= hasta); })
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; })
+    .forEach(function (m) {
+      var un = m.units || 0;
+      if ((m.kind === "buy" || m.kind === "in") && un > 0) { u += un; c += m.amount; }
+      else if ((m.kind === "sell" || m.kind === "out") && un > 0 && u > 0) {
+        var vend = Math.min(un, u); c -= Math.round(c / u * vend); u -= vend;
+      }
+    });
+  return { units: u, cost: c, medio: u > 0 ? c / u : 0 };
+}
+
+/* ---------- Ventas: FIFO, como Hacienda ----------
+   Cada compra con participaciones es un lote (fecha, participaciones, coste). Al vender salen primero
+   las más antiguas. Un traspaso entre fondos se lleva sus lotes con la fecha y el coste de origen
+   (la antigüedad se conserva); las participaciones que entran se reparten en proporción.
+   Una posición que empezó con una foto (sin compra apuntada) arranca con un lote de esa foto. */
+function lotesTodos(S, hasta, excluirId) {
+  var L = {}, cx = contextoUds(S, excluirId);
+  var ev = S.movimientos.filter(function (m) { return m.id !== excluirId && (!hasta || m.date <= hasta); }).slice().sort(ordenMovs);
+  /* Lote inicial: lo que la primera foto con participaciones tiene y tus movimientos anteriores no explican
+     (lo que ya tenías al empezar). Es el lote más antiguo. */
+  var semillas = [], vistas = {};
+  cortesOrdenados(S).forEach(function (c) {
+    Object.keys(c.v).forEach(function (id) {
+      if (vistas[id] || (hasta && c.date > hasta)) return;
+      var e = c.v[id]; if (!(e.units > 0)) return;
+      vistas[id] = true;
+      var u = 0, cst = 0, primera = c.date;
+      ev.forEach(function (m) {
+        if (esPosterior(m, c)) return;
+        var a = cx.uds(m, "entra"), b = cx.uds(m, "sale"), d = 0;
+        if (a.id === id && a.u > 0) { d += a.u; cst += m.amount; }
+        if (b.id === id && b.u > 0) d -= b.u;
+        if (d) { u += d; if (m.date < primera) primera = m.date; }
+      });
+      var u0 = e.units - u; if (u0 <= 1e-9) return;
+      semillas.push({ posId: id, date: primera, u: u0, c: Math.max(0, (e.inv || 0) - cst), semilla: true });
+    });
+  });
+  semillas.forEach(function (x) { ev.push(x); });
+  /* Si en una foto posterior corriges las participaciones (lo que dice tu banco), los lotes se reescalan
+     para sumar esa cifra: lo que pagaste no cambia, solo cuántas participaciones tiene cada lote. */
+  var cs0 = cortesOrdenados(S);
+  cs0.forEach(function (c) {
+    if (hasta && c.date > hasta) return;
+    Object.keys(c.v).forEach(function (id) {
+      var e = c.v[id]; if (!(e.units > 0) || !vistas[id]) return;
+      var tarde = 0; /* movimientos con fecha anterior a la foto pero apuntados después: la foto no los contaba */
+      ev.forEach(function (m) {
+        if (m.semilla || m.ajuste || m.date > c.date || !esPosterior(m, c)) return;
+        tarde += deltaUds(cx, m, id).d;
+      });
+      ev.push({ ajuste: true, posId: id, date: c.date, u: e.units + tarde });
+    });
+  });
+  /* Mismo día: primero el lote inicial, luego los movimientos y al final los ajustes de la foto. */
+  var rango = function (x) { return x.semilla ? 0 : x.ajuste ? 2 : 1; };
+  ev.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return rango(a) - rango(b); });
+  function lista(id) { return L[id] || (L[id] = []); }
+  function sacar(id, u) {
+    var l = lista(id), fuera = [], resto = u;
+    while (resto > 1e-9 && l.length) {
+      var x = l[0], t = Math.min(resto, x.u), c = Math.round(x.c * t / x.u);
+      fuera.push({ u: t, c: c, d: x.d }); x.u -= t; x.c -= c; resto -= t;
+      if (x.u <= 1e-9) l.shift();
+    }
+    return { lotes: fuera, falta: resto > 1e-9 ? resto : 0, coste: fuera.reduce(function (a2, y) { return a2 + y.c; }, 0) };
+  }
+  ev.forEach(function (m) {
+    if (m.semilla) { lista(m.posId).push({ u: m.u, c: m.c, d: m.date }); return; }
+    if (m.ajuste) {
+      var l = lista(m.posId), tot = l.reduce(function (a2, x) { return a2 + x.u; }, 0);
+      if (tot > 1e-9 && Math.abs(tot - m.u) > 1e-6) { var f = m.u / tot; l.forEach(function (x) { x.u *= f; }); }
+      return;
+    }
+    var ent = cx.uds(m, "entra"), sal = cx.uds(m, "sale");
+    if ((m.kind === "buy" || m.kind === "in") && ent.u > 0) lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
+    else if ((m.kind === "sell" || m.kind === "out") && sal.u > 0) sacar(m.posId, sal.u);
+    else if (m.kind === "move") {
+      var salen = sal.u > 0 && m.counterId ? sacar(m.counterId, sal.u) : null;
+      if (ent.u > 0) {
+        if (esTraspaso(S, m) && salen && salen.lotes.length && !salen.falta) {
+          var tot = salen.lotes.reduce(function (a2, y) { return a2 + y.u; }, 0);
+          salen.lotes.forEach(function (y) { lista(m.posId).push({ u: ent.u * y.u / tot, c: y.c, d: y.d, est: ent.est }); });
+          lista(m.posId).sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : 0; });
+        } else if (esTraspaso(S, m)) lista(m.posId).push({ u: ent.u, c: Math.max(0, m.amount - (m.gain || 0)), d: m.date, est: ent.est });
+        else lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
+      }
+    }
+  });
+  return L;
+}
+function lotes(S, posId, hasta, excluirId) { return lotesTodos(S, hasta, excluirId)[posId] || []; }
+/* Coste FIFO de vender n participaciones; null si la app no conoce bastantes lotes. */
+function costeFIFO(S, posId, unidades, fecha, excluirId) {
+  var l = lotes(S, posId, fecha, excluirId), resto = unidades, c = 0, tiene = l.reduce(function (a2, x) { return a2 + x.u; }, 0);
+  if (!(unidades > 0) || tiene + 1e-6 < unidades) return null;
+  for (var i = 0; i < l.length && resto > 1e-9; i++) { var t = Math.min(resto, l[i].u); c += l[i].c * t / l[i].u; resto -= t; }
+  return Math.round(c);
+}
+
+/* Ganancia propuesta para una venta. Con participaciones: FIFO, como Hacienda. Sin ellas: la parte
+   proporcional del aportado según el último valor conocido (una estimación). */
+function gananciaPropuesta(S, posId, importe, unidades, fecha, excluirId) {
+  /* excluirId: al editar una venta, la propia venta no cuenta para calcular su coste. */
+  if (unidades > 0) {
+    var cf = costeFIFO(S, posId, unidades, fecha, excluirId);
+    if (cf != null) return importe - cf;
+  } else if (importe > 0) {
+    /* Sin participaciones en una posición que sí las lleva: se estiman con el precio más cercano y se aplica FIFO. */
+    var cx = contextoUds(S, excluirId), pr = cx.lleva[posId] ? cx.precio(posId, fecha || hoyISO()) : null;
+    if (pr > 0) { var cfe = costeFIFO(S, posId, Math.round(importe / pr * 1e6) / 1e6, fecha, excluirId); if (cfe != null) return importe - cfe; }
+  }
+  var uc = cortePrevioA(S, fecha || hoyISO());
+  var fl = flujosDesde(S, uc, fecha, excluirId).inv;
+  var inv = fl[posId] || 0;
+  var val = uc && uc.v[posId] ? uc.v[posId].val + ((fl[posId] || 0) - (uc.v[posId].inv || 0)) : inv;
+  if (val <= 0) return 0;
+  return importe - Math.round(inv * Math.min(1, importe / val));
+}
+/* ¿La ganancia saldrá exacta (FIFO) o estimada? */
+function gananciaExacta(S, posId, unidades, fecha, excluirId) { return unidades > 0 && costeFIFO(S, posId, unidades, fecha, excluirId) != null; }
+
+/* ¿Este movimiento hace aflorar una ganancia ante Hacienda? Vender, sacar dinero de una inversión,
+   o moverlo a otro sitio sin ser un traspaso entre fondos (un ETF o una acción no se pueden traspasar). */
+function esRealizacion(S, m) {
+  if (m.tributa === false) return false;
+  if (esPractica(S, m.kind === "move" ? m.counterId : m.posId)) return false; /* lo de práctica no va a Hacienda */
+  if (m.kind === "sell") return true;
+  if (m.kind === "out") return m.gain != null;
+  if (m.kind === "move") { var o = porId(S.posiciones, m.counterId); return m.gain != null && !!o && !esParado(S, o) && !esTraspaso(S, m); }
+  return false;
+}
+function reglaMov(S, m) {
+  var id = m.kind === "move" ? m.counterId : m.posId, p = porId(S.posiciones, id);
+  return p ? reglaDe(S, p, perfilEn(S, m.date)) : null;
+}
+/* ---------- Base del ahorro, como la hace Hacienda ----------
+   Dos cajones: ganancias y pérdidas de vender (GP) y rendimientos del capital (dividendos, intereses: RCM).
+   · Cada cajón suma su año. Si las ventas acaban en pérdida, restan de los dividendos e intereses hasta el 25 % de estos.
+   · Lo que sobra se arrastra 4 años: primero contra ganancias de venta y luego, hasta el 25 %, contra dividendos e intereses.
+   · La base es la suma de lo que queda, y los tramos (19–30 %) se aplican al total. */
+function esFuenteAhorro(S, sourceId) { var f = porId(S.fuentes || [], sourceId); return !!(f && f.ahorro); }
+function brutoIngreso(i) {
+  if (i.gross != null) return i.gross;
+  if (i.ret > 0 && i.ret < 100) return Math.round(i.net / (1 - i.ret / 100));
+  return i.net || 0;
+}
+/* Dividendos e intereses de un año (bruto y lo que ya te retuvieron). */
+function rendimientosAnio(S, anio) {
+  var r = { bruto: 0, retenido: 0, neto: 0, lista: [] };
+  (S.ingresos || []).forEach(function (i) {
+    if (!esFuenteAhorro(S, i.sourceId) || i.date.slice(0, 4) !== String(anio) || esPractica(S, i.posId)) return;
+    var b = brutoIngreso(i); r.bruto += b; r.neto += i.net || 0; r.retenido += Math.max(0, b - (i.net || 0)); r.lista.push(i);
+  });
+  return r;
+}
+function netosAhorro(S, excluirId, soloAuto) {
+  var por = {};
+  S.movimientos.forEach(function (m) {
+    if (m.id === excluirId || !esRealizacion(S, m) || (soloAuto && m.taxManual && (m.gain || 0) >= 0)) return;
+    var r = reglaMov(S, m); if (!r || r.clase !== "tramos") return;
+    var y = m.date.slice(0, 4); por[y] = (por[y] || 0) + (m.gain || 0);
+  });
+  return por;
+}
+/* o: { excluirId, extra (ganancia de una venta que aún no está apuntada), soloAuto } */
+function compensacionAhorro(S, anio, o) {
+  o = o || {}; anio = Number(anio);
+  var gpA = netosAhorro(S, o.excluirId, o.soloAuto), rcmA = {};
+  (S.ingresos || []).forEach(function (i) { if (esFuenteAhorro(S, i.sourceId) && !esPractica(S, i.posId)) { var y = i.date.slice(0, 4); rcmA[y] = (rcmA[y] || 0) + brutoIngreso(i); } });
+  var anios = Object.keys(gpA).concat(Object.keys(rcmA)).map(Number).sort();
+  var bolsas = [], res = null;
+  for (var y = anios.length ? Math.min(anios[0], anio) : anio; y <= anio; y++) {
+    bolsas = bolsas.filter(function (bb) { return y - bb.anio <= 4 && bb.resto > 0; });
+    var antes = bolsas.reduce(function (s2, bb) { return s2 + bb.resto; }, 0);
+    var gp = (gpA[String(y)] || 0) + (y === anio ? (o.extra || 0) : 0), rcm = Math.max(0, rcmA[String(y)] || 0);
+    var limite = Math.round(rcm * 0.25), cruzada = 0, deAnt = 0, perdidaNueva = 0;
+    if (gp < 0) { cruzada = Math.min(-gp, limite); limite -= cruzada; perdidaNueva = -gp - cruzada; }
+    var gpPos = Math.max(0, gp), rcmRest = rcm - cruzada;
+    bolsas.forEach(function (bb) { var u = Math.min(bb.resto, gpPos); bb.resto -= u; gpPos -= u; deAnt += u; });
+    bolsas.forEach(function (bb) { var u = Math.min(bb.resto, limite); bb.resto -= u; limite -= u; rcmRest -= u; deAnt += u; });
+    if (perdidaNueva) bolsas.push({ anio: y, resto: perdidaNueva });
+    if (y === anio) res = { gp: gp, rcm: rcm, cruzada: cruzada, deAnteriores: deAnt, base: gpPos + rcmRest, pendientesAntes: antes, perdidaNueva: perdidaNueva,
+      pendientesDespues: bolsas.filter(function (bb) { return bb.resto > 0; }).reduce(function (s2, bb) { return s2 + bb.resto; }, 0) };
+  }
+  return res;
+}
+function reglaTramos(S, fecha) { var p = perfilEn(S, fecha || hoyISO()); return p.reglas.filter(function (r) { return r.clase === "tramos"; })[0] || null; }
+function perdidasPendientes(S, anio, excluirId) {
+  var c = compensacionAhorro(S, anio, { excluirId: excluirId });
+  return { total: c.pendientesAntes };
+}
+
+/* Impuesto estimado de una venta o retirada, con la regla Tributa de la posición en esa fecha. Siempre es una estimación.
+   Ahorro: lo que esta venta AÑADE a la factura del año (tramos sobre la base del ahorro, con todo compensado).
+   Plan de pensiones: porcentaje fijo sobre lo rescatado (en realidad suma a tu nómina a tu tipo marginal). */
+function impuestoEstimado(S, posId, importe, ganancia, fecha, excluirId) {
+  var p = porId(S.posiciones, posId); if (!p || esParado(S, p)) return { importe: 0, regla: null, tributa: false };
+  fecha = fecha || hoyISO();
+  var regla = reglaDe(S, p, perfilEn(S, fecha));
+  if (!regla || regla.clase === "exento") return { importe: 0, regla: regla, tributa: false };
+  if (regla.clase === "fijo") return { importe: Math.round(importe * (regla.pct || 0) / 100), regla: regla, tributa: true };
+  if (regla.clase !== "tramos") return { importe: 0, regla: regla, tributa: true };
+  var y = fecha.slice(0, 4), c0 = compensacionAhorro(S, y, { excluirId: excluirId }), c1 = compensacionAhorro(S, y, { excluirId: excluirId, extra: ganancia || 0 });
+  return { importe: Math.max(0, impuestoTramos(c1.base, regla.tramos) - impuestoTramos(c0.base, regla.tramos)), regla: regla, tributa: true,
+    otros: c0.gp, pendientes: c0.pendientesAntes, rcm: c0.rcm };
+}
+/* La declaración de un año: ventas y retiradas que tributan, dividendos e intereses, compensaciones y lo ya retenido.
+   Lo que Joan corrige a mano (lo que le retuvieron de verdad en una venta) manda sobre la estimación. */
+function gananciasRealizadas(S, anio) {
+  var ventas = S.movimientos.filter(function (m) {
+    return esRealizacion(S, m) && (!anio || m.date.slice(0, 4) === String(anio));
+  }).sort(ordenMovs);
+  var porRegla = {}, total = 0, manual = 0;
+  ventas.forEach(function (m) {
+    var regla = reglaMov(S, m);
+    var k = regla ? regla.id : "__";
+    if (!porRegla[k]) porRegla[k] = { regla: regla, ganancia: 0, importe: 0, manual: 0, gananciaAuto: 0, ganancias: 0, perdidas: 0 };
+    var g = m.gain || 0;
+    total += g; porRegla[k].ganancia += g;
+    if (g >= 0) porRegla[k].ganancias += g; else porRegla[k].perdidas += -g;
+    if (m.taxManual) { porRegla[k].manual += m.tax || 0; manual += m.tax || 0; return; }
+    porRegla[k].importe += m.amount; porRegla[k].gananciaAuto += g;
+  });
+  var rend = anio ? rendimientosAnio(S, anio) : { bruto: 0, retenido: 0, neto: 0, lista: [] };
+  if (anio && rend.bruto > 0) {
+    var rt = reglaTramos(S, anio + "-12-31");
+    if (rt && !Object.keys(porRegla).some(function (k) { return porRegla[k].regla && porRegla[k].regla.clase === "tramos"; }))
+      porRegla[rt.id] = { regla: rt, ganancia: 0, importe: 0, manual: 0, gananciaAuto: 0, ganancias: 0, perdidas: 0 };
+  }
+  var imp = 0, c = anio ? compensacionAhorro(S, anio, { soloAuto: true }) : null;
+  Object.keys(porRegla).forEach(function (k) {
+    var g = porRegla[k];
+    if (g.regla && g.regla.clase === "tramos") {
+      if (c) { g.compensado = c.deAnteriores; g.cruzada = c.cruzada; g.rcm = c.rcm; g.base = c.base; g.perdidaQueSeArrastra = c.perdidaNueva; g.impuesto = impuestoTramos(c.base, g.regla.tramos); }
+      else g.impuesto = impuestoTramos(g.gananciaAuto, g.regla.tramos);
+    }
+    else if (g.regla && g.regla.clase === "fijo") g.impuesto = Math.round(g.importe * (g.regla.pct || 0) / 100);
+    else g.impuesto = 0;
+    g.impuesto += g.manual;
+    imp += g.impuesto;
+  });
+  return { ventas: ventas, ganancia: total, impuesto: imp, porRegla: porRegla, manual: manual, rendimientos: rend, retenido: rend.retenido,
+    aPagar: imp - rend.retenido, pendientes: c ? { total: c.pendientesAntes } : { total: 0 } };
+}
+/* Años con ventas o retiradas (para elegir de qué año ver la declaración). */
+function aniosConVentas(S) {
+  var a = {}; S.movimientos.forEach(function (m) { if (esRealizacion(S, m) || (m.kind === "sell" || m.kind === "out")) a[m.date.slice(0, 4)] = 1; });
+  (S.ingresos || []).forEach(function (i) { if (esFuenteAhorro(S, i.sourceId)) a[i.date.slice(0, 4)] = 1; });
+  return Object.keys(a).sort().reverse();
+}
+
+/* ---------- Avisos y «lo próximo» ---------- */
+
+function diasDesdeUltimoCorte(S) { var u = ultimoCorte(S); return u ? Math.max(0, diasEntre(u.date, hoyISO())) : null; }
+function movimientosPendientes(S) { var u = ultimoCorte(S); return S.movimientos.filter(function (m) { return esPosterior(m, u); }); }
+
+/* Cada cuánto actualiza Joan una posición (cada mes por defecto). Las trimestrales y anuales
+   la foto mensual las salta solas mientras no les toque, salvo que les haya entrado o salido dinero. */
+var CADA = [["mes", "Cada mes"], ["trimestre", "Cada trimestre"], ["anio", "Cada año"]];
+function ultimaActualizacion(S, posId, antesDe) {
+  var cs = cortesOrdenados(S).filter(function (c) { return (!antesDe || c.date <= antesDe) && c.v[posId] && !c.v[posId].stale; });
+  return cs.length ? cs[cs.length - 1].date : null;
+}
+function tocaActualizar(S, fila, fecha) {
+  var cada = fila.pos.cada || "mes";
+  if (cada === "mes" || !fila.anterior || fila.flujo) return true;
+  var u = ultimaActualizacion(S, fila.pos.id, fecha); if (!u) return true;
+  return diasEntre(u, fecha) >= (cada === "trimestre" ? 85 : 350);
+}
+/* Revisión anual del motivo: la posición activa con motivo que lleva más de un año sin revisarlo. */
+function motivoPorRevisar(S, hoy) {
+  hoy = hoy || hoyISO();
+  var cands = S.posiciones.filter(function (p) { return p.active && !p.candidata && (p.motivo || "").trim(); }).map(function (p) {
+    var desde = p.motivoRevisado || (p.createdAt ? p.createdAt.slice(0, 10) : null);
+    if (!desde) { var c = cortesOrdenados(S).filter(function (x) { return x.v[p.id]; })[0]; desde = c ? c.date : null; }
+    return { pos: p, desde: desde };
+  }).filter(function (x) { return x.desde && diasEntre(x.desde, hoy) >= 365; }).sort(function (a, b) { return a.desde < b.desde ? -1 : 1; });
+  return cands[0] || null;
+}
+/* De qué mes es una foto: la que se hace en la primera semana del mes retrata el mes que acaba de terminar. */
+function mesDeFoto(iso) {
+  var d = fechaDe(iso); if (d.getDate() <= 7) d.setDate(0);
+  return ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.getMonth()];
+}
+function loProximo(S) {
+  var l = [];
+  var d = diasDesdeUltimoCorte(S);
+  if (!S.posiciones.length) { /* el estado vacío de Inicio ya lo pide */ }
+  else if (d == null) l.push({ id: "corte", texto: "Haz tu primera foto: apunta lo que vale cada cosa", accion: "corte" });
+  else {
+    /* 2.4 · 6.1: toca si no hay foto de este mes (la primera semana cuenta para el anterior) o si hace más de los días de aviso. */
+    var claveMes = function (iso) { var x = fechaDe(iso); if (x.getDate() <= 7) x.setDate(0); return x.getFullYear() * 12 + x.getMonth(); };
+    var hayEste = S.cortes.some(function (c) { return claveMes(c.date) === claveMes(hoyISO()); });
+    if (d > S.settings.avisoDias || !hayEste) {
+      var nAct = S.posiciones.filter(function (p) { return p.active && !p.candidata; }).length, mins = Math.max(1, Math.round(nAct * 20 / 60));
+      l.push({ id: "corte", texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nAct + (nAct === 1 ? " posición" : " posiciones") + " · unos " + mins + (mins === 1 ? " minuto" : " minutos"), boton: "Hacer la foto", accion: "corte" });
+    }
+  }
+  var copia = S.lastBackup ? diasEntre(fechaLocal(S.lastBackup), hoyISO()) : null;
+  if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", accion: "copia" });
+  S.settings.monedas.forEach(function (m) {
+    if (m === S.settings.base) return;
+    var f = S.settings.fx[m];
+    if (!f) l.push({ id: "fx" + m, texto: "Falta el cambio de " + m, accion: "monedas" });
+  });
+  /* 2.4: lo apartado que no cabe, o dos objetivos que quieren la misma posición entera. */
+  avisosApartados(S).slice(0, 1).forEach(function (av) {
+    l.push(av.conflicto ? { id: "ap" + av.posId, texto: av.pos.name + " ya es entera para " + av.de.titulo, sub: av.objetivo.titulo + " no cuenta nada: aparta una parte", accion: "verObj:" + av.objetivo.id }
+      : { id: "ap" + av.posId, texto: "Lo apartado no cabe en " + av.pos.name, sub: "Has apartado " + agrupar3(String(Math.round(av.importes / 100))) + " € y tiene " + agrupar3(String(Math.round(av.val / 100))) + " €", accion: "verPos:" + av.posId });
+  });
+  return l.slice(0, 3);
+}
+
+/* Meses seguidos con al menos un corte, contando hacia atrás desde el mes actual o el anterior. */
+function racha(S) {
+  var meses = {};
+  S.cortes.forEach(function (c) { meses[c.date.slice(0, 7)] = 1; });
+  var d = new Date(), n = 0;
+  d.setDate(1); /* el día 31 menos un mes no puede saltar al mes siguiente */
+  var ym = function (x) { return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"); };
+  if (!meses[ym(d)]) d.setMonth(d.getMonth() - 1);
+  while (meses[ym(d)]) { n++; d.setMonth(d.getMonth() - 1); }
+  return n;
+}
+
+/* ---------- Reorganizar sin mover el patrimonio ---------- */
+
+/* Borra un tipo pasando sus posiciones a otro. El patrimonio no se mueve: solo cambia la etiqueta. */
+function borrarTipo(S, tipoId, destinoId) {
+  S.posiciones.forEach(function (p) { if (p.tipoId === tipoId) p.tipoId = destinoId; });
+  S.tipos = S.tipos.filter(function (t) { return t.id !== tipoId; });
+}
+function borrarFamilia(S, famId, destinoId) {
+  S.tipos.forEach(function (t) { if (t.familiaId === famId) t.familiaId = destinoId || null; });
+  S.familias = S.familias.filter(function (f) { return f.id !== famId; });
+}
+
+/* Cambiar de perfil fiscal: devuelve las posiciones cuya regla no existe en el nuevo. */
+function reglasHuerfanas(S, perfil) {
+  return S.posiciones.filter(function (p) { return !reglaDe(S, p, perfil); });
+}
+
+/* ---------- Migración desde la v1 (JSON VERSION 4) ---------- */
+
+var COLOR_V1 = function (slot) { return slot || 1; };
+
+function desdeV1(v1) {
+  if (!v1 || !Array.isArray(v1.positions) || !Array.isArray(v1.snapshots)) throw new Error("No parece una copia de M1M0NEY 1");
+  var S = estadoVacio();
+  S.onboarded = true;
+  var cent = function (x) { return Math.round(parseNum(x) * 100); };
+  var cats = v1.cats && v1.cats.length ? v1.cats : [];
+  var famRF = { id: uid("f"), nombre: "Renta fija", color: 7 }, famRV = { id: uid("f"), nombre: "Renta variable", color: 2 },
+      famLiq = { id: uid("f"), nombre: "Liquidez", color: 5 };
+  S.familias = [famRV, famRF, famLiq];
+  /* En la v1 el riesgo estaba en cada posición. La familia de un tipo = el riesgo mayoritario de sus posiciones. */
+  S.tipos = cats.map(function (c) {
+    var ps = v1.positions.filter(function (p) { return p.cat === c.id; });
+    var fija = ps.filter(function (p) { return p.risk === "fija"; }).length;
+    var fam = c.cash ? famLiq : (fija > ps.length - fija ? famRF : famRV);
+    return { id: "t-" + c.id, nombre: c.name, familiaId: fam.id, color: COLOR_V1(c.slot), icono: c.cash ? "banco" : "grafica",
+             forma: "circulo", riesgo: c.cash ? 1 : 3, parado: !!c.cash, regla: c.cash ? "exento" : "ahorro" };
+  });
+  S.proveedores = (v1.accounts || []).map(function (a, i) {
+    return { id: a.id, nombre: a.name, clase: a.kind || "Otro", color: (i % NCOLORES) + 1, icono: "edificio" };
+  });
+  S.posiciones = v1.positions.map(function (p) {
+    return { id: p.id, name: p.name, tipoId: "t-" + p.cat, providerId: p.accountId || null, currency: "EUR",
+             desc: "", motivo: "", icono: null, forma: null, fotos: [], candidata: false, active: p.active !== false,
+             createdAt: v1.updatedAt || new Date().toISOString() };
+  });
+  S.cortes = v1.snapshots.map(function (c) {
+    var v = {};
+    Object.keys(c.v || {}).forEach(function (pid) {
+      var e = c.v[pid]; v[pid] = { val: cent(e.val), inv: cent(e.inv), nat: cent(e.val) };
+    });
+    return { id: c.id, date: c.date, createdAt: c.createdAt || (c.date + "T12:00:00.000Z"), note: c.note || null, fx: {}, v: v };
+  });
+  var KIND = { BUY: "buy", SELL: "sell", TRANSFER: "move", DEPOSIT: "in", WITHDRAW: "out" };
+  S.movimientos = (v1.ops || []).map(function (o) {
+    return { id: o.id, date: o.date, createdAt: o.createdAt || (o.date + "T12:00:00.000Z"), kind: KIND[o.type] || "in",
+             amount: cent(o.amount), currency: "EUR", posId: o.positionId || null, counterId: o.counterId || null,
+             units: o.units ? parseNum(o.units) : null,
+             gain: o.gain == null || o.gain === "" ? null : cent(o.gain), note: o.concept || o.note || "" };
+  });
+  var fuenteNomina = { id: uid("fi"), nombre: "Nómina", icono: "maletin" };
+  if ((v1.incomes || []).length) S.fuentes.push(fuenteNomina);
+  S.ingresos = (v1.incomes || []).filter(function (i) { return !i.excluded; }).map(function (i) {
+    return { id: i.id || uid("i"), date: (i.ym || hoyISO().slice(0, 7)) + "-01", sourceId: fuenteNomina.id,
+             net: cent(i.net || i.gross), gross: i.gross ? cent(i.gross) : null,
+             ret: i.irpf != null && i.irpf !== "" ? parseNum(i.irpf) : null, currency: "EUR", note: i.label || "" };
+  });
+  S.plantillas = (v1.templates || []).filter(function (t) { return t.amount; }).map(function (t) {
+    return { id: t.id, posId: t.positionId, counterId: t.counterId || null, amount: cent(t.amount), nombre: t.concept || "" };
+  });
+  /* Los objetivos de reparto pasan a un plan de reparto por tipo (punto medio del rango). */
+  var tg = v1.targets || {};
+  var obj = {};
+  Object.keys(tg).forEach(function (k) { if (porId(S.tipos, "t-" + k)) obj["t-" + k] = (parseNum(tg[k].min) + parseNum(tg[k].max)) / 2; });
+  if (Object.keys(obj).length) S.planes.push({ id: uid("pl"), dimension: "tipo", objetivo: obj, modo: "aportar", aportacion: null, creado: hoyISO() });
+  S.settings.avisoDias = v1.settings && v1.settings.avisoDias ? v1.settings.avisoDias : 35;
+  if (v1.updatedAt) S.updatedAt = v1.updatedAt;
+  return S;
+}
+
+/* Comprobación de la migración: patrimonio y aportado idénticos al céntimo en cada corte. */
+function compararConV1(v1, S) {
+  var dif = [];
+  v1.snapshots.forEach(function (c) {
+    var val = 0, inv = 0;
+    Object.keys(c.v || {}).forEach(function (k) { val += Math.round(parseNum(c.v[k].val) * 100); inv += Math.round(parseNum(c.v[k].inv) * 100); });
+    var t = totales(S, porId(S.cortes, c.id));
+    if (t.val !== val || t.inv !== inv) dif.push({ date: c.date, v1: { val: val, inv: inv }, v2: { val: t.val, inv: t.inv } });
+  });
+  return dif;
+}
+
+/* ---------- Validación y saneado al cargar ---------- */
+
+function sanear(S) {
+  if (!S || typeof S !== "object" || Array.isArray(S)) throw new Error("formato");
+  /* Listas y números con el tipo que toca: una copia dañada o editada a mano no puede dejar cifras como «0abc». */
+  var LISTAS = ["familias", "tipos", "proveedores", "posiciones", "cortes", "movimientos", "ingresos", "fuentes", "plantillas", "planes", "areas", "objetivos", "ideas", "trazos", "lienzo", "perfiles"];
+  LISTAS.forEach(function (k) { if (S[k] != null && !Array.isArray(S[k])) S[k] = []; if (Array.isArray(S[k])) S[k] = S[k].filter(function (x) { return x && typeof x === "object"; }); });
+  if (S.settings != null && (typeof S.settings !== "object" || Array.isArray(S.settings))) S.settings = null;
+  var num = function (v) { if (v == null || v === "") return v == null ? v : null; var n = typeof v === "number" ? v : Number(v); return isFinite(n) ? n : 0; };
+  (S.cortes || []).forEach(function (c) {
+    if (!c.v || typeof c.v !== "object") c.v = {};
+    Object.keys(c.v).forEach(function (id) { var e = c.v[id]; if (!e || typeof e !== "object") { delete c.v[id]; return; } ["val", "inv", "nat", "units", "unitPrice"].forEach(function (k) { if (k in e) e[k] = num(e[k]); }); });
+  });
+  (S.movimientos || []).forEach(function (m) { ["amount", "nat", "units", "unitsSrc", "gain", "tax"].forEach(function (k) { if (k in m) m[k] = num(m[k]); }); });
+  (S.ingresos || []).forEach(function (i) { ["net", "gross", "natNet", "ret"].forEach(function (k) { if (k in i) i[k] = num(i[k]); }); });
+  /* 2.2: las fuentes de dividendos e intereses son rendimientos del ahorro (cuentan para Hacienda y como mercado). */
+  (S && S.fuentes || []).forEach(function (f) { if (f.ahorro == null && /dividend|inter[eé]s|cup[oó]n/i.test(f.nombre || "")) f.ahorro = true; });
+  var base = estadoVacio();
+  Object.keys(base).forEach(function (k) { if (S[k] == null) S[k] = base[k]; });
+  Object.keys(base.settings).forEach(function (k) { if (S.settings[k] == null) S.settings[k] = base.settings[k]; });
+  if (!S.perfiles.length) S.perfiles = [perfilEspana()];
+  S.posiciones.forEach(function (p) { if (!p.fotos) p.fotos = []; if (p.active == null) p.active = true; if (p.practica == null) p.practica = false; });
+  /* SCHEMA 3 (2.4): apartados y objetivos a mano. */
+  S.objetivos.forEach(function (o) {
+    if (!o.fuente) o.fuente = { tipo: "total", ids: [] };
+    if (o.fuente.tipo === "apartados" && !Array.isArray(o.fuente.partes)) o.fuente.partes = [];
+    if (o.fuente.tipo === "manual" && !Array.isArray(o.fuente.manual)) o.fuente.manual = [];
+  });
+  /* SCHEMA 2: objetivos con lienzo, plazos y bitácora; ideas con etapas y simulación. */
+  S.objetivos.forEach(function (o, i) {
+    if (!o.lienzo) o.lienzo = { x: 20 + (i % 2) * 180, y: 20 + Math.floor(i / 2) * 190, w: 160, rot: [-3, 2, -1, 3][i % 4], z: i + 1 };
+    if (!o.plazo) o.plazo = "sin"; if (o.repite === undefined) o.repite = null;
+    if (!o.bitacora) o.bitacora = []; if (!o.fotos) o.fotos = []; if (!o.periodos) o.periodos = {};
+    if (o.clase === "vida" && !o.pasos) o.pasos = [];
+  });
+  S.ideas.forEach(function (d) { if (!d.etapa) d.etapa = "semilla"; if (!d.fotos) d.fotos = []; if (!d.sim) d.sim = null; });
+  if (!S.trazos) S.trazos = []; if (!S.lienzo) S.lienzo = [];
+  S.schema = SCHEMA;
+  /* Dinero parado: el aportado es siempre el valor. Es una propiedad del tipo. */
+  S.cortes.forEach(function (c) {
+    S.posiciones.forEach(function (p) { if (c.v[p.id] && esParado(S, p)) c.v[p.id].inv = c.v[p.id].val; });
+  });
+  return S;
+}
+
+/* ---------- Formato (es-ES) ---------- */
+
+/* Formato español con punto de miles SIEMPRE (el navegador no lo pone en 4 cifras: «4600 €»). */
+function agrupar3(entero) { return entero.replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function numES(v, dec) {
+  var neg = v < 0, s = Math.abs(v).toFixed(dec), p = s.split(".");
+  return (neg ? "-" : "") + agrupar3(p[0]) + (dec ? "," + p[1] : "");
+}
+var SIMBOLOS_ANTES = { USD: "$", AUD: "A$", GBP: "£", CAD: "C$" };
+/* Céntimos → «1.808,50 €». dec por defecto: 0 para cifras grandes, 2 si se pide. */
+function dinero(cent, moneda, dec) {
+  moneda = moneda || "EUR";
+  var n = numES(deCent(cent), dec == null ? 0 : dec);
+  if (moneda === "EUR") return n + "\u202f€";
+  return n + "\u202f" + ((MONEDAS[moneda] || {}).simbolo || moneda);
+}
+function conSigno(cent, moneda, dec) { return (cent > 0 ? "+" : cent < 0 ? "−" : "") + dinero(Math.abs(cent), moneda, dec); }
+var _fPct = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function pct(v) { return _fPct.format(v || 0) + " %"; }
+function pctSigno(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + pct(Math.abs(v || 0)); }
+var _fNum = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 6 });
+function numTexto(n) { return n == null ? "" : _fNum.format(n); }
+function centTexto(c) { return c == null ? "" : numES(deCent(c), 2); }
+function fecha(iso) {
+  if (!iso) return "";
+  var p = iso.slice(0, 10).split("-");
+  return Number(p[2]) + " " + MESES[Number(p[1]) - 1].slice(0, 3) + " " + p[0];
+}
+function fechaLarga(iso) { var p = iso.slice(0, 10).split("-"); return Number(p[2]) + " de " + MESES[Number(p[1]) - 1] + " de " + p[0]; }
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    SCHEMA: SCHEMA, estadoVacio: estadoVacio, perfilEspana: perfilEspana, parseNum: parseNum, aCent: aCent,
+    impuestoTramos: impuestoTramos, cortesOrdenados: cortesOrdenados, ultimoCorte: ultimoCorte,
+    flujosDesde: flujosDesde, propuestaCorte: propuestaCorte, construirCorte: construirCorte, totales: totales,
+    impuestoLatente: impuestoLatente, agrupar: agrupar, cambioEntre: cambioEntre, costeMedio: costeMedio, lotes: lotes, costeFIFO: costeFIFO, gananciaExacta: gananciaExacta,
+    gananciaPropuesta: gananciaPropuesta, gananciasRealizadas: gananciasRealizadas, borrarTipo: borrarTipo,
+    esRealizacion: esRealizacion, esTraspaso: esTraspaso, mesDeFoto: mesDeFoto, compensacionAhorro: compensacionAhorro, rendimientosEntre: rendimientosEntre, tocaActualizar: tocaActualizar, unidadesEn: unidadesEn, comprobarSaldo: comprobarSaldo, estadoAlDia: estadoAlDia, flujosValorDesde: flujosValorDesde, motivoPorRevisar: motivoPorRevisar, ultimaActualizacion: ultimaActualizacion, rendimientosAnio: rendimientosAnio, brutoIngreso: brutoIngreso, movimientosPendientes: movimientosPendientes, esPosterior: esPosterior, perdidasPendientes: perdidasPendientes, aniosConVentas: aniosConVentas, costeSaliente: costeSaliente,
+    borrarFamilia: borrarFamilia, reglasHuerfanas: reglasHuerfanas, desdeV1: desdeV1, compararConV1: compararConV1,
+    sanear: sanear, racha: racha, parseUnidades: parseUnidades, fechaLocal: fechaLocal, loProximo: loProximo, perfilEn: perfilEn, dinero: dinero, uid: uid, aBase: aBase
+  };
+}
+
+/* =========================================================================
+   Objetivos, ideas y planificador (SCHEMA 2). Sin DOM: se prueba con Node.
+   ========================================================================= */
+var PLAZOS = [["sin", "Sin plazo"], ["hoy", "Hoy"], ["semana", "Esta semana"], ["mes", "Este mes"], ["trimestre", "Este trimestre"], ["anio", "Este año"], ["largo", "Largo plazo"]];
+var REPITE = [["", "No se repite"], ["dia", "Cada día"], ["semana", "Cada semana"], ["mes", "Cada mes"], ["trimestre", "Cada trimestre"], ["anio", "Cada año"]];
+var ETAPAS = [["semilla", "🌱", "Semilla", "Semillas"], ["explorando", "🔭", "Explorando", "Explorando"], ["lista", "🚀", "Lista", "Listas"], ["objetivo", "🎯", "Convertida", "Convertidas"]];
+
+function fechaDe(iso) { var p = iso.slice(0, 10).split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function semanaISO(d) {
+  var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dia = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - dia);
+  var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return t.getUTCFullYear() + "-S" + String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, "0");
+}
+/* Clave del periodo al que pertenece una fecha: lo que se cumple «cada mes» se cuenta por esta clave. */
+function periodo(rep, iso) {
+  var d = fechaDe(iso || hoyISO()), y = d.getFullYear(), m = d.getMonth() + 1;
+  if (rep === "dia") return hoyISO(d);
+  if (rep === "semana") return semanaISO(d);
+  if (rep === "mes") return y + "-" + String(m).padStart(2, "0");
+  if (rep === "trimestre") return y + "-T" + Math.ceil(m / 3);
+  if (rep === "anio") return String(y);
+  return null;
+}
+/* Último día del periodo (para «este mes», «este trimestre»…). */
+function finDePeriodo(tipo, iso) {
+  var d = fechaDe(iso || hoyISO()), y = d.getFullYear(), m = d.getMonth();
+  if (tipo === "dia" || tipo === "hoy") return hoyISO(d);
+  if (tipo === "semana") { var e = new Date(d); e.setDate(d.getDate() + (7 - (d.getDay() || 7))); return hoyISO(e); }
+  if (tipo === "mes") return hoyISO(new Date(y, m + 1, 0));
+  if (tipo === "trimestre") return hoyISO(new Date(y, Math.floor(m / 3) * 3 + 3, 0));
+  if (tipo === "anio") return y + "-12-31";
+  return null;
+}
+function fechaLimite(o) {
+  if (o.fecha) return o.fecha;
+  if (o.repite) return finDePeriodo(o.repite);
+  if (o.plazo && o.plazo !== "sin" && o.plazo !== "largo") return finDePeriodo(o.plazo, (o.creado || hoyISO()).slice(0, 10));
+  return null;
+}
+/* Lo que cuenta un objetivo de dinero (2.4). Tres usos, deducidos de su fuente:
+   · hito: mide (todo, familia, tipo, proveedor); puede solaparse con otros.
+   · reserva: aparta dinero (posiciones enteras o «apartados»: una parte en € o en %); nunca cuenta dos veces el mismo euro.
+   · a mano: dinero que no está en ninguna posición (efectivo, lo que te deben); no toca el patrimonio. */
+function usoObjetivo(o) {
+  var t = (o.fuente || {}).tipo || "total";
+  return t === "manual" ? "manual" : (t === "posiciones" || t === "apartados") ? "reserva" : "hito";
+}
+function partesFuente(o) { var f = o.fuente || {}; return f.tipo === "apartados" ? (f.partes || []).filter(function (x) { return x && x.posId; }) : []; }
+function idsFuente(o) { var f = o.fuente || {}; return f.tipo === "apartados" ? partesFuente(o).map(function (x) { return x.posId; }) : (f.ids || []); }
+function enFuente(S, o, pos) {
+  var f = o.fuente || { tipo: "total" }, ids = f.ids || [];
+  if (f.tipo === "manual") return false;
+  if (f.tipo === "apartados") return idsFuente(o).indexOf(pos.id) >= 0;
+  if (f.tipo === "posiciones") return ids.indexOf(pos.id) >= 0;
+  if (pos.practica) return false; /* los hitos miden tu patrimonio real */
+  if (f.tipo === "total") return true;
+  if (f.tipo === "tipo") return ids.indexOf(pos.tipoId) >= 0;
+  if (f.tipo === "familia") { var fa = familiaDe(S, pos); return !!fa && ids.indexOf(fa.id) >= 0; }
+  if (f.tipo === "proveedor") return ids.indexOf(pos.providerId) >= 0;
+  return false;
+}
+/* Lo que llevas en un objetivo a mano: el último importe que apuntaste. */
+function llevaManual(o) { var h = ((o.fuente || {}).manual || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0; }); return h.length ? h[h.length - 1].importe || 0 : 0; }
+/* Objetivos que apartan dinero ahora mismo (los logrados y los que se repiten no apartan). */
+function objetivosReserva(S) { return S.objetivos.filter(function (o) { return o.clase !== "vida" && !o.repite && !o.logrado && usoObjetivo(o) === "reserva"; }); }
+/* Reparto de cada posición entre los objetivos que apartan dinero de ella, en una foto.
+   1) Los apartados toman su parte primero (importe, o % del valor o de lo puesto).
+   2) Si los importes no caben en lo que vale la posición, se escalan en proporción y se avisa.
+   3) Un objetivo que tiene la posición entera cuenta lo que queda libre. Si dos la quieren entera, la tiene el primero.
+   Devuelve { obj: {id: céntimos}, pos: {posId: {val, apartado, entera, libre, objetivos, exceso, importes}}, conflictos }. */
+function repartoReservas(S, corte) {
+  var res = { obj: {}, pos: {}, conflictos: [] };
+  if (!corte) return res;
+  var lista = objetivosReserva(S), porPos = {};
+  lista.forEach(function (o) {
+    res.obj[o.id] = 0;
+    if ((o.fuente || {}).tipo === "apartados") partesFuente(o).forEach(function (pt) { (porPos[pt.posId] = porPos[pt.posId] || { partes: [], enteras: [] }).partes.push({ o: o, pt: pt }); });
+    else ((o.fuente || {}).ids || []).forEach(function (id) { (porPos[id] = porPos[id] || { partes: [], enteras: [] }).enteras.push(o); });
+  });
+  Object.keys(porPos).forEach(function (id) {
+    var e = corte.v[id], val = e ? e.val || 0 : 0, inv = e ? e.inv || 0 : 0, x = porPos[id];
+    var base = function (o) { return o.cuenta === "aportado" ? inv : val; };
+    var pctVal = 0, imp = 0;
+    x.partes.forEach(function (y) { if (y.pt.modo === "porcentaje") pctVal += Math.round(val * (y.pt.valor || 0) / 100); else imp += Math.max(0, y.pt.valor || 0); });
+    var cabe = Math.max(0, val - pctVal), f = imp > cabe ? (imp ? cabe / imp : 0) : 1;
+    var apartado = 0, objs = {};
+    x.partes.forEach(function (y) {
+      var c = y.pt.modo === "porcentaje" ? Math.round(base(y.o) * (y.pt.valor || 0) / 100) : Math.round(Math.max(0, y.pt.valor || 0) * f);
+      res.obj[y.o.id] += c; objs[y.o.id] = 1;
+      apartado += y.pt.modo === "porcentaje" ? Math.round(val * (y.pt.valor || 0) / 100) : Math.round(Math.max(0, y.pt.valor || 0) * f);
+    });
+    var entera = 0;
+    x.enteras.forEach(function (o, k) {
+      if (k > 0) { res.conflictos.push({ posId: id, objetivoId: o.id, de: x.enteras[0].id }); return; }
+      entera = Math.max(0, base(o) - apartado); res.obj[o.id] += entera; objs[o.id] = 1;
+    });
+    res.pos[id] = { val: val, apartado: apartado, entera: entera, libre: Math.max(0, val - apartado - (x.enteras.length ? Math.max(0, val - apartado) : 0)),
+      objetivos: Object.keys(objs), exceso: f < 1, importes: imp };
+  });
+  return res;
+}
+/* ¿Quién tiene ya esta posición entera? (para no permitir que dos objetivos la quieran entera) */
+function duenoEntera(S, posId, excluirId) {
+  return objetivosReserva(S).filter(function (o) { return o.id !== excluirId && (o.fuente || {}).tipo === "posiciones" && ((o.fuente || {}).ids || []).indexOf(posId) >= 0; })[0] || null;
+}
+/* Cuánto queda libre en una posición para apartar más (excluyendo un objetivo, al editarlo). */
+function libreParaApartar(S, posId, excluirId) {
+  var uc = ultimoCorte(S), e = uc && uc.v[posId], val = e ? e.val || 0 : 0, usado = 0;
+  objetivosReserva(S).forEach(function (o) {
+    if (o.id === excluirId) return;
+    partesFuente(o).forEach(function (pt) { if (pt.posId === posId) usado += pt.modo === "porcentaje" ? Math.round(val * (pt.valor || 0) / 100) : Math.max(0, pt.valor || 0); });
+  });
+  return { val: val, libre: Math.max(0, val - usado), usado: usado };
+}
+function valorFuente(S, o, corte) {
+  var uso = usoObjetivo(o);
+  if (uso === "manual") return llevaManual(o);
+  if (uso === "reserva" && !o.repite && !o.logrado) return repartoReservas(S, corte).obj[o.id] || 0;
+  var t = 0;
+  filasCorte(S, corte, true).forEach(function (r) { if (enFuente(S, o, r.pos)) t += o.cuenta === "aportado" ? r.inv : r.val; });
+  return t;
+}
+/* Ritmo de un objetivo: lo que le ha entrado en un tramo. Con apartados, los movimientos marcados para él; si no hay,
+   los de sus posiciones en la misma proporción que su parte. */
+function flujoObjetivo(S, o, desde, hasta) {
+  var practica = idsFuente(o).some(function (id) { return esPractica(S, id); });
+  if ((o.fuente || {}).tipo !== "apartados") return invertidoEntre(S, desde, hasta, function (p) { return !p.id || enFuente(S, o, p); }, practica);
+  var marcados = S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (m.objetivoId === o.id || m.objetivoSale === o.id); });
+  if (marcados.length) return marcados.reduce(function (a, m) { return a + (m.objetivoId === o.id ? m.amount : 0) - (m.objetivoSale === o.id ? m.amount : 0); }, 0);
+  var uc = ultimoCorte(S), t = 0;
+  partesFuente(o).forEach(function (pt) {
+    var e = uc && uc.v[pt.posId], val = e ? e.val || 0 : 0;
+    var parte = pt.modo === "porcentaje" ? (pt.valor || 0) / 100 : val ? Math.min(1, (pt.valor || 0) / val) : 0;
+    t += Math.round(invertidoEntre(S, desde, hasta, function (p) { return p.id === pt.posId; }, practica) * parte);
+  });
+  return t;
+}
+/* Al apuntar un movimiento marcado para un objetivo con apartado en euros, su importe sube (o baja si sale de él). Nunca baja de 0.
+   Devuelve lo aplicado, para poder deshacerlo si se borra o se edita el movimiento. */
+function aplicarMovObjetivo(S, m, signo) {
+  signo = signo || 1;
+  var tocar = function (oid, posId, delta) {
+    var o = porId(S.objetivos, oid); if (!o) return 0;
+    var pt = partesFuente(o).filter(function (x) { return x.posId === posId && x.modo !== "porcentaje"; })[0]; if (!pt) return 0;
+    var antes = pt.valor || 0; pt.valor = Math.max(0, antes + delta); return pt.valor - antes;
+  };
+  var destino = m.kind === "sell" || m.kind === "out" ? null : m.posId, origen = m.kind === "move" || m.kind === "buy" ? m.counterId : (m.kind === "sell" || m.kind === "out") ? m.posId : null;
+  if (signo > 0) {
+    m.objDelta = m.objetivoId && destino ? tocar(m.objetivoId, destino, m.amount) : 0;
+    m.objSaleDelta = m.objetivoSale && origen ? tocar(m.objetivoSale, origen, -m.amount) : 0;
+  } else {
+    if (m.objetivoId && destino && m.objDelta) tocar(m.objetivoId, destino, -m.objDelta);
+    if (m.objetivoSale && origen && m.objSaleDelta) tocar(m.objetivoSale, origen, -m.objSaleDelta);
+  }
+}
+/* Ritmo de un objetivo a mano: lo que ha subido lo apuntado en los últimos 6 meses, al mes. */
+function ritmoManual(o, desde) {
+  var h = ((o.fuente || {}).manual || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+  if (h.length < 2) return 0;
+  var antes = h.filter(function (x) { return x.fecha <= desde; }).pop() || h[0];
+  return ((h[h.length - 1].importe || 0) - (antes.importe || 0)) / 6;
+}
+/* Avisos de apartados: lo apartado no cabe en lo que vale la posición. */
+function avisosApartados(S) {
+  var rep = repartoReservas(S, ultimoCorte(S)), out = [];
+  Object.keys(rep.pos).forEach(function (id) {
+    var x = rep.pos[id], p = porId(S.posiciones, id);
+    if (x.exceso && p) out.push({ posId: id, pos: p, importes: x.importes, val: x.val, objetivos: x.objetivos });
+  });
+  rep.conflictos.forEach(function (c) { var p = porId(S.posiciones, c.posId), o = porId(S.objetivos, c.objetivoId), d = porId(S.objetivos, c.de); if (p && o && d) out.push({ conflicto: true, posId: c.posId, pos: p, objetivo: o, de: d }); });
+  return out;
+}
+/* Dinero que pasó a inversiones en un tramo de fechas: entradas nuevas y compras desde dinero parado, menos ventas que vuelven a él. */
+function invertidoEntre(S, desde, hasta, filtro, conPractica) {
+  var parado = function (id) { var p = porId(S.posiciones, id); return !!(p && esParado(S, p)); };
+  return S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (conPractica || !esPractica(S, m.posId)) && (!filtro || filtro(porId(S.posiciones, m.posId) || {})); })
+    .reduce(function (a, m) {
+      if (m.kind === "in" && !parado(m.posId)) return a + m.amount;
+      if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return a + m.amount;
+      if (m.kind === "sell" && !parado(m.posId) && parado(m.counterId)) return a - m.amount;
+      return a;
+    }, 0);
+}
+function mesesEntre(a, b) { return Math.max(0, (Date.parse(b) - Date.parse(a)) / (864e5 * 30.44)); }
+function sumarMeses(iso, n) { var d = fechaDe(iso); d.setDate(1); d.setMonth(d.getMonth() + Math.ceil(n)); return hoyISO(d); }
+
+function progresoObjetivo(S, o) {
+  var hoy = hoyISO(), limite = fechaLimite(o), clave = o.repite ? periodo(o.repite, hoy) : null;
+  var r = { meta: o.meta || 0, actual: 0, pct: 0, estado: null, limite: limite, falta: 0, necesarioMes: null, llegada: null, clave: clave };
+  if (o.logrado && !o.repite) { r.actual = o.logrado.valor; r.pct = 100; r.estado = "logrado"; return r; }
+  if (o.clase === "vida") {
+    if (o.repite) { r.pct = o.periodos && o.periodos[clave] ? 100 : 0; r.estado = r.pct ? "hecho" : null; return r; }
+    var pasos = o.pasos || [], hechos = pasos.filter(function (p) { return p.hecho; }).length;
+    r.actual = hechos; r.meta = pasos.length; r.pct = pasos.length ? hechos / pasos.length * 100 : 0; return r;
+  }
+  if (o.repite) {
+    var ini = periodoInicio(o.repite, hoy);
+    r.neto = flujoObjetivo(S, o, ini, hoy);
+    r.actual = Math.max(0, r.neto); /* si este mes sacaste más de lo que metiste, el objetivo va a 0, no a negativo */
+  } else r.actual = valorFuente(S, o, ultimoCorte(S));
+  r.pct = r.meta ? Math.max(0, Math.min(100, r.actual / r.meta * 100)) : 0;
+  r.falta = Math.max(0, r.meta - r.actual);
+  if (!o.repite && r.falta > 0) {
+    var hace6 = hoyISO(new Date(fechaDe(hoy).getTime() - 182 * 864e5));
+    var media = usoObjetivo(o) === "manual" ? ritmoManual(o, hace6) : flujoObjetivo(S, o, hace6, hoy) / 6;
+    r.media = Math.round(Math.max(0, media));
+    if (media > 0) r.llegada = sumarMeses(hoy, r.falta / media);
+    if (limite) {
+      var meses = mesesEntre(hoy, limite);
+      r.necesarioMes = meses > 0 ? Math.round(r.falta / meses) : r.falta;
+      r.estado = meses <= 0 ? "atrasado" : media >= r.necesarioMes ? "en camino" : media >= r.necesarioMes * 0.8 ? "justo" : "atrasado";
+    }
+  }
+  /* Vencido: pasó la fecha y no se logró. No es un castigo: la app ofrece alargar, cambiar o cerrar. */
+  if (!o.repite && !o.logrado && !o.pausa && limite && limite < hoy && r.pct < 100) r.estado = "vencido";
+  return r;
+}
+function periodoInicio(rep, iso) {
+  var d = fechaDe(iso), y = d.getFullYear(), m = d.getMonth();
+  if (rep === "dia") return hoyISO(d);
+  if (rep === "semana") { var s = new Date(d); s.setDate(d.getDate() - ((d.getDay() || 7) - 1)); return hoyISO(s); }
+  if (rep === "mes") return hoyISO(new Date(y, m, 1));
+  if (rep === "trimestre") return hoyISO(new Date(y, Math.floor(m / 3) * 3, 1));
+  if (rep === "anio") return y + "-01-01";
+  return iso;
+}
+/* Logrado se queda logrado: al llegar al 100 % se congela el valor de ese día. Devuelve los recién logrados. */
+function revisarLogros(S) {
+  var nuevos = [];
+  S.objetivos.forEach(function (o) {
+    if (o.logrado || o.repite) return;
+    var p = progresoObjetivo(S, o);
+    if (p.meta > 0 && p.pct >= 100) { o.logrado = { fecha: hoyISO(), valor: p.actual }; nuevos.push(o); }
+  });
+  return nuevos;
+}
+/* «¿Y si lo hago?»: caja acumulada mes a mes con inversión inicial, coste mensual, ventas mensuales y crecimiento anual. */
+function simularIdea(sim, anios) {
+  sim = sim || {}; anios = anios || 5;
+  var ini = sim.ini || 0, mens = sim.mens || 0, ventas = sim.ventas || 0, crec = (sim.crec || 0) / 100;
+  var caja = -ini, serie = [caja], recupera = null, peor = caja;
+  for (var m = 1; m <= anios * 12; m++) {
+    caja += Math.round(ventas * Math.pow(1 + crec, (m - 1) / 12)) - mens;
+    serie.push(caja); if (caja < peor) peor = caja;
+    if (recupera == null && caja >= 0 && (ini > 0 || peor < 0)) recupera = m;
+  }
+  return { serie: serie, recupera: recupera, final: caja, peor: peor };
+}
+/* Planificador: reparto por familias hacia un objetivo, con la aportación del mes o vendiendo y comprando. */
+function planDelMes(S, plan) {
+  var uc = ultimoCorte(S), val = {}, total = 0;
+  filasVisibles(S, uc).forEach(function (r) { var f = familiaDe(S, r.pos); var k = f ? f.id : "__sin"; val[k] = (val[k] || 0) + r.val; total += r.val; });
+  var obj = plan.objetivo || {}, aport = plan.modo === "vender" ? 0 : (plan.aportacion || 0), base = total + aport;
+  var fams = Object.keys(obj).filter(function (k) { return porId(S.familias, k); });
+  var huecos = {}, sumH = 0;
+  fams.forEach(function (k) { var h = Math.max(0, obj[k] / 100 * base - (val[k] || 0)); huecos[k] = h; sumH += h; });
+  return fams.map(function (k) {
+    var importe = plan.modo === "vender" ? Math.round(obj[k] / 100 * total - (val[k] || 0))
+      : Math.round(sumH ? aport * huecos[k] / sumH : aport * obj[k] / 100);
+    var fam = porId(S.familias, k);
+    var dentro = (plan.dentro || {})[k] || { modo: "iguales", pesos: {} };
+    var poss = S.posiciones.filter(function (p) { var f = familiaDe(S, p); return f && f.id === k && (p.active || p.candidata) && !p.practica; });
+    var pesos = poss.map(function (p) { return dentro.modo === "mio" ? (dentro.pesos[p.id] || 0) : 1; }), sp = pesos.reduce(function (a, b) { return a + b; }, 0);
+    return { famId: k, nombre: fam.nombre, color: fam.color, actual: val[k] || 0, actualPct: total ? (val[k] || 0) / total * 100 : 0, objetivoPct: obj[k], importe: importe,
+      posiciones: poss.map(function (p, i) { return { pos: p, importe: sp ? Math.round(importe * pesos[i] / sp) : 0, peso: sp ? pesos[i] / sp * 100 : 0 }; }) };
+  });
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { periodo: periodo, finDePeriodo: finDePeriodo, fechaLimite: fechaLimite, progresoObjetivo: progresoObjetivo, revisarLogros: revisarLogros,
+    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, APP_VERSION: APP_VERSION });
+}
+
+/* Rentabilidad anual de lo invertido (TIR de dinero ponderado). Solo cuentan las posiciones de inversión:
+   el dinero parado no es inversión, y así ni la nómina ni el gasto ni los intereses de la cuenta la
+   ensucian. Flujo de cada tramo = lo que entró en tus inversiones menos lo que salió de ellas en dinero
+   (la ganancia vendida no es una aportación). Arranca con el VALOR de la primera foto. */
+function tirAnual(S, desde, hasta) {
+  var cs = cortesOrdenados(S).filter(function (c) { return (!desde || c.date >= desde) && (!hasta || c.date <= hasta); });
+  if (cs.length < 2) return null;
+  if (Date.parse(cs[cs.length - 1].date) - Date.parse(cs[0].date) < 864e5 * 60) return null; /* con menos de dos meses no es una cifra anual con sentido */
+  function inversion(c) {
+    var inv = 0, val = 0;
+    filasCorte(S, c).forEach(function (r) { if (!esParado(S, r.pos)) { inv += r.inv; val += r.val; } });
+    return { inv: inv, val: val };
+  }
+  var flujos = [], prev = null;
+  cs.forEach(function (c, k) {
+    var t = inversion(c);
+    if (k === 0) flujos.push([c.date, -t.val]);
+    else flujos.push([c.date, -((t.inv - prev.inv) - flujosDesde(S, cs[k - 1], c.date, null, c).realizado) + rendimientosEntre(S, cs[k - 1].date, c.date, true)]);
+    prev = t;
+  });
+  var fin = inversion(cs[cs.length - 1]).val;
+  if (fin <= 0 && flujos.every(function (x) { return !x[1]; })) return null;
+  flujos[flujos.length - 1][1] += fin;
+  var t0 = Date.parse(flujos[0][0]);
+  var f = function (r) { return flujos.reduce(function (a, x) { return a + x[1] / Math.pow(1 + r, (Date.parse(x[0]) - t0) / (864e5 * 365.25)); }, 0); };
+  var lo = -0.95, hi = 5, flo = f(lo), fhi = f(hi);
+  if (flo * fhi > 0) return null;
+  for (var i = 0; i < 120; i++) { var mid = (lo + hi) / 2, fm = f(mid); if (Math.abs(fm) < 1) return mid * 100; if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid; }
+  return (lo + hi) / 2 * 100;
+}
+/* =========================================================================
+   2.5 · Motor de series (sin interfaz). Un punto por foto; si la fuente no tiene valor en una foto, el punto es null
+   (hueco), nunca cero ni interpolado. Todo en céntimos y sin efectos secundarios.
+   ========================================================================= */
+function serie(S, o) {
+  o = o || {};
+  var f = o.fuente || { tipo: "total" }, modo = o.modo || "valor";
+  var enF = function (p) {
+    if (f.tipo === "posicion") return p.id === f.id;
+    if (p.practica) return false; /* la práctica solo cuenta si la fuente es esa posición */
+    if (f.tipo === "total") return true;
+    if (f.tipo === "tipo") return p.tipoId === f.id;
+    if (f.tipo === "familia") { var fa = familiaDe(S, p); return !!fa && fa.id === f.id; }
+    if (f.tipo === "proveedor") return p.providerId === f.id;
+    return false;
+  };
+  var ids = {}; S.posiciones.forEach(function (p) { if (enF(p)) ids[p.id] = 1; });
+  var pos1 = f.tipo === "posicion" ? porId(S.posiciones, f.id) : null;
+  var propia = o.moneda === "propia" && pos1 && pos1.currency && pos1.currency !== S.settings.base;
+  var plana = !!(pos1 && esParado(S, pos1));
+  var cs = cortesOrdenados(S).filter(function (c) { return (!o.desde || c.date >= o.desde) && (!o.hasta || c.date <= o.hasta); });
+  var puntos = [], I = null, prevV = null, prevC = null;
+  cs.forEach(function (c) {
+    var hay = false, V = 0, P = 0, stale = false, units = null, unitPrice = null;
+    Object.keys(ids).forEach(function (id) {
+      var e = c.v[id]; if (!e) return;
+      hay = true; V += propia && e.nat != null ? e.nat : (e.val || 0); P += e.inv || 0; if (e.stale) stale = true;
+      if (pos1) { units = e.units != null ? e.units : null; unitPrice = e.unitPrice != null ? e.unitPrice : null; }
+    });
+    if (!hay) { puntos.push(null); I = null; prevV = null; prevC = c; return; }
+    /* Índice sin aportaciones: r = (V − F) / V_anterior − 1. F = dinero neto que entró en la fuente entre las dos fotos. */
+    if (I == null || !(prevV > 0)) I = V > 0 ? 1 : null;
+    else {
+      var F = plana ? 0 : flujosFuente(S, ids, prevC, c, propia ? pos1 : null).reduce(function (a, x) { return a + x.imp; }, 0);
+      var r = plana ? (prevV ? rendimientosPos(S, f.id, prevC.date, c.date) / prevV : 0) : (V - F) / prevV - 1;
+      I = I * (1 + r);
+    }
+    var pt = { fecha: c.date, corteId: c.id, vale: V, pusiste: P, mercado: V - P, indice: I == null ? null : I, rend: I == null ? null : (I - 1) * 100,
+      peso: null, precio: null, costeMedio: null, unidades: units, estimado: false, sinActualizar: stale };
+    if (modo === "peso") { var tot = totales(S, c).val; pt.peso = tot ? V / tot * 100 : null; }
+    if (pos1 && units > 0) {
+      pt.precio = propia && unitPrice != null ? unitPrice : Math.round(V / units);
+      var cf = costeFIFO(S, pos1.id, units, c.date); pt.costeMedio = cf != null ? Math.round(cf / units) : null;
+    }
+    puntos.push(pt); prevV = V; prevC = c;
+  });
+  return { puntos: puntos, plana: plana, precioDisponible: !!(pos1 && puntos.some(function (x) { return x && x.unidades > 0; })) };
+}
+/* Dinero neto que entró en un conjunto de posiciones (ids) entre dos fotos: entradas y compras suman, ventas y salidas
+   restan; los movimientos entre posiciones del mismo conjunto se anulan. posPropia: usa la moneda de esa posición. */
+function flujosFuente(S, ids, prevC, c, posPropia) {
+  var out = [], dentro = function (id) { return !!(id && ids[id]); };
+  S.movimientos.forEach(function (m) {
+    if (!esPosterior(m, prevC) || esPosterior(m, c)) return;
+    var imp = posPropia && m.nat != null && m.currency === posPropia.currency ? m.nat : m.amount;
+    var sv = m.kind === "sell" || m.kind === "out", entra = sv ? null : m.posId, sale = sv ? m.posId : m.counterId;
+    if (dentro(entra) && !dentro(sale)) out.push({ fecha: m.date, imp: imp });
+    else if (dentro(sale) && !dentro(entra)) out.push({ fecha: m.date, imp: -imp });
+  });
+  return out;
+}
+function idsDeFuente(S, f) {
+  var ids = {};
+  S.posiciones.forEach(function (p) {
+    var en = f.tipo === "posicion" ? p.id === f.id : !p.practica && (f.tipo === "total" || (f.tipo === "tipo" && p.tipoId === f.id) ||
+      (f.tipo === "familia" && (familiaDe(S, p) || {}).id === f.id) || (f.tipo === "proveedor" && p.providerId === f.id));
+    if (en) ids[p.id] = 1;
+  });
+  return ids;
+}
+/* Rentabilidad anual (TIR) de una fuente en un tramo: −valor en la foto inicial, los flujos del tramo con su fecha y
+   +valor en la foto final. El total usa tirTramo (la misma cifra que el resto de la app). Menos de 3 meses: null. */
+function tirFuente(S, f, desde, hasta) {
+  f = f || { tipo: "total" };
+  if (f.tipo === "total") return tirTramo(S, desde, hasta);
+  var pts = serie(S, { fuente: f, desde: desde, hasta: hasta }).puntos.filter(Boolean);
+  if (pts.length < 2 || mesesEntre(pts[0].fecha, pts[pts.length - 1].fecha) < 3) return null;
+  var ids = idsDeFuente(S, f), cs = cortesOrdenados(S), porId_ = {}; cs.forEach(function (c) { porId_[c.id] = c; });
+  var flujos = [[pts[0].fecha, -pts[0].vale]];
+  for (var k = 1; k < pts.length; k++) flujosFuente(S, ids, porId_[pts[k - 1].corteId], porId_[pts[k].corteId]).forEach(function (x) { flujos.push([x.fecha, -x.imp]); });
+  flujos.push([pts[pts.length - 1].fecha, pts[pts.length - 1].vale]);
+  var t0 = Date.parse(flujos[0][0]);
+  var fn = function (r) { return flujos.reduce(function (a, x) { return a + x[1] / Math.pow(1 + r, (Date.parse(x[0]) - t0) / (864e5 * 365.25)); }, 0); };
+  var lo = -0.95, hi = 5, flo = fn(lo), fhi = fn(hi);
+  if (flo * fhi > 0) return null;
+  for (var i = 0; i < 120; i++) { var mid = (lo + hi) / 2, fm = fn(mid); if (Math.abs(fm) < 1) return mid * 100; if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid; }
+  return (lo + hi) / 2 * 100;
+}
+/* Intereses o dividendos apuntados para una posición en (desde, hasta]. */
+function rendimientosPos(S, posId, desde, hasta) {
+  return (S.ingresos || []).reduce(function (a, i) { return a + (i.posId === posId && esFuenteAhorro(S, i.sourceId) && (!desde || i.date > desde) && i.date <= hasta ? brutoIngreso(i) : 0); }, 0);
+}
+/* Caída máxima sobre el índice (nunca sobre el valor con aportaciones): min(I_t / max(I_0…I_t) − 1), en %, y su fecha. */
+function caidaMaxima(puntos) {
+  var max = null, peor = 0, cuando = null;
+  (puntos || []).forEach(function (p) {
+    if (!p || p.indice == null) return;
+    if (max == null || p.indice > max) max = p.indice;
+    var d = p.indice / max - 1; if (d < peor) { peor = d; cuando = p.fecha; }
+  });
+  return { pct: peor * 100, fecha: cuando };
+}
+/* Rentabilidad anual de un tramo (TIR). Con menos de 3 meses no hay cifra: «necesito 3 meses». */
+function tirTramo(S, desde, hasta) {
+  if (desde && hasta && mesesEntre(desde, hasta) < 3) return null;
+  return tirAnual(S, desde, hasta);
+}
+/* Años: para el año Y, cada foto contra la base (última foto del año anterior; si no hay, la primera del año).
+   cambio = vale − vale_base; tuyo = pusiste − pusiste_base; mercado = cambio − tuyo. */
+function serieAnio(S, Y) {
+  Y = String(Y);
+  var cs = cortesOrdenados(S), del = cs.filter(function (c) { return c.date.slice(0, 4) === Y; });
+  if (!del.length) return null;
+  var antes = cs.filter(function (c) { return c.date.slice(0, 4) < Y; }), base = antes[antes.length - 1] || del[0], tb = totales(S, base);
+  return { base: base.date, puntos: del.map(function (c) { var t = totales(S, c), cambio = t.val - tb.val, tuyo = t.inv - tb.inv; return { fecha: c.date, mes: Number(c.date.slice(5, 7)), cambio: cambio, tuyo: tuyo, mercado: cambio - tuyo }; }) };
+}
+/* Referencia de inflación: (1 + infl)^(meses/12) − 1, en %. */
+function inflacionAcumulada(infl, meses) { return (Math.pow(1 + (infl || 0) / 100, meses / 12) - 1) * 100; }
+
+/* «Tu año en M1M0NEY»: el resumen de un año, todo derivado de cortes, movimientos y objetivos. */
+function resumenAnio(S, anio) {
+  anio = String(anio);
+  var cs = cortesOrdenados(S), dentro = cs.filter(function (c) { return c.date.slice(0, 4) === anio; });
+  if (!dentro.length) return null;
+  var ini = cs.filter(function (c) { return c.date < anio + "-01-01"; }).pop() || dentro[0], fin = dentro[dentro.length - 1];
+  var ch = ini !== fin ? cambioEntre(S, ini, fin) : { total: 0, tuyo: 0, mercado: 0 };
+  var maxC = dentro.reduce(function (a, c) { return totales(S, c).val > totales(S, a).val ? c : a; }, dentro[0]);
+  var vida = 0; S.objetivos.forEach(function (o) { if (o.clase === "vida") Object.keys(o.periodos || {}).forEach(function (k) { if (String(o.periodos[k]).slice(0, 4) === anio) vida++; }); });
+  var meses = {}; dentro.forEach(function (c) { meses[c.date.slice(5, 7)] = 1; });
+  return {
+    anio: anio, desde: ini.date, hasta: fin.date, inicio: totales(S, ini).val, fin: totales(S, fin).val,
+    total: ch.total, tuyo: ch.tuyo, mercado: ch.mercado, tir: ini !== fin ? tirAnual(S, ini.date, fin.date) : null,
+    maximo: { fecha: maxC.date, val: totales(S, maxC).val }, fotos: Object.keys(meses).length,
+    invertido: invertidoEntre(S, anio + "-01-01", anio + "-12-31"),
+    logrados: S.objetivos.filter(function (o) { return o.logrado && !o.repite && String(o.logrado.fecha).slice(0, 4) === anio; }),
+    vida: vida, ventas: gananciasRealizadas(S, anio)
+  };
+}
+/* Media mensual de lo invertido en los últimos n meses (para «Aporto cada mes» y las proyecciones). */
+function mediaInvertida(S, meses) {
+  var hoy = hoyISO(), d = fechaDe(hoy); d.setMonth(d.getMonth() - (meses || 12));
+  return Math.round(invertidoEntre(S, hoyISO(d), hoy) / (meses || 12));
+}
+/* Proyección a n años con aportación mensual y una rentabilidad anual. */
+function proyectar(valor, aportMes, rentPct, anios, porMes) { /* porMes (2.5): un punto por mes, con la misma fórmula */
+  var r = Math.pow(1 + rentPct / 100, 1 / 12) - 1, v = valor, serie = [v];
+  for (var m = 1; m <= anios * 12; m++) { v = v * (1 + r) + aportMes; if (porMes || m % 12 === 0) serie.push(Math.round(v)); }
+  return serie;
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { resumenAnio: resumenAnio, impuestoEstimado: impuestoEstimado, tirAnual: tirAnual, mediaInvertida: mediaInvertida, proyectar: proyectar });
+}
