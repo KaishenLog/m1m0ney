@@ -1392,6 +1392,74 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .mini-tend[data-hudabre] { cursor: pointer; }
 .det-hud { display: flex; justify-content: flex-end; margin-top: 10px; }
 .tu-anio { position: relative; } .tu-anio > .hud-abre { position: absolute; top: 0; right: 0; margin: 0; }
+/* 2.5 · Comparar */
+.cmp-fila2 .hud-seg { flex: 1 1 auto; min-width: 0; } .cmp-fila2 .hud-seg .hud-btn { flex: 1 1 auto; padding: 0 8px; }
+.cmp-linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cmp-halo { fill: none; stroke-width: 8; opacity: .22; stroke-linejoin: round; stroke-linecap: round; }
+.cmp-l.tenue, .cmp-et.tenue { opacity: .3; }
+.cmp-et text { font: 600 11px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.cmp-cero { stroke: rgba(231,248,255,.55); stroke-width: 1; stroke-dasharray: 2 3; }
+.cmp-area { fill-opacity: .38; stroke: none; }
+.cmp-borde { fill: none; stroke-width: 1.5; }
+.cmp-obj { stroke: var(--hud-objetivo); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.cmp-obj-et { fill: var(--hud-objetivo); font: 600 11px var(--f-texto); }
+.hud-guia-v.gb { stroke: rgba(143,227,255,.75); }
+.cmp-lect { min-height: 0; padding: 10px 12px; }
+.cmp-filas { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-top: 6px; }
+.cmp-filas.cmp-anios { grid-template-columns: 1fr; }
+.cmp-fila { display: flex; align-items: center; gap: 6px; font: 12.5px/18px var(--f-texto); color: var(--hud-texto-2); min-width: 0; }
+.cmp-fila span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-fila b { color: var(--hud-texto); font-weight: 600; white-space: nowrap; } .cmp-fila b.pos { color: var(--hud-positivo); } .cmp-fila b.neg { color: var(--hud-negativo); }
+.cmp-fila small { font-size: 11px; color: var(--hud-texto-2); white-space: nowrap; }
+.cmp-fila.ref span { font-style: italic; } .cmp-fila.tenue { opacity: .3; }
+.cmp-ico { flex-shrink: 0; }
+.cmp-raya { display: inline-block; width: 14px; border-top: 2px dashed; flex-shrink: 0; }
+.cmp-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.cmp-prac { font-style: normal; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--hud-cian-et); }
+.cmp-abajo { padding: 10px 12px; max-height: 34%; overflow-y: auto; touch-action: pan-y; flex-shrink: 0; overscroll-behavior: contain; }
+.cmp-rank-cab, .cmp-rfila { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; }
+.cmp-valor .cmp-rank-cab, .cmp-valor .cmp-rfila { grid-template-columns: minmax(0, 1fr) 96px; }
+.cmp-rank-cab { font: 600 10px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--hud-texto-2); margin: 6px 0 2px; }
+.cmp-rank-cab span:not(:first-child), .cmp-rfila > :not(:first-child) { text-align: right; }
+.cmp-rfila { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-top: 1px solid rgba(143,227,255,.08); color: var(--hud-texto); font: 13px var(--f-texto); text-align: left; cursor: pointer; }
+.cmp-rfila[aria-pressed="true"] { background: var(--hud-btn-on); }
+.cmp-rfila.tenue { opacity: .3; } .cmp-rfila.ref .cmp-rn span { font-style: italic; }
+.cmp-rfila b.pos { color: var(--hud-positivo); } .cmp-rfila b.neg { color: var(--hud-negativo); }
+.cmp-rn { display: flex; align-items: center; gap: 7px; min-width: 0; } .cmp-rn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-tabla { width: 100%; border-collapse: collapse; font: 12.5px var(--f-cifra); margin-top: 4px; }
+.cmp-tabla th, .cmp-tabla td { height: 36px; padding: 0 4px; text-align: right; border-top: 1px solid rgba(143,227,255,.08); white-space: nowrap; }
+.cmp-tabla thead th { font: 600 10px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--hud-texto-2); border: 0; height: 24px; }
+.cmp-tabla th[scope="row"], .cmp-tabla thead th:first-child { text-align: left; } .cmp-tabla th[scope="row"] .cmp-ico { vertical-align: -2px; margin-right: 6px; }
+.cmp-objf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(143,227,255,.08); font: 13px var(--f-texto); }
+.cmp-objn { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cmp-desv { position: relative; height: 6px; border-radius: 3px; background: rgba(143,227,255,.1); }
+.cmp-desv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(231,248,255,.5); }
+.cmp-desv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.cmp-objf small { font-size: 11.5px; color: var(--hud-texto-2); text-align: right; }
+.cmp-plan { width: 100%; margin-top: 8px; }
+.cmp-nota { min-height: 16px; }
+.cmp-hoja .hud-hoja-cuerpo { gap: 6px; }
+.cmp-seg { display: flex; } .cmp-seg .hud-btn { flex: 1; padding: 0 6px; }
+.cmp-ayuda { margin-top: 6px; }
+.cmp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmp-chip { font-weight: 500; max-width: 100%; } .cmp-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-chip.on { background: var(--hud-btn-on); color: #fff; border-width: 1.5px; }
+.cmp-chip.ref.on { border-style: dashed; border-color: rgba(231,248,255,.6); }
+.cmp-chip.lleno { opacity: .45; }
+.cmp-chip small { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--hud-cian-et); }
+.cmp-lleno { margin: 4px 2px 0; font: 600 12px var(--f-texto); color: var(--hud-aviso); }
+.cmp-nocuenta { font: 500 10px var(--f-texto); letter-spacing: 0; text-transform: none; color: var(--hud-texto-2); margin-left: 6px; }
+.cmp-nivel .hud-btn { font-size: 12px; }
+.cmp-pie { display: flex; gap: 8px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid rgba(143,227,255,.12); margin-top: 8px; }
+.cmp-ir { background: var(--hud-cian) !important; color: #03121A !important; border-color: var(--hud-cian) !important; flex: 1; }
+.cmp-ir:disabled { opacity: .4; }
+.hud.comparando.girado .hud-cuerpo, .hud.comparando.girado-neg .hud-cuerpo { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "graf lado"; grid-template-rows: minmax(0, 1fr); }
+.hud.comparando.girado .cmp-lect, .hud.comparando.girado-neg .cmp-lect { position: absolute; z-index: 3; top: 60px; left: calc(var(--ul) + 62px); width: min(46%, 360px); pointer-events: none; background: rgba(8,13,20,.86); }
+.hud.comparando.girado .cmp-lect.sin-consulta, .hud.comparando.girado-neg .cmp-lect.sin-consulta { display: none; }
+.hud.comparando .hud-lado { gap: 6px; } .hud.comparando .hud-lado .cmp-abajo { max-height: none; flex: 1; min-height: 0; }
+.hud.comparando .hud-lado .hud-seg { display: flex; } .hud.comparando .hud-lado .hud-seg .hud-btn { flex: 1; padding: 0 4px; font-size: 12px; }
+.hud.comparando.girado .cmp-nota, .hud.comparando.girado-neg .cmp-nota { display: block; text-align: left; font-size: 11px; }
+.ficha-cmp { display: flex; justify-content: flex-end; margin-top: 6px; }
 
 </style>
 </head>
@@ -1420,7 +1488,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0";
+var APP_VERSION = "2.5.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -4396,7 +4464,7 @@ function subResumen() {
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
   var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar, obj) + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
@@ -4608,6 +4676,7 @@ function subAnalisis() {
   var ra = aniosConResumen();
   if (ra.length) html += bloque("Tu año en M1M0NEY", '<div class="chips">' + ra.map(function (y) { return '<button class="chip" data-a="tuAnio:' + y + '">' + icono("estrella", 14) + " " + y + "</button>"; }).join("") + "</div>");
   html += bloqueEvolucion(140, "rangoAnalisis");
+  if (cortesOrdenados(S).length > 1) html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-hudcmp="mejor">' + insignia("grafica", "rombo", 1, 40) + '<span class="txt"><strong>¿Qué te ha ido mejor?</strong><small>Tus posiciones una al lado de otra, sin contar lo que metiste</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
   html += analisisExtra(uc);
   var porTipo = agrupar(S, uc, "tipo");
   html += bloque("Por tipo", '<div class="panel"><table class="tabla"><tr><th>Tipo</th><th class="num">Peso</th><th class="num">Beneficio</th><th class="num">Rent.</th></tr>' +
@@ -4748,7 +4817,7 @@ VISTAS.ajustes = function () {
     item("recordatorio", "reloj", "Recordatorio mensual", S.settings.recordatorio ? "Día " + S.settings.recordatorio.dia + " · " + S.settings.recordatorio.hora : "No") + "</div>");
   html += bloque("Seguridad", '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + "</div>");
   html += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
-  html += bloque("Acerca de", '<div class="panel lista">' + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>") +
+  html += bloque("Acerca de", '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>") +
     '<p class="tiny" style="text-align:center">M1M0NEY ' + APP_VERSION + " · tus datos no salen de este móvil</p>";
   return { cielo: '<button type="button" class="volver-inicio" data-a="tab:inicio">' + icono("atras", 18) + 'Inicio</button><div class="k">Ajustes</div><div class="cielo-titulo">Tu app, a tu manera</div>', html: html };
 };
@@ -5041,7 +5110,7 @@ function hojaVerPos(id) {
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
     (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
     '<button type="button" class="icobtn ficha-mas" data-h="mas" aria-label="Más opciones">' + icono("puntos", 18) + "</button></div>";
-  if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí.</div>';
+  if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí. Úsala como referencia en Comparar.</div>';
   var resAp = textoApartados(p.id);
   if (resAp) cuerpo += '<p class="tiny" style="margin:-6px 2px 12px">' + esc(resAp.texto) + "</p>" + (resAp.exceso ? '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(resAp.exceso) + "</div>" : "");
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
@@ -5051,7 +5120,7 @@ function hojaVerPos(id) {
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
-  if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + miniLinea(cs.map(function (c) { return c.v[p.id].val; })) + "</div>", hudBoton("posicion:" + p.id, "la evolución de " + p.name));
+  if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + miniLinea(cs.map(function (c) { return c.v[p.id].val; })) + '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="pos:' + esc(p.id) + '">Comparar con…</button></div></div>', hudBoton("posicion:" + p.id, "la evolución de " + p.name));
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
@@ -6951,6 +7020,7 @@ function hojaTuAnio(y) {
   if (R.vida) cuerpo += '<p class="tiny" style="text-align:center;margin-top:12px">Marcaste ' + R.vida + (R.vida === 1 ? " vez" : " veces") + " tus objetivos de vida.</p>";
   if (R.ventas.ventas.length) cuerpo += '<div class="nota" style="margin-top:14px">Vendiste con <b class="num ' + sgn(R.ventas.ganancia) + '">' + eurS(R.ventas.ganancia) + "</b> de ganancia. Hacienda estimada: <b class=\"num\">" + eur(R.ventas.impuesto) + '</b>.<div style="margin-top:8px"><button type="button" class="btn mini" data-h="decl">Ver tu declaración de ' + esc(R.anio) + "</button></div></div>";
   cuerpo += '<p class="anio-frase">' + (R.total <= 0 ? "Un año difícil también cuenta: seguiste haciendo tus fotos." : R.mercado > R.tuyo ? "Este año el mercado trabajó más que tú." : "Lo más grande de este año lo pusiste tú.") + "</p></div>" +
+    (aniosConResumen().length + 1 > 1 && hudAniosDisp().indexOf(R.anio) > 0 ? '<button type="button" class="btn ancho" data-hudcmp="anios:' + esc(R.anio) + '" style="margin-bottom:10px">Contra el año anterior</button>' : "") +
     '<button type="button" class="btn prim ancho" data-h="cerrar">Seguir</button>';
   abrirHoja("Tu año", cuerpo, {
     alAccion: function (a) {
@@ -7200,6 +7270,8 @@ function hudPintar() {
     el.innerHTML = '<div class="hud-fondo"></div><div class="hud-velo"></div><div class="hud-rejilla"></div><div class="hud-util"></div>';
     var fo = $("#fondo"); el.querySelector(".hud-fondo").style.backgroundImage = (fo && (fo.style.backgroundImage || getComputedStyle(fo).backgroundImage)) || "none";
   }
+  el.classList.toggle("comparando", !!HUD.cmp);
+  if (HUD.cmp) return hudCmpPintar();
   var cuerpo = HUD.vista === "tabla" ? '<div class="hud-tabla-caja">' + hudTabla() + "</div>" :
     '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div><div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
   el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' +
@@ -7276,6 +7348,7 @@ function hudValorEn(t) { /* valor de la línea en una fecha (recta entre dos fot
   return prev != null ? hudA(prev) : null;
 }
 function hudDibujar() {
+  if (HUD.cmp) return hudCmpDibujar();
   var G = hudGeo(); if (!G) return; HUD.G = G;
   var d = HUD.d, svg = HUD.el.querySelector(".hud-svg"), pr = HUD.modo === "precio", c = HUD.capas, out = [];
   svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H); svg.setAttribute("width", G.W); svg.setAttribute("height", G.H);
@@ -7381,6 +7454,7 @@ function hudPonRet(cls, k) {
 }
 function hudReticula() {
   var el = HUD && HUD.el; if (!el || !HUD.G) return;
+  if (HUD.cmp) return hudCmpReticula();
   var G = HUD.G, sel = HUD.sel, med = HUD.med, gv = el.querySelector(".hud-guia-v"), gh = el.querySelector(".hud-guia-h"), zona = el.querySelector(".hud-zona"), tr = el.querySelector(".hud-tramo"), svg = el.querySelector(".hud-svg");
   if (!gv) return;
   svg.classList.toggle("midiendo", !!med);
@@ -7403,6 +7477,7 @@ function hudReticula() {
 /* ---------- Panel de lectura ---------- */
 function hudLectura() {
   if (!HUD) return;
+  if (HUD.cmp) return hudCmpLectura();
   var el = HUD.el, box = el.querySelector(".hud-lect"); if (!box) return;
   var d = HUD.d, html;
   if (d.val.length < 1) html = '<div class="hud-et">Sin fotos</div><div class="hud-l2">Esta serie aún no tiene ningún valor apuntado.</div>';
@@ -7529,7 +7604,7 @@ function hudHoja() {
       CAPAS_PRONTO.map(function (c) { return '<button type="button" class="hud-btn hud-chip" disabled>' + c + " <small>Pronto</small></button>"; }).join("") + "</div>" +
       '<p class="hud-nota">Proyección: tu aportación media de 12 meses (' + eur(aport) + ") y tres rentabilidades de Ajustes. No es una previsión.</p></div>";
   }
-  var f = HUD.fuente, op = function (attr, txt, on, sub) { return '<button type="button" class="hud-op' + (on ? " on" : "") + '" data-hud="fuente:' + attr + '"><span>' + esc(txt) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>"; };
+  var f = HUD.cmp ? { tipo: "__" } : HUD.fuente, op = function (attr, txt, on, sub) { return '<button type="button" class="hud-op' + (on ? " on" : "") + '" data-hud="fuente:' + attr + '"><span>' + esc(txt) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>"; };
   var tiene = function (fu) { var ids = idsDeFuente(S, fu); return S.cortes.some(function (c) { return Object.keys(ids).some(function (id) { return c.v[id]; }); }); };
   var grupo = function (tipo, lista, tit) {
     var xs = lista.filter(function (g) { return tiene({ tipo: tipo, id: g.id }); }); if (!xs.length) return "";
@@ -7555,6 +7630,7 @@ function hudClick(e) {
   var b = e.target.closest("[data-hud]"); if (!b || b.disabled) return;
   var a = b.dataset.hud, arg = a.split(":").slice(1).join(":"), cmd = a.split(":")[0];
   if (cmd !== "fila") vibrar("ligero");
+  if (hudCmpClick(cmd, arg)) return;
   if (cmd === "cerrar") return cerrarHud();
   if (cmd === "girar") { HUD.giro = HUD.giro ? 0 : 90; _hudGiro = HUD.giro; HUD.hoja = null; hudPintar(); return hudFoco('[data-hud="girar"]'); }
   if (cmd === "vista") { HUD.vista = arg; HUD.hoja = null; hudPintar(); return hudFoco('[data-hud^="vista"]'); }
@@ -7570,17 +7646,16 @@ function hudClick(e) {
   if (cmd === "modo") { HUD.modo = arg; HUD.sel = null; HUD.med = null; hudDatos(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); return hudFoco('[data-hud="modo:' + arg + '"]'); }
   if (cmd === "fuente") {
     var p = arg.split(":"), nf = { tipo: p[0], id: p[1] || undefined }; if (nf.tipo === "total") nf = { tipo: "total" };
-    HUD.fuente = nf; HUD.modo = "valor"; HUD.sel = null; HUD.med = null; HUD.hoja = null; HUD.winFijo = null; HUD.libre = false;
+    HUD.cmp = null; HUD.cmpB = null; HUD.fuente = nf; HUD.modo = "valor"; HUD.sel = null; HUD.med = null; HUD.hoja = null; HUD.winFijo = null; HUD.libre = false;
     if (nf.tipo === "posicion") { var sp = serie(S, { fuente: nf }); if (sp.precioDisponible && !esParado(S, porId(S.posiciones, nf.id))) HUD.modo = "precio"; }
     hudDatos(); HUD.capas.objetivos = hudObjetivos(nf).length > 0; HUD.capas.logros = nf.tipo === "total" || hudLogros(nf).length > 0;
     HUD.rango = hudRangoDefecto(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); return hudFoco('[data-hud="serie"]');
   }
   if (cmd === "fila") { HUD.sel = +arg; HUD.med = null; HUD.vista = "grafico"; hudPintar(); vibrar("ligero"); return; }
   if (cmd === "copiar") return hudCopiar();
-  if ((cmd === "comparar" || cmd === "compararAnios" || cmd === "compararPos") && typeof abrirComparar === "function") {
-    var o = cmd === "compararAnios" ? { modo: "anios" } : cmd === "compararPos" ? { modo: "rendimiento", series: [HUD.fuente] } : { modo: "rendimiento" };
-    return abrirComparar(o);
-  }
+  if (cmd === "comparar") return abrirComparar({ modo: "rendimiento", series: HUD.cmp ? HUD.cmp.series : HUD.fuente.tipo === "total" ? [] : [HUD.fuente], elegir: true });
+  if (cmd === "compararAnios") return abrirComparar({ modo: "anios", anios: hudAniosDisp().slice(-3) });
+  if (cmd === "compararPos") return abrirComparar({ modo: "rendimiento", series: [HUD.fuente], elegir: true });
 }
 function hudFoco(sel) { var b = HUD && HUD.el.querySelector(sel); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
 function hudTransicion() {
@@ -7798,6 +7873,453 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches('[data-hudabre][role="button"]')) { e.preventDefault(); hudAbrirDesde(e.target.dataset.hudabre, e.target); }
 });
+
+/* =========================================================================
+   2.5 · fase 5 · Comparar gráficos: varias series en el mismo HUD.
+   Rendimiento (índice sin aportaciones), Valor, Peso (contra tu objetivo) y Años.
+   Como mucho 4 series y 2 referencias. Nunca solo color: cada serie lleva su forma.
+   ========================================================================= */
+var CMP_COL = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)", "#B3BDC9"];
+var CMP_FORMA = ["circulo", "cuadrado", "triangulo", "rombo", "circulo"];
+var CMP_AYUDA = { rendimiento: "Cuánto ha hecho cada una sin contar lo que metiste. Es la forma justa de comparar.", valor: "Euros de cada una: sirve para ver tamaños, no para saber cuál rinde más.", peso: "Qué parte de tu patrimonio es cada una, mes a mes." };
+var CMP_MODOS = [["rendimiento", "Rendimiento"], ["valor", "Valor"], ["peso", "Peso"]];
+var CMP_DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
+var CMP_NIVEL = { prudente: "prudente", media: "media", optimista: "optimista" };
+function hudKey(f) { return f.tipo === "total" ? "total" : f.tipo + ":" + f.id; }
+function hudDeKey(k) { if (k === "total") return { tipo: "total" }; var i = k.indexOf(":"); return { tipo: k.slice(0, i), id: k.slice(i + 1) }; }
+function hudForma(forma, x, y, r, color, extra) {
+  var a = 'fill="' + color + '" stroke="rgba(3,8,12,.9)" stroke-width="1"' + (extra || "");
+  if (forma === "cuadrado") return '<rect x="' + (x - r * .85).toFixed(1) + '" y="' + (y - r * .85).toFixed(1) + '" width="' + (r * 1.7).toFixed(1) + '" height="' + (r * 1.7).toFixed(1) + '" ' + a + "/>";
+  if (forma === "triangulo") return '<path d="M' + x.toFixed(1) + " " + (y - r * 1.1).toFixed(1) + "L" + (x + r).toFixed(1) + " " + (y + r * .75).toFixed(1) + "L" + (x - r).toFixed(1) + " " + (y + r * .75).toFixed(1) + 'Z" ' + a + "/>";
+  if (forma === "rombo") return '<path d="M' + x.toFixed(1) + " " + (y - r * 1.15).toFixed(1) + "L" + (x + r * 1.15).toFixed(1) + " " + y.toFixed(1) + "L" + x.toFixed(1) + " " + (y + r * 1.15).toFixed(1) + "L" + (x - r * 1.15).toFixed(1) + " " + y.toFixed(1) + 'Z" ' + a + "/>";
+  return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" ' + a + "/>";
+}
+function hudFormaIco(forma, color) { return '<svg class="cmp-ico" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">' + hudForma(forma, 7, 7, 5, color) + "</svg>"; }
+function hudNombreSerie(f) {
+  var n = hudNombreCorto(f); if (f.tipo === "total") return "Tu patrimonio";
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+function hudEsPracticaF(f) { return f.tipo === "posicion" && esPractica(S, f.id); }
+function hudColorGrupo(c) { return c ? COLORES_HEX[c % COLORES_HEX.length] : "#9aa6b2"; }
+
+/* ---------- Entrar en Comparar ---------- */
+function abrirComparar(op, origen) {
+  op = op || {};
+  if (!HUD) abrirHud({ fuente: (op.series && op.series[0]) || { tipo: "total" } }, origen);
+  if (!HUD) return;
+  var prev = HUD.cmp;
+  HUD.cmp = { modo: op.modo || (prev && prev.modo) || "rendimiento", series: (op.series || (prev && prev.series) || []).slice(0, 4), refs: (op.refs || (prev && prev.refs) || []).slice(0, 2),
+    dim: op.dim || (prev && prev.dim) || "familia", moneda: (prev && prev.moneda) || "base", nivel: (prev && prev.nivel) || "media", anios: op.anios || (prev && prev.anios) || null, aniosModo: (prev && prev.aniosModo) || "euros", resalta: null };
+  if (HUD.cmp.modo === "anios" && !HUD.cmp.anios) HUD.cmp.anios = hudAniosDisp().slice(-3);
+  HUD.vista = "grafico"; HUD.sel = null; HUD.med = null; HUD.libre = false; HUD.winFijo = null;
+  if (op.elegir || (HUD.cmp.modo !== "anios" && HUD.cmp.modo !== "peso" && !HUD.cmp.series.length)) { HUD.cmpB = JSON.parse(JSON.stringify(HUD.cmp)); HUD.hoja = "comparar"; }
+  else HUD.hoja = null;
+  hudCmpDatos(); HUD.rango = HUD.cmp.modo === "anios" ? null : hudRangoDefecto(); HUD.win = hudVentanaRango(HUD.rango);
+  hudPintar();
+  hudFoco(HUD.hoja ? '.hud-hoja [data-hud^="cmpModo"]' : '[data-hud="serie"]');
+}
+function hudSalirComparar(f) {
+  HUD.cmp = null; HUD.cmpB = null; HUD.hoja = null; HUD.fuente = f || { tipo: "total" }; HUD.modo = "valor"; HUD.sel = null; HUD.med = null;
+  hudDatos(); HUD.rango = hudRangoDefecto(); HUD.win = hudVentanaRango(HUD.rango); hudPintar();
+}
+function hudAniosDisp() { var a = {}; S.cortes.forEach(function (c) { a[c.date.slice(0, 4)] = 1; }); return Object.keys(a).sort(); }
+
+/* ---------- Datos ---------- */
+function hudCmpDatos() {
+  var cs = cortesOrdenados(S), C = HUD.cmp;
+  if (C.modo === "anios") {
+    /* Eje de enero a diciembre: hueco 0 = 1 de enero (la base); 1…12 = la última foto de cada mes */
+    var ts = []; for (var m = 0; m <= 12; m++) ts.push(m === 0 ? Date.UTC(2001, 0, 1) : Date.UTC(2001, m, 0));
+    var anios = (C.anios || []).slice().sort().reverse(), hay = {};
+    var series = anios.map(function (Y, i) {
+      var sa = serieAnio(S, Y), vals = []; for (var k = 0; k <= 12; k++) vals.push(null);
+      if (!sa) return { anio: Y, vals: vals, color: CMP_COL[Math.min(i, 4)], forma: CMP_FORMA[Math.min(i, 4)], i: i };
+      var baseAnt = sa.base.slice(0, 4) < Y, rendPor = {};
+      if (C.aniosModo === "rend") serie(S, { fuente: { tipo: "total" }, desde: sa.base, hasta: Y + "-12-31" }).puntos.forEach(function (p) { if (p) rendPor[p.fecha] = p.rend; });
+      if (baseAnt) vals[0] = { cambio: 0, tuyo: 0, mercado: 0, rend: 0, fecha: sa.base };
+      sa.puntos.forEach(function (p) { vals[p.mes] = { cambio: p.cambio, tuyo: p.tuyo, mercado: p.mercado, rend: rendPor[p.fecha] != null ? rendPor[p.fecha] : 0, fecha: p.fecha }; });
+      vals.forEach(function (v, k) { if (v) hay[k] = 1; });
+      return { anio: Y, vals: vals, color: CMP_COL[Math.min(i, 4)], forma: CMP_FORMA[Math.min(i, 4)], i: i };
+    });
+    HUD.d = { pts: ts.map(function () { return {}; }), ts: ts, val: Object.keys(hay).map(Number).sort(function (a, b) { return a - b; }), cs: cs, anios: series, compras: [], proy: null };
+    return;
+  }
+  var tsC = cs.map(function (c) { return hudT(c.date); });
+  HUD.d = { pts: cs.map(function () { return {}; }), ts: tsC, val: cs.map(function (c, k) { return k; }), cs: cs, compras: [], proy: null };
+}
+/* Series del rango visible (el índice de rendimiento arranca en la primera foto del rango) */
+function hudCmpSeries() {
+  var C = HUD.cmp, d = HUD.d, cs = d.cs, idx = {}; cs.forEach(function (c, k) { idx[c.id] = k; });
+  var desde = hudISO(HUD.win.t0), hasta = hudISO(HUD.win.t1), out = [];
+  C.series.forEach(function (f, i) {
+    var pos = f.tipo === "posicion" ? porId(S.posiciones, f.id) : null, propia = C.moneda === "propia" && pos && pos.currency && pos.currency !== base();
+    var s = serie(S, { fuente: f, desde: C.modo === "rendimiento" ? desde : null, moneda: propia ? "propia" : "base" });
+    var vals = cs.map(function () { return null; }), raw = cs.map(function () { return null; });
+    s.puntos.forEach(function (p) { if (!p) return; var k = idx[p.corteId]; raw[k] = p; vals[k] = C.modo === "rendimiento" ? p.rend : p.vale; });
+    if (C.modo === "rendimiento") vals = vals.map(function (v, k) { return cs[k].date > hasta ? null : v; });
+    out.push({ f: f, i: i, nombre: hudNombreSerie(f), color: CMP_COL[i], forma: CMP_FORMA[i], vals: vals, raw: raw, plana: s.plana, practica: hudEsPracticaF(f), moneda: propia ? pos.currency : base() });
+  });
+  /* Referencias */
+  var v0 = d.val.filter(function (k) { return d.ts[k] >= HUD.win.t0 && d.ts[k] <= HUD.win.t1; }), k0 = v0[0];
+  var s1 = out[0], base1 = null, k1 = null;
+  if (s1) for (var j = 0; j < v0.length; j++) if (s1.vals[v0[j]] != null) { base1 = s1.vals[v0[j]]; k1 = v0[j]; break; }
+  C.refs.forEach(function (r) {
+    var vals = cs.map(function () { return null; }), nombre, color, dash;
+    if (r === "infl") { nombre = "Inflación"; color = "var(--cmp-infl)"; dash = "4 4"; }
+    else if (r === "esp") { nombre = "Lo que esperabas"; color = "var(--cmp-esp)"; dash = "6 5"; }
+    else { nombre = "Solo aportando"; color = "var(--hud-tuyo)"; dash = "2 4"; }
+    var pct = r === "infl" ? S.settings.inflacion || 0 : (S.settings.rentab || {})[C.nivel] || 0;
+    if (r === "solo") { if (C.modo === "valor" && s1) s1.raw.forEach(function (p, k) { if (p && d.ts[k] >= HUD.win.t0) vals[k] = p.pusiste; }); }
+    else {
+      var kIni = C.modo === "valor" ? k1 : k0, tIni = kIni != null ? cs[kIni].date : null;
+      if (tIni) v0.forEach(function (k) { if (k < kIni) return; var acc = inflacionAcumulada(pct, mesesEntre(tIni, cs[k].date)); vals[k] = C.modo === "valor" ? (base1 == null ? null : Math.round(base1 * (1 + acc / 100))) : acc; });
+    }
+    if (r === "esp") nombre += " (" + C.nivel + ", " + numTexto(pct) + " %)";
+    if (C.modo === "valor" && s1) nombre += " · " + s1.nombre;
+    out.push({ ref: r, nombre: nombre, color: color, dash: dash, vals: vals, i: out.length });
+  });
+  return out;
+}
+function hudPesoDatos() {
+  var C = HUD.cmp, d = HUD.d, cs = d.cs, orden = [], info = {}, plan = C.dim === "familia" ? S.planes[0] : null;
+  var porK = cs.map(function (c) { var g = agrupar(S, c, C.dim), tot = g.reduce(function (a, x) { return a + x.val; }, 0), m = {}; g.forEach(function (x) { m[x.grupo.id] = tot ? x.val / tot * 100 : 0; info[x.grupo.id] = x.grupo; }); return tot ? m : null; });
+  if (plan) Object.keys(plan.objetivo).forEach(function (k) { if (info[k] || porId(S.familias, k)) { orden.push(k); if (!info[k]) { var f = porId(S.familias, k); info[k] = { id: k, nombre: f.nombre, color: f.color }; } } });
+  var ult = porK.filter(Boolean).pop() || {};
+  Object.keys(info).filter(function (k) { return orden.indexOf(k) < 0; }).sort(function (a, b) { return (ult[b] || 0) - (ult[a] || 0); }).forEach(function (k) { orden.push(k); });
+  return { porK: porK, orden: orden, info: info, objetivo: plan ? plan.objetivo : null };
+}
+
+/* ---------- Pintar ---------- */
+function hudCmpTitulo() { var C = HUD.cmp; return "Comparar · " + (C.modo === "anios" ? "Años" : C.modo === "peso" ? "Peso por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", ""])[1].toLowerCase() : C.modo === "valor" ? "Valor" : "Rendimiento"); }
+function hudCmpCab() {
+  var C = HUD.cmp, g = HUD.giro;
+  var sel = '<button type="button" class="hud-btn hud-selector hud-et" data-hud="serie" aria-label="Cambiar lo que ves: ' + esc(hudCmpTitulo()) + '"><span>' + esc(hudCmpTitulo()) + "</span> ▾</button>";
+  var cerrar = hudBtn("cerrar", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' });
+  var girar = hudBtn("girar", (g ? ICO_VERTICAL + "<span>Vertical</span>" : ICO_GIRAR + "<span>Girar</span>"), { aria: 'aria-label="' + (g ? "Volver a vertical" : "Girar a horizontal") + '"' });
+  var seg, elegir;
+  if (C.modo === "anios") {
+    seg = '<div class="hud-seg" role="group" aria-label="Cómo verlo">' + [["euros", "Euros"], ["rend", "Rendimiento"]].map(function (x) { return '<button type="button" class="hud-btn" data-hud="aniosModo:' + x[0] + '" aria-pressed="' + (C.aniosModo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    elegir = hudBtn("aniosElegir", "Años · " + (C.anios || []).length, { aria: 'aria-pressed="' + (HUD.hoja === "anios") + '"' });
+  } else {
+    seg = '<div class="hud-seg" role="group" aria-label="Qué mirar">' + CMP_MODOS.map(function (x) { return '<button type="button" class="hud-btn" data-hud="cmpVer:' + x[0] + '" aria-pressed="' + (C.modo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    elegir = C.modo === "peso" ? hudBtn("cmpDimElegir", "Por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", "familia"])[1].toLowerCase() + " ▾", { aria: 'aria-pressed="' + (HUD.hoja === "dim") + '"' })
+      : hudBtn("cmpElegir", "Series · " + C.series.length + (C.refs.length ? " + " + C.refs.length : ""), { aria: 'aria-pressed="' + (HUD.hoja === "comparar") + '"' });
+  }
+  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2 cmp-fila2">' + seg + elegir + "</div></header>";
+  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + (C.modo === "anios" ? "" : hudRangos()) + elegir + girar + "</header>" + "<!--seg-->" + seg;
+}
+function hudCmpPintar() {
+  var el = HUD.el, g = HUD.giro, C = HUD.cmp;
+  var cab = hudCmpCab(), seg = ""; if (cab.indexOf("<!--seg-->") >= 0) { seg = cab.split("<!--seg-->")[1]; cab = cab.split("<!--seg-->")[0]; }
+  var abajo = C.modo === "peso" ? '<div class="hud-panel cmp-abajo cmp-obj"></div>' : '<div class="hud-panel cmp-abajo cmp-rank"></div>';
+  var nota = C.modo === "valor" ? "Valor en euros: sirve para ver tamaños. Para comparar rendimientos, usa Rendimiento." :
+    C.modo === "anios" ? "Cada línea es lo que cambió tu patrimonio desde el 1 de enero. Arrastra para comparar el mismo mes de cada año." :
+    C.modo === "peso" ? "" : "Sin tus aportaciones. Cada serie parte de 0 % en su primera foto del rango. En cursiva, referencias.";
+  el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' + cab +
+    '<div class="hud-cuerpo cmp-cuerpo cmp-' + C.modo + '"><div class="hud-lect hud-panel cmp-lect" aria-hidden="true"></div>' +
+    '<div class="hud-graf" role="img" aria-label="' + esc(hudCmpResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' +
+    (g ? '<aside class="hud-lado">' + seg + abajo + "</aside>" : abajo) + "</div>" +
+    (g || C.modo === "anios" ? "" : hudRangos()) +
+    '<p class="hud-ayuda cmp-nota">' + nota + "</p>" + (HUD.hoja ? hudCmpHoja() : "") + '<div class="hud-vivo" aria-live="polite"></div>';
+  hudDibujar(); hudGestos(); hudLectura(); hudCabGesto();
+  if (HUD.ro) HUD.ro.disconnect();
+  if (typeof ResizeObserver !== "undefined") {
+    var gEl = el.querySelector(".hud-graf"), w0 = gEl.clientWidth, h0 = gEl.clientHeight, pend = false;
+    HUD.ro = new ResizeObserver(function () { if (!HUD || pend || (gEl.clientWidth === w0 && gEl.clientHeight === h0)) return; w0 = gEl.clientWidth; h0 = gEl.clientHeight; pend = true; requestAnimationFrame(function () { pend = false; if (HUD && document.body.contains(gEl)) hudDibujar(); }); });
+    HUD.ro.observe(gEl);
+  }
+}
+function hudCmpResumen() {
+  var C = HUD.cmp;
+  if (C.modo === "anios") return "Comparar años: " + (C.anios || []).join(", ") + ". Lo que cambió tu patrimonio desde el 1 de enero de cada año.";
+  if (C.modo === "peso") return "Peso de cada grupo en tu patrimonio, foto a foto, por " + C.dim + ".";
+  return "Comparar " + (C.modo === "valor" ? "el valor" : "el rendimiento sin aportaciones") + " de " + C.series.map(hudNombreSerie).join(", ") + (C.refs.length ? " y " + C.refs.length + " referencias" : "") + ". La tabla de debajo tiene las cifras.";
+}
+
+/* ---------- Dibujo ---------- */
+function hudCmpDibujar() {
+  var g = HUD.el.querySelector(".hud-graf"); if (!g) return;
+  var C = HUD.cmp, d = HUD.d, W = Math.max(120, g.clientWidth), H = Math.max(120, g.clientHeight), svg = g.querySelector(".hud-svg");
+  var G = { W: W, H: H, pl: 46, pr: 78, pt: 14, pb: 24 }, w = HUD.win;
+  if (C.modo === "anios") { w = HUD.win = { t0: d.ts[0], t1: d.ts[12] }; G.pr = 64; }
+  if (C.modo === "peso") G.pr = 54;
+  G.x = function (t) { return G.pl + (t - w.t0) / (w.t1 - w.t0 || 1) * (W - G.pl - G.pr); };
+  G.tDeX = function (x) { return w.t0 + (x - G.pl) / (W - G.pl - G.pr) * (w.t1 - w.t0); };
+  var vis = d.val.filter(function (k) { return d.ts[k] >= w.t0 - 864e5 && d.ts[k] <= w.t1 + 864e5; });
+  G.vis = vis; HUD.G = G;
+  var lineas = [], lo = Infinity, hi = -Infinity, mete = function (v) { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } };
+  if (C.modo === "anios") {
+    HUD.d.lineas = lineas = d.anios.map(function (a) { return { nombre: a.anio, color: a.color, forma: a.forma, i: a.i, vals: a.vals.map(function (v) { return v ? (C.aniosModo === "rend" ? v.rend : v.cambio) : null; }), anio: a }; });
+  } else if (C.modo !== "peso") HUD.d.lineas = lineas = hudCmpSeries();
+  var fmt = C.modo === "rendimiento" || (C.modo === "anios" && C.aniosModo === "rend") ? function (v) { return pctSigno(v); } : function (v) { return (v > 0 && C.modo === "anios" ? "+" : "") + hudEje(v); };
+  G.fmt = fmt;
+  var out = ['<defs><clipPath id="hudClip"><rect x="' + G.pl + '" y="0" width="' + (W - G.pl - G.pr) + '" height="' + H + '"/></clipPath></defs>'], ej = "";
+  if (C.modo === "peso") { lo = 0; hi = 100; }
+  else { lineas.forEach(function (l) { vis.forEach(function (k) { mete(l.vals[k]); }); }); if (C.modo !== "valor") { mete(0); } }
+  if (!isFinite(lo)) { lo = 0; hi = 1; } if (hi === lo) { hi += 1; lo -= 1; }
+  if (C.modo !== "peso") { var pad = (hi - lo) * .08; lo -= pad; hi += pad; }
+  G.lo = lo; G.hi = hi; G.y = function (v) { return G.pt + (1 - (v - lo) / (hi - lo)) * (H - G.pt - G.pb); };
+  /* Ejes: valores a la izquierda en Comparar */
+  var paso = C.modo === "peso" ? 25 : hudPaso((hi - lo) / 4);
+  for (var v = Math.ceil(lo / paso) * paso; v <= hi + 1e-9; v += paso) {
+    var yy = G.y(v); if (yy < G.pt - 4 || yy > H - G.pb + 2) continue;
+    var cero = C.modo !== "peso" && C.modo !== "valor" && Math.abs(v) < 1e-9;
+    ej += '<line class="' + (cero ? "cmp-cero" : "hud-eje-l") + '" x1="' + G.pl + '" x2="' + (W - G.pr) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/><text class="hud-eje" x="' + (G.pl - 6) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end">' +
+      (C.modo === "peso" ? v + " %" : C.modo === "rendimiento" || (C.modo === "anios" && C.aniosModo === "rend") ? (v > 0 ? "+" : v < 0 ? "−" : "") + numES(Math.abs(v), Math.abs(paso) < 1 ? 1 : 0) + " %" : hudEje(v)) + "</text>";
+  }
+  if (C.modo === "anios") HUD_M.forEach(function (m, i) { if (i % (W < 500 ? 2 : 1)) return; var t = Date.UTC(2001, i, 15); ej += '<text class="hud-eje" x="' + G.x(t).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + m + "</text>"; });
+  else {
+    var span = (w.t1 - w.t0) / (30.44 * 864e5), anchoMes = (W - G.pl - G.pr) / Math.max(span, 1), cada = anchoMes * 3 >= 44 ? 3 : anchoMes * 6 >= 44 ? 6 : anchoMes * 12 >= 44 ? 12 : 24;
+    var dm = new Date(w.t0); dm = Date.UTC(dm.getUTCFullYear(), dm.getUTCMonth() + 1, 1);
+    for (var t = dm; t <= w.t1; t = hudMasMeses(t, 1)) {
+      var D = new Date(t), m = D.getUTCMonth(), ix = D.getUTCFullYear() * 12 + m;
+      if (cada >= 12 ? (m !== 0 || D.getUTCFullYear() % (cada / 12)) : ix % cada) continue;
+      var xx = G.x(t); if (xx < G.pl + 10 || xx > W - G.pr - 10) continue;
+      ej += '<text class="hud-eje" x="' + xx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + HUD_M[m] + " " + String(D.getUTCFullYear()).slice(2) + "</text>";
+    }
+  }
+  out.push('<g class="hud-ejes">' + ej + "</g>");
+  var cuerpo = '<g clip-path="url(#hudClip)">', etiquetas = [];
+  if (C.modo === "peso") {
+    var P = HUD.d.peso = hudPesoDatos(), acum = vis.map(function () { return 0; });
+    P.orden.forEach(function (gid) {
+      var col = hudColorGrupo(P.info[gid].color), arriba = [], abajoP = [];
+      vis.forEach(function (k, i) { var pk = P.porK[k]; if (!pk) return; var a0 = acum[i], a1 = a0 + (pk[gid] || 0); acum[i] = a1; abajoP.push([G.x(d.ts[k]), G.y(a0)]); arriba.push([G.x(d.ts[k]), G.y(a1)]); });
+      if (arriba.length < 1) return;
+      var dd = arriba.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("");
+      cuerpo += '<path class="cmp-area" d="' + dd + abajoP.slice().reverse().map(function (p) { return "L" + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("") + 'Z" fill="' + col + '"/><path class="cmp-borde" d="' + dd + '" stroke="' + col + '"/>';
+    });
+    cuerpo += "</g>";
+    if (P.objetivo) {
+      var ac = 0, n = P.orden.length;
+      P.orden.forEach(function (gid, i) {
+        var o = P.objetivo[gid] || 0, y0 = G.y(ac), y1 = G.y(ac + o); ac += o;
+        if (o > 0) cuerpo += '<text class="cmp-obj-et" x="' + (W - G.pr + 6) + '" y="' + ((y0 + y1) / 2 + 4).toFixed(1) + '">' + Math.round(o) + " %</text>";
+        if (i < n - 1 && ac > 0 && ac < 100) cuerpo += '<line class="cmp-obj" x1="' + G.pl + '" x2="' + (W - G.pr) + '" y1="' + y1.toFixed(1) + '" y2="' + y1.toFixed(1) + '"/>';
+      });
+      cuerpo += '<text class="cmp-obj-et" x="' + (W - G.pr + 6) + '" y="' + (G.pt + 2) + '">tu objetivo</text>';
+    }
+  } else {
+    lineas.forEach(function (l) {
+      var tramos = [], cur = [];
+      vis.forEach(function (k) { if (l.vals[k] == null) { if (cur.length) tramos.push(cur); cur = []; } else cur.push(k); });
+      if (cur.length) tramos.push(cur);
+      var cls = "cmp-l" + (l.ref ? " cmp-ref" : "") + (C.resalta != null && C.resalta !== l.i ? " tenue" : "");
+      var grp = '<g class="' + cls + '" data-i="' + l.i + '">';
+      tramos.forEach(function (ks) {
+        var p = ks.map(function (k, j) { return (j ? "L" : "M") + G.x(d.ts[k]).toFixed(1) + " " + G.y(l.vals[k]).toFixed(1); }).join("");
+        if (l.i === 0 && !l.ref) grp += '<path class="cmp-halo" d="' + p + '" stroke="' + l.color + '"/>';
+        grp += '<path class="cmp-linea" d="' + p + '" stroke="' + l.color + '"' + (l.dash ? ' stroke-dasharray="' + l.dash + '"' : "") + (l.ref ? ' stroke-width="1.5"' : "") + "/>";
+      });
+      grp += "</g>"; cuerpo += grp;
+      var last = null; for (var j = vis.length - 1; j >= 0; j--) if (l.vals[vis[j]] != null) { last = vis[j]; break; }
+      if (last != null) etiquetas.push({ l: l, x: G.x(d.ts[last]), y: G.y(l.vals[last]), v: l.vals[last] });
+    });
+    cuerpo += "</g>";
+    /* Etiquetas al final de cada línea, separadas al menos 17 px */
+    etiquetas.sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < etiquetas.length; i++) if (etiquetas[i].y - etiquetas[i - 1].y < 17) etiquetas[i].ty = (etiquetas[i - 1].ty || etiquetas[i - 1].y) + 17;
+    etiquetas.forEach(function (e) { e.ty = e.ty || e.y; });
+    var sob = etiquetas.length ? etiquetas[etiquetas.length - 1].ty - (H - G.pb) : 0;
+    if (sob > 0) etiquetas.forEach(function (e) { e.ty -= sob; });
+    for (var q = etiquetas.length - 2; q >= 0; q--) if (etiquetas[q + 1].ty - etiquetas[q].ty < 17) etiquetas[q].ty = etiquetas[q + 1].ty - 17;
+    etiquetas.forEach(function (e) {
+      var tenue = C.resalta != null && C.resalta !== e.l.i ? " tenue" : "";
+      cuerpo += '<g class="cmp-et' + tenue + '">' + (e.l.forma ? hudForma(e.l.forma, e.x, e.y, 4, e.l.color) : "") +
+        '<text x="' + (W - G.pr + 8) + '" y="' + (e.ty + 4).toFixed(1) + '" fill="' + e.l.color + '"' + (e.l.ref ? ' font-style="italic"' : "") + ">" + fmt(e.v) + "</text></g>";
+    });
+  }
+  out.push(cuerpo);
+  out.push('<rect class="hud-zona" x="0" y="' + G.pt + '" width="0" height="' + (H - G.pt - G.pb) + '" style="display:none"/><line class="hud-guia-v" y1="' + G.pt + '" y2="' + (H - G.pb) + '" style="display:none"/><line class="hud-guia-v gb" y1="' + G.pt + '" y2="' + (H - G.pb) + '" style="display:none"/><g class="cmp-marcas"></g>');
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.innerHTML = out.join("");
+  hudCmpAbajo(); hudCmpReticula();
+}
+function hudCmpReticula() {
+  var el = HUD.el, G = HUD.G, d = HUD.d; if (!G) return;
+  var gv = el.querySelectorAll(".hud-guia-v"), zona = el.querySelector(".hud-zona"), marcas = el.querySelector(".cmp-marcas"); if (!marcas) return;
+  var ks = HUD.med ? [HUD.med.a, HUD.med.b] : HUD.sel != null ? [HUD.sel] : [];
+  gv.forEach(function (l, i) { var k = ks[i]; if (k == null) { l.style.display = "none"; return; } var x = G.x(d.ts[k]).toFixed(1); l.style.display = ""; l.setAttribute("x1", x); l.setAttribute("x2", x); });
+  if (HUD.med) { var xa = G.x(d.ts[HUD.med.a]), xb = G.x(d.ts[HUD.med.b]); zona.style.display = ""; zona.setAttribute("x", Math.min(xa, xb).toFixed(1)); zona.setAttribute("width", Math.abs(xb - xa).toFixed(1)); } else zona.style.display = "none";
+  var h = "";
+  if (HUD.cmp.modo !== "peso") ks.forEach(function (k) { (d.lineas || []).forEach(function (l) { var v = l.vals[k]; if (v == null) return; h += l.forma ? hudForma(l.forma, G.x(d.ts[k]), G.y(v), 5, l.color) : '<circle cx="' + G.x(d.ts[k]).toFixed(1) + '" cy="' + G.y(v).toFixed(1) + '" r="3" fill="' + l.color + '"/>'; }); });
+  marcas.innerHTML = h;
+}
+
+/* ---------- Paneles ---------- */
+function hudCmpFechaK(k) { var C = HUD.cmp; if (C.modo === "anios") return k === 0 ? "1 ENE" : HUD_M[k - 1].toUpperCase(); return hudFechaEt(HUD.d.cs[k].date); }
+function hudCmpUltimo() {
+  var d = HUD.d;
+  if (HUD.cmp && HUD.cmp.modo === "anios") { var a0 = (d.anios || [])[0]; if (a0) for (var m = 12; m >= 0; m--) if (a0.vals[m]) return m; return d.val[d.val.length - 1]; }
+  var v = (HUD.G ? HUD.G.vis : d.val).filter(function (k) { return d.ts[k] >= HUD.win.t0 && d.ts[k] <= HUD.win.t1; }); return v.length ? v[v.length - 1] : d.val[d.val.length - 1]; }
+function hudCmpLectura() {
+  var box = HUD.el.querySelector(".cmp-lect"); if (!box) return;
+  var C = HUD.cmp, d = HUD.d, fmt = HUD.G ? HUD.G.fmt : pctSigno, h = "";
+  if (C.modo === "peso") {
+    var P = d.peso, k = HUD.sel != null ? HUD.sel : hudCmpUltimo(), pk = P && P.porK[k];
+    h = '<div class="hud-et">' + (HUD.sel != null ? hudCmpFechaK(k) : "Última foto · " + hudCmpFechaK(k)) + "</div>";
+    if (pk) h += '<div class="cmp-filas">' + P.orden.filter(function (g) { return pk[g] != null; }).map(function (g) { return '<div class="cmp-fila"><i class="cmp-sw" style="background:' + hudColorGrupo(P.info[g].color) + '"></i><span>' + esc(P.info[g].nombre) + '</span><b class="hud-cifra">' + numES(pk[g], 1) + " %</b></div>"; }).join("") + "</div>";
+  } else if (HUD.med) {
+    var a = HUD.med.a, b = HUD.med.b;
+    h = '<div class="hud-et">' + hudCmpFechaK(a) + " → " + hudCmpFechaK(b) + "</div><div class=\"cmp-filas\">" + (d.lineas || []).map(function (l) {
+      var va = l.vals[a], vb = l.vals[b], ch = va == null || vb == null ? null : (C.modo === "rendimiento" || (C.modo === "anios" && C.aniosModo === "rend")) ? ((1 + vb / 100) / (1 + va / 100) - 1) * 100 : vb - va;
+      return '<div class="cmp-fila' + (l.ref ? " ref" : "") + '">' + (l.forma ? hudFormaIco(l.forma, l.color) : '<i class="cmp-raya" style="border-color:' + l.color + '"></i>') + "<span>" + esc(String(l.nombre)) + '</span><b class="hud-cifra ' + hudCls(ch) + '">' + (ch == null ? "—" : (C.modo === "rendimiento" || C.aniosModo === "rend" && C.modo === "anios") ? pctSigno(ch) : eurS(ch)) + "</b></div>";
+    }).join("") + "</div>";
+  } else {
+    var k2 = HUD.sel != null ? HUD.sel : hudCmpUltimo();
+    if (C.modo === "anios") {
+      h = '<div class="hud-et">A ' + hudCmpFechaK(k2) + "</div><div class=\"cmp-filas cmp-anios\">" + (d.anios || []).map(function (a) {
+        var v = a.vals[k2]; return '<div class="cmp-fila">' + hudFormaIco(a.forma, a.color) + "<span>" + a.anio + "</span>" + (v ? (C.aniosModo === "rend" ? '<b class="hud-cifra ' + hudCls(v.rend) + '">' + pctSigno(v.rend) + "</b>" :
+          '<b class="hud-cifra ' + hudCls(v.cambio) + '">' + eurS(v.cambio) + '</b><small class="hud-cifra">tuyo ' + eurS(v.tuyo) + " · mercado " + eurS(v.mercado) + "</small>") : "<b>—</b>") + "</div>";
+      }).join("") + "</div>";
+    } else {
+      h = '<div class="hud-et">' + (HUD.sel != null ? "" : "Última foto · ") + hudCmpFechaK(k2) + '</div><div class="cmp-filas">' + (d.lineas || []).map(function (l) {
+        var v = l.vals[k2]; return '<div class="cmp-fila' + (l.ref ? " ref" : "") + (C.resalta != null && C.resalta !== l.i ? " tenue" : "") + '">' + (l.forma ? hudFormaIco(l.forma, l.color) : '<i class="cmp-raya" style="border-color:' + l.color + '"></i>') + "<span>" + esc(l.nombre) + (l.practica ? ' <em class="cmp-prac">práctica</em>' : "") + '</span><b class="hud-cifra ' + (C.modo === "rendimiento" ? hudCls(v) : "") + '">' + (v == null ? "—" : l.moneda && l.moneda !== base() ? dinero(v, l.moneda) : fmt(v)) + "</b></div>";
+      }).join("") + "</div>";
+    }
+  }
+  box.innerHTML = h; hudVivo(box.textContent);
+  box.classList.toggle("sin-consulta", HUD.sel == null && !HUD.med);
+}
+function hudCmpAbajo() {
+  var C = HUD.cmp, d = HUD.d, box = HUD.el.querySelector(".cmp-abajo"); if (!box) return;
+  if (C.modo === "peso") {
+    var P = d.peso, k = hudCmpUltimo(), pk = (P && P.porK[k]) || {};
+    if (!P.objetivo) { box.innerHTML = '<div class="hud-et">Tu objetivo</div><p class="hud-l3">' + (C.dim === "familia" ? "Aún no tienes un reparto objetivo." : "Tu reparto objetivo es por familias: cámbialo a «Por familia» para verlo.") + "</p>" + (C.dim === "familia" ? hudBtn("plan", "Fijar objetivo", { cls: "cmp-plan" }) : ""); return; }
+    box.innerHTML = '<div class="hud-et">Hoy contra tu objetivo</div>' + P.orden.map(function (g) {
+      var hoy = pk[g] || 0, o = P.objetivo[g] || 0, dif = o - hoy, w = Math.min(50, Math.abs(dif) / 15 * 50);
+      return '<div class="cmp-objf"><span class="cmp-objn"><i class="cmp-sw" style="background:' + hudColorGrupo(P.info[g].color) + '"></i>' + esc(P.info[g].nombre) + '</span><b class="hud-cifra">' + numES(hoy, 1) + " → " + Math.round(o) + ' %</b>' +
+        '<span class="cmp-desv"><i style="' + (dif > 0 ? "left:50%" : "right:50%") + ";width:" + w.toFixed(1) + "%;background:" + (Math.abs(dif) <= 5 ? "var(--hud-cian)" : "var(--hud-aviso)") + '"></i></span><small>' + (Math.abs(dif) < 0.05 ? "en su sitio" : (dif > 0 ? "falta " : "sobra ") + numES(Math.abs(dif), 1) + " puntos") + "</small></div>";
+    }).join("") + hudBtn("plan", "Ver el plan para llegar ›", { cls: "cmp-plan" });
+    return;
+  }
+  if (C.modo === "anios") {
+    var hoyY = hoyISO().slice(0, 4), cerr = (d.anios || []).filter(function (a) { return a.anio < hoyY; });
+    box.innerHTML = '<div class="hud-et">Año entero</div>' + (cerr.length ? '<table class="cmp-tabla"><thead><tr><th scope="col">Año</th><th scope="col">Cambio</th><th scope="col">Tuyo</th><th scope="col">Mercado</th></tr></thead><tbody>' + cerr.map(function (a) {
+      var u = null; for (var m = 12; m >= 0; m--) if (a.vals[m]) { u = a.vals[m]; break; }
+      return '<tr><th scope="row">' + hudFormaIco(a.forma, a.color) + a.anio + '</th><td class="hud-cifra ' + hudCls(u && u.cambio) + '">' + (u ? eurS(u.cambio) : "—") + '</td><td class="hud-cifra">' + (u ? eurS(u.tuyo) : "—") + '</td><td class="hud-cifra">' + (u ? eurS(u.mercado) : "—") + "</td></tr>";
+    }).join("") + "</tbody></table>" : '<p class="hud-l3">Aún no hay un año cerrado.</p>');
+    return;
+  }
+  /* Ranking: de mayor a menor; las referencias en cursiva y con «—» en caída */
+  var vis = HUD.G.vis.filter(function (k) { return d.ts[k] >= HUD.win.t0 && d.ts[k] <= HUD.win.t1; });
+  var filas = (d.lineas || []).map(function (l) {
+    var pts = vis.filter(function (k) { return l.vals[k] != null; });
+    var fin = pts.length ? l.vals[pts[pts.length - 1]] : null, caida = null;
+    if (!l.ref && C.modo === "rendimiento") caida = caidaMaxima(pts.map(function (k) { return { fecha: d.cs[k].date, indice: 1 + l.vals[k] / 100 }; })).pct;
+    return { l: l, fin: fin, caida: caida };
+  });
+  if (C.modo === "rendimiento") filas.sort(function (a, b) { return (b.fin == null ? -1e9 : b.fin) - (a.fin == null ? -1e9 : a.fin); });
+  var rTxt = HUD.libre || !HUD.rango ? "tu selección" : (RANGOS_HUD.filter(function (x) { return x[0] === HUD.rango; })[0] || ["", ""])[1];
+  var plana = (d.lineas || []).some(function (l) { return l.plana && l.vals.every(function (v) { return v == null || Math.abs(v) < 0.005; }); });
+  box.innerHTML = '<div class="hud-et">' + (C.modo === "rendimiento" ? "Ranking · " + esc(rTxt) : "Valor hoy") + "</div>" +
+    '<div class="cmp-rank-cab" aria-hidden="true"><span>Serie</span><span>' + (C.modo === "rendimiento" ? "Rend." : "Valor") + "</span>" + (C.modo === "rendimiento" ? "<span>Caída máx.</span>" : "") + "</div>" +
+    filas.map(function (r) {
+      var l = r.l, on = C.resalta === l.i;
+      return '<button type="button" class="cmp-rfila' + (l.ref ? " ref" : "") + (C.resalta != null && !on ? " tenue" : "") + '" data-hud="resalta:' + l.i + '" aria-pressed="' + on + '">' +
+        '<span class="cmp-rn">' + (l.forma ? hudFormaIco(l.forma, l.color) : '<i class="cmp-raya" style="border-color:' + l.color + '"></i>') + "<span>" + esc(l.nombre) + (l.practica ? ' <em class="cmp-prac">práctica</em>' : "") + "</span></span>" +
+        '<b class="hud-cifra ' + (C.modo === "rendimiento" ? hudCls(r.fin) : "") + '">' + (r.fin == null ? "—" : C.modo === "rendimiento" ? pctSigno(r.fin) : l.moneda && l.moneda !== base() ? dinero(r.fin, l.moneda) : eur(r.fin)) + "</b>" +
+        (C.modo === "rendimiento" ? '<span class="hud-cifra">' + (l.ref || r.caida == null ? "—" : r.caida < -0.05 ? pctSigno(r.caida) : "0 %") + "</span>" : "") + "</button>";
+    }).join("") + (plana ? '<p class="hud-l3">Dinero parado: su rendimiento son los intereses que apuntas.</p>' : "");
+}
+
+/* ---------- Hojas de Comparar ---------- */
+function hudCmpHoja() {
+  var cab = function (t) { return '<div class="hud-hoja-cab"><span class="hud-et">' + t + "</span>" + hudBtn("cerrarHoja", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' }) + "</div>"; };
+  if (HUD.hoja === "serie") return hudHoja();
+  if (HUD.hoja === "anios") {
+    var A = hudAniosDisp(), C = HUD.cmp, n = (C.anios || []).length;
+    return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Elegir años">' + cab("Qué años") + '<div class="hud-capas">' + A.slice().reverse().map(function (y) {
+      var on = C.anios.indexOf(y) >= 0; return '<button type="button" class="hud-btn hud-chip" data-hud="anioTog:' + y + '" aria-pressed="' + on + '"' + ((!on && n >= 5) || (on && n <= 2) ? " disabled" : "") + ">" + y + "</button>";
+    }).join("") + '</div><p class="hud-nota">De 2 a 5 años.</p></div>';
+  }
+  if (HUD.hoja === "dim") return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Por qué agrupar">' + cab("Peso por") + '<div class="hud-hoja-cuerpo">' + CMP_DIMS.map(function (x) { return '<button type="button" class="hud-op' + (HUD.cmp.dim === x[0] ? " on" : "") + '" data-hud="cmpDim:' + x[0] + '"><span>' + x[1] + "</span></button>"; }).join("") + "</div></div>";
+  /* «Comparar»: qué mirar y qué series (borrador hasta pulsar «Comparar N + M») */
+  var B = HUD.cmpB, keys = B.series.map(hudKey), lleno = keys.length >= 4;
+  var chip = function (f, txt, sub) {
+    var k = hudKey(f), i = keys.indexOf(k), on = i >= 0;
+    return '<button type="button" class="hud-btn cmp-chip' + (on ? " on" : "") + (!on && lleno ? " lleno" : "") + '" data-hud="cmpSerie:' + esc(k) + '" aria-pressed="' + on + '"' + (!on && lleno ? ' aria-disabled="true"' : "") + (on ? ' style="border-color:' + CMP_COL[i] + '"' : "") + ">" +
+      (on ? hudFormaIco(CMP_FORMA[i], CMP_COL[i]) : "") + "<span>" + esc(txt) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>";
+  };
+  var refChip = function (r, txt) { var on = B.refs.indexOf(r) >= 0, llenoR = B.refs.length >= 2; return '<button type="button" class="hud-btn cmp-chip ref' + (on ? " on" : "") + (!on && llenoR ? " lleno" : "") + '" data-hud="cmpRef:' + r + '" aria-pressed="' + on + '"' + (!on && llenoR ? ' aria-disabled="true"' : "") + "><span>" + txt + "</span></button>"; };
+  var conFoto = function (p) { return S.cortes.some(function (c) { return c.v[p.id]; }); };
+  var reales = S.posiciones.filter(function (p) { return !p.practica && conFoto(p); }).sort(function (a, b) { return (b.active ? 1 : 0) - (a.active ? 1 : 0); });
+  var prac = S.posiciones.filter(function (p) { return p.practica && conFoto(p); });
+  var fams = S.familias.filter(function (f) { return S.cortes.some(function (c) { return Object.keys(idsDeFuente(S, { tipo: "familia", id: f.id })).some(function (id) { return c.v[id]; }); }); });
+  var html = '<div class="hud-hoja hud-panel cmp-hoja" role="dialog" aria-label="Comparar">' + cab("Comparar") + '<div class="hud-hoja-cuerpo">' +
+    '<div class="hud-et hud-sec">Qué mirar</div><div class="hud-seg cmp-seg">' + CMP_MODOS.map(function (x) { return '<button type="button" class="hud-btn" data-hud="cmpModo:' + x[0] + '" aria-pressed="' + (B.modo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    '<p class="hud-nota cmp-ayuda">' + CMP_AYUDA[B.modo] + "</p>";
+  if (B.modo === "peso") {
+    html += '<div class="hud-et hud-sec">Por</div><div class="cmp-chips">' + CMP_DIMS.map(function (x) { return '<button type="button" class="hud-btn cmp-chip' + (B.dim === x[0] ? " on" : "") + '" data-hud="cmpBDim:' + x[0] + '" aria-pressed="' + (B.dim === x[0]) + '"><span>' + x[1] + "</span></button>"; }).join("") + "</div>";
+  } else {
+    html += (lleno ? '<p class="cmp-lleno" role="status">4 de 4 · quita una para añadir otra</p>' : "") +
+      '<div class="hud-et hud-sec">Posiciones</div><div class="cmp-chips">' + reales.map(function (p) { return chip({ tipo: "posicion", id: p.id }, p.name, p.active ? "" : "cerrada"); }).join("") + "</div>" +
+      '<div class="hud-et hud-sec">Referencias <small class="cmp-nocuenta">no cuentan para el máximo</small></div><div class="cmp-chips">' + refChip("infl", "Inflación") + refChip("esp", "Lo que esperabas") + (B.modo === "valor" ? refChip("solo", "Solo aportando") : "") + "</div>" +
+      (B.refs.indexOf("esp") >= 0 ? '<div class="hud-seg cmp-seg cmp-nivel" role="group" aria-label="Qué esperabas">' + ["prudente", "media", "optimista"].map(function (n) { return '<button type="button" class="hud-btn" data-hud="cmpNivel:' + n + '" aria-pressed="' + (B.nivel === n) + '">' + n.charAt(0).toUpperCase() + n.slice(1) + " · " + numTexto(S.settings.rentab[n]) + " %</button>"; }).join("") + "</div>" : "") +
+      (fams.length ? '<div class="hud-et hud-sec">Familias</div><div class="cmp-chips">' + fams.map(function (f) { return chip({ tipo: "familia", id: f.id }, f.nombre); }).join("") + "</div>" : "") +
+      '<div class="hud-et hud-sec">Tu patrimonio</div><div class="cmp-chips">' + chip({ tipo: "total" }, "Patrimonio total") + "</div>" +
+      (prac.length ? '<div class="hud-et hud-sec">De práctica</div><div class="cmp-chips">' + prac.map(function (p) { return chip({ tipo: "posicion", id: p.id }, p.name, "práctica"); }).join("") + "</div>" : "");
+  }
+  var otraMoneda = B.series.some(function (f) { if (f.tipo !== "posicion") return false; var p = porId(S.posiciones, f.id); return p && p.currency && p.currency !== base(); });
+  var nS = B.modo === "peso" ? 0 : B.series.length, nR = B.modo === "peso" ? 0 : B.refs.length;
+  html += '</div><div class="cmp-pie">' + (otraMoneda && B.modo !== "peso" ? hudBtn("cmpMoneda", (B.moneda === "propia" ? "En su moneda" : "En euros") + " ▾") : "") +
+    '<button type="button" class="hud-btn cmp-ir" data-hud="cmpAplicar"' + (B.modo !== "peso" && !nS ? " disabled" : "") + ">" + (B.modo === "peso" ? "Ver el peso" : "Comparar " + nS + (nR ? " + " + nR : "")) + "</button></div></div>";
+  return html;
+}
+function hudCmpClick(cmd, arg) {
+  var C = HUD.cmp, B = HUD.cmpB;
+  if (cmd === "cmpVer") { if (C.modo === arg) return true; C.modo = arg; C.resalta = null; HUD.sel = null; HUD.med = null; if (arg !== "valor") C.refs = C.refs.filter(function (r) { return r !== "solo"; }); if (arg !== "peso" && !C.series.length) { HUD.cmpB = JSON.parse(JSON.stringify(C)); HUD.hoja = "comparar"; } hudCmpDatos(); hudPintar(); hudFoco('[data-hud="cmpVer:' + arg + '"]'); return true; }
+  if (cmd === "cmpElegir") { HUD.cmpB = JSON.parse(JSON.stringify(C)); HUD.hoja = HUD.hoja === "comparar" ? null : "comparar"; hudPintar(); hudFoco(HUD.hoja ? '[data-hud^="cmpModo"]' : '[data-hud="cmpElegir"]'); return true; }
+  if (cmd === "cmpDimElegir") { HUD.hoja = HUD.hoja === "dim" ? null : "dim"; hudPintar(); return true; }
+  if (cmd === "cmpDim") { C.dim = arg; HUD.hoja = null; HUD.sel = null; hudPintar(); return true; }
+  if (cmd === "aniosElegir") { HUD.hoja = HUD.hoja === "anios" ? null : "anios"; hudPintar(); return true; }
+  if (cmd === "anioTog") { var i = C.anios.indexOf(arg); if (i >= 0) { if (C.anios.length > 2) C.anios.splice(i, 1); } else if (C.anios.length < 5) C.anios.push(arg); HUD.sel = null; HUD.med = null; hudCmpDatos(); hudPintar(); hudFoco('[data-hud="anioTog:' + arg + '"]'); return true; }
+  if (cmd === "aniosModo") { C.aniosModo = arg; HUD.sel = null; HUD.med = null; hudCmpDatos(); hudPintar(); hudFoco('[data-hud="aniosModo:' + arg + '"]'); return true; }
+  if (cmd === "resalta") { var n = +arg; C.resalta = C.resalta === n ? null : n; hudDibujar(); hudLectura(); hudFoco('[data-hud="resalta:' + n + '"]'); return true; }
+  if (cmd === "plan") { cerrarHud(true); hojaPlan(); return true; }
+  if (!B) return false;
+  if (cmd === "cmpModo") { B.modo = arg; if (arg !== "valor") B.refs = B.refs.filter(function (r) { return r !== "solo"; }); hudPintar(); hudFoco('[data-hud="cmpModo:' + arg + '"]'); return true; }
+  if (cmd === "cmpBDim") { B.dim = arg; hudPintar(); hudFoco('[data-hud="cmpBDim:' + arg + '"]'); return true; }
+  if (cmd === "cmpSerie") {
+    var ks = B.series.map(hudKey), j = ks.indexOf(arg);
+    if (j >= 0) B.series.splice(j, 1); else if (B.series.length < 4) B.series.push(hudDeKey(arg)); else return true; /* la quinta no entra */
+    hudPintar(); hudFoco('[data-hud="cmpSerie:' + arg + '"]'); return true;
+  }
+  if (cmd === "cmpRef") { var r = B.refs.indexOf(arg); if (r >= 0) B.refs.splice(r, 1); else if (B.refs.length < 2) B.refs.push(arg); hudPintar(); hudFoco('[data-hud="cmpRef:' + arg + '"]'); return true; }
+  if (cmd === "cmpNivel") { B.nivel = arg; hudPintar(); hudFoco('[data-hud="cmpNivel:' + arg + '"]'); return true; }
+  if (cmd === "cmpMoneda") { B.moneda = B.moneda === "propia" ? "base" : "propia"; hudPintar(); hudFoco('[data-hud="cmpMoneda"]'); return true; }
+  if (cmd === "cmpAplicar") {
+    B.resalta = null; HUD.cmp = B; HUD.cmpB = null; HUD.hoja = null; HUD.sel = null; HUD.med = null;
+    hudCmpDatos(); if (HUD.rango == null && !HUD.libre) HUD.rango = hudRangoDefecto(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); hudFoco('[data-hud="cmpElegir"], [data-hud="cmpDimElegir"]'); return true;
+  }
+  return false;
+}
+
+/* ---------- Entradas desde la app ---------- */
+function hudCmpDesde(arg, el) {
+  var p = arg.split(":");
+  if (p[0] === "mejor") {
+    var uc = ultimoCorte(S), filas = uc ? filasVisibles(S, uc).filter(function (r) { return !esParado(S, r.pos); }).sort(function (a, b) { return b.val - a.val; }).slice(0, 4) : [];
+    return abrirComparar({ modo: "rendimiento", series: filas.map(function (r) { return { tipo: "posicion", id: r.pos.id }; }), refs: ["infl"] }, el);
+  }
+  if (p[0] === "pos") return abrirComparar({ modo: "rendimiento", series: [{ tipo: "posicion", id: p.slice(1).join(":") }], elegir: true }, el);
+  if (p[0] === "anios") { var A = hudAniosDisp(), y = p[1], i = A.indexOf(y); return abrirComparar({ modo: "anios", anios: i > 0 ? [A[i - 1], y] : A.slice(-3) }, el); }
+  if (p[0] === "peso") return abrirComparar({ modo: "peso", dim: p[1] || "familia" }, el);
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-hudcmp]"); if (!b || HUD) return;
+  e.stopPropagation(); hudCmpDesde(b.dataset.hudcmp, b);
+}, true);
+
+/* Ajustes › Acerca de › Novedades */
+ACC_EXTRA.novedades = function () {
+  var n = [["expandir", "Gráficos a pantalla completa", "Toca ⤢ en cualquier gráfico (o el minigráfico de Inicio). Arrastra para ver una foto, dos dedos para medir entre dos fechas y pellizca para acercar."],
+    ["grafica", "Girar", "«Girar» lo pone en horizontal sin girar el móvil. Si quieres que gire solo al ponerlo de lado, actívalo en Ajustes › Tú."],
+    ["capas", "Capas", "Vale, pusiste, del mercado, tus objetivos, tus logros y la proyección con «cuándo llegas». No es una previsión."],
+    ["moneda", "Una posición en modo precio", "Lo que vale cada participación contra lo que te costó de media, con tus compras."],
+    ["copiaDerecha", "Tabla y «Copiar»", "Las cifras de cada foto, listas para pegar en Excel o Numbers."],
+    ["diana", "Comparar", "Rendimiento sin contar lo que metiste, valor, peso contra tu objetivo y año contra año. Para compararte con el mercado, crea una posición de práctica y apunta su valor en la foto del mes."]];
+  abrirHoja("Novedades de la " + APP_VERSION, '<div class="panel lista">' + n.map(function (x) { return '<div class="fila">' + insignia(x[0], "circulo", 0, 36) + '<span class="txt"><strong>' + x[1] + "</strong><small>" + x[2] + "</small></span></div>"; }).join("") + "</div>");
+};
 
 /* =========================================================================
    M1M0NEY 2 · Entrada cinemática «Gravedad» con dial (pantalla 14)
