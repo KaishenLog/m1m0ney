@@ -1185,6 +1185,64 @@ body.con-flujo:has(#aviso.on) #flujo .fm-cab { margin-bottom: 58px; }
 .ap-linea { text-align: left; margin: 14px 2px 4px; font: 500 .9375rem/1.45 var(--f-texto); color: var(--tinta-1); }
 .ap-acc { grid-template-columns: 52px 0 1fr; }
 
+/* ===== 2.4 · Fase 6.1: Inicio [A1, M1, M2] ===== */
+.saludo span { font: 500 .8125rem var(--f-texto); color: var(--tinta-2); }
+.cielo .hola { font: 600 1.25rem/1.3 var(--f-texto); }
+.ini-cifra { margin-top: 28px; }
+.ini-cifra .cifra-grande { font-size: 44px; line-height: 48px; }
+.ini-cambio { margin-top: 4px; }
+.ini-partes { margin-top: 4px; font: 500 .8125rem var(--f-texto); color: var(--tinta-2); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.ini-partes > span { display: inline-flex; align-items: center; gap: 5px; }
+.mini-tend { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.mini-tend svg { flex: none; overflow: visible; }
+.mini-txt { display: flex; flex-direction: column; gap: 2px; }
+.mini-txt b { font: 600 1rem var(--f-cifra, var(--font-mono)); }
+.mini-txt small { font: 500 .8125rem var(--f-texto); color: var(--tinta-2); }
+body.en-inicio #vista { margin-top: 40px; }
+.lo-que-toca { padding: 14px; border-radius: 18px; background: var(--sup-1); border: 1.5px solid var(--acento); box-shadow: var(--brillo); margin-bottom: 14px; }
+.lo-que-toca > .k { margin-bottom: 8px; }
+.lqt-fila { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.lqt-fila .dot { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--sup-2); color: var(--tinta-1); }
+.lqt-fila .txt { display: flex; flex-direction: column; gap: 3px; }
+.lqt-fila b { font: 600 1.0625rem/1.3 var(--f-texto); }
+.lqt-fila small { color: var(--tinta-2); font-size: .875rem; }
+.ini-racha { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--tinta-2); font-size: .875rem; }
+.ini-racha .ic { color: var(--aviso); }
+
+/* ===== 2.4 · Fase 6.2: Patrimonio [A5, M10–M12, C4] ===== */
+.chip-neto { margin-top: 10px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: 500 .875rem var(--f-texto); display: inline-flex; align-items: center; }
+.chip-neto.on { border-color: var(--acento); }
+.seg-pat { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 18px; }
+.seg-pat button { min-height: 44px; font-size: .8125rem; padding: 0 4px; }
+.tuyo-mercado .barra-tm { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--sup-2); }
+.tm-tuyo { background: var(--tuyo); }
+.tm-mercado { background: repeating-linear-gradient(135deg, var(--mercado) 0 4px, transparent 4px 7px); }
+.tm-ley { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.tm-ley button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; text-align: left; min-height: 44px; color: var(--tinta-1); background: none; border: 0; padding: 0; }
+.tm-ley button span { font: 500 .8125rem var(--f-texto); color: var(--tinta-2); }
+.tm-ley button b { grid-column: 2; font: 600 1.0625rem var(--f-cifra, var(--font-mono)); }
+.te-faltan { width: 100%; margin: -4px 0 14px; border-radius: 16px; background: var(--sup-1); border: 1px solid var(--filete); }
+.anillo svg { width: 124px; height: 124px; }
+.leyenda .n { white-space: normal; overflow: visible; text-overflow: clip; }
+.barra.fina.peso { display: block; width: 56px; height: 3px; margin-top: 5px; margin-left: auto; border-radius: 2px; background: var(--filete-2); overflow: hidden; }
+.barra.fina.peso i { display: block; height: 100%; background: var(--tinta-2); }
+.filtros-libro { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.filtros-libro .busca-libro { flex: 1; }
+.filtros-libro > .chip { flex: none; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 22px; }
+.mes-libro { margin-top: 14px; }
+.mes-cab { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; }
+.mes-cab b { font: 600 .9375rem var(--f-texto); text-transform: capitalize; }
+#plegada { position: fixed; top: 0; left: 0; right: 0; z-index: 8; display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: calc(var(--safe-t) + 6px) 16px 10px;
+  background: var(--lente); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 1px solid var(--filete); transform: translateY(-110%); transition: transform var(--m-cambio) var(--c-salida); pointer-events: none; }
+#plegada b { font: 600 20px var(--f-cifra, var(--font-mono)); }
+body.plegada #plegada { transform: none; }
+body.con-flujo #plegada { visibility: hidden; }
+#plegada { background: rgba(var(--fondo-rgb), .9); }
+.te-faltan > span:not(.dot) { display: flex; flex-direction: column; gap: 2px; text-align: left; flex: 1; }
+.te-faltan small { color: var(--tinta-2); }
+.filtros-libro .busca-libro { min-width: 0; }
+.filtros-libro .busca-libro input { width: 100%; min-width: 0; }
+
 </style>
 </head>
 <body>
@@ -1212,7 +1270,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase5";
+var APP_VERSION = "2.4.0-fase6a";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2031,11 +2089,15 @@ function loProximo(S) {
   var l = [];
   var d = diasDesdeUltimoCorte(S);
   if (!S.posiciones.length) { /* el estado vacío de Inicio ya lo pide */ }
-  else if (d == null) l.push({ id: "corte", texto: "Haz tu primer corte: apunta lo que vale cada cosa", accion: "corte" });
-  else if (d > S.settings.avisoDias) {
-    var nAct = S.posiciones.filter(function (p) { return p.active && !p.candidata; }).length;
-    var mesN = mesDeFoto(hoyISO());
-    l.push({ id: "corte", texto: "Toca la foto de " + mesN, sub: d + " días desde la última · " + nAct + (nAct === 1 ? " posición" : " posiciones"), boton: "Empezar", accion: "corte" });
+  else if (d == null) l.push({ id: "corte", texto: "Haz tu primera foto: apunta lo que vale cada cosa", accion: "corte" });
+  else {
+    /* 2.4 · 6.1: toca si no hay foto de este mes (la primera semana cuenta para el anterior) o si hace más de los días de aviso. */
+    var claveMes = function (iso) { var x = fechaDe(iso); if (x.getDate() <= 7) x.setDate(0); return x.getFullYear() * 12 + x.getMonth(); };
+    var hayEste = S.cortes.some(function (c) { return claveMes(c.date) === claveMes(hoyISO()); });
+    if (d > S.settings.avisoDias || !hayEste) {
+      var nAct = S.posiciones.filter(function (p) { return p.active && !p.candidata; }).length, mins = Math.max(1, Math.round(nAct * 20 / 60));
+      l.push({ id: "corte", texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nAct + (nAct === 1 ? " posición" : " posiciones") + " · unos " + mins + (mins === 1 ? " minuto" : " minutos"), boton: "Hacer la foto", accion: "corte" });
+    }
   }
   var copia = S.lastBackup ? diasEntre(fechaLocal(S.lastBackup), hoyISO()) : null;
   if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", accion: "copia" });
@@ -3822,6 +3884,12 @@ function pintar(animar) {
   }).join("");
   var v = VISTAS[ui.tab]();
   document.body.classList.toggle("con-lienzo", !!v.lienzo);
+  document.body.classList.toggle("en-inicio", !!v.inicio);
+  /* Patrimonio: al desplazar, la cabecera se pliega a una barra compacta bajo la isla, con la cifra a 20 px */
+  var pl = $("#plegada"); if (!pl) { pl = document.createElement("div"); pl.id = "plegada"; pl.setAttribute("aria-hidden", "true"); $("#app").insertBefore(pl, $("#tabbar")); desplazador().addEventListener("scroll", function () { document.body.classList.toggle("plegada", !!$("#plegada").dataset.on && desplazador().scrollTop > 150); }, { passive: true }); }
+  pl.dataset.on = v.plegable ? "1" : "";
+  if (v.plegable) { var ucP = estadoAlDia(S), tP = totales(S, ucP), mP = ui.hacienda && ucP ? tP.val - impuestoLatente(S, ucP).total : tP.val; pl.innerHTML = '<span class="k">Patrimonio</span><b class="num">' + eur(mP) + "</b>"; }
+  document.body.classList.toggle("plegada", !!v.plegable && desplazador().scrollTop > 150);
   var f = franja();
   var cielo = $("#cielo");
   cielo.className = "cielo" + (v.cieloAlto ? " alto" : "");
@@ -3939,7 +4007,7 @@ function anillo(grupos, total, conTotal, dim, objetivo) {
   return '<div class="reparto"><div class="anillo"><svg width="148" height="148" viewBox="0 0 148 148">' +
     '<circle cx="74" cy="74" r="60" fill="none" stroke="var(--surface-3)" stroke-width="20"/>' + segs + aro + "</svg>" +
     '<div class="centro"><div>' + (conTotal && grupos[0] ? '<b class="num">' + pct(grupos[0].peso) + "</b>" + esc(grupos[0].grupo.nombre) : '<b class="num">' + grupos.length + "</b>" + (grupos.length === 1 ? "grupo" : "grupos")) + "</div></div></div>" +
-    '<div class="leyenda">' + leyenda + "</div></div>" + (objetivo ? '<p class="tiny" style="margin:10px 2px 0">El aro fino de fuera es tu reparto objetivo. <button type="button" class="textlink" data-a="plan">Ver el plan</button></p>' : "");
+    '<div class="leyenda">' + leyenda + "</div></div>" + (objetivo ? '<p class="tiny" style="margin:10px 2px 0">Aro fino: tu objetivo</p>' : "");
 }
 /* Línea de evolución: patrimonio y, debajo, lo aportado. rango: 6M, YTD, 1A, 5A o Todo. */
 var RANGOS_EV = [["6M", "6M"], ["YTD", "YTD"], ["1A", "1A"], ["5A", "5A"], ["todo", "Todo"]];
@@ -3968,9 +4036,9 @@ function evolucion(alto, rango) {
   return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Evolución del patrimonio">' +
     '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".26"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
     '<path d="' + area + '" fill="url(#' + gid + ')"/>' +
-    '<path d="' + linea("i") + '" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>' +
+    '<path d="' + linea("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>' +
     '<path class="traza-linea" pathLength="1" d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
-    '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— mercado · · · aportado</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
+    '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— vale · ··· pusiste</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function cambioRango(rango) {
   var cs = cortesEnRango(rango); if (cs.length < 2) return null;
@@ -3987,63 +4055,69 @@ function bloqueEvolucion(alto, clave) {
 /* ---------- Inicio ---------- */
 
 VISTAS.inicio = function () {
-  /* uc = patrimonio de hoy: la última foto más lo apuntado después (si hay algo). */
-  var f = franja(), uc = estadoAlDia(S), t = totales(S, uc);
-  var cs = cortesOrdenados(S), prev = uc && uc.provisional ? uc.base : cs.length > 1 ? cs[cs.length - 2] : null;
-  var frase = "";
-  if (!uc) frase = S.posiciones.length ? "Aún no has apuntado lo que vale cada cosa." : "Empieza añadiendo lo primero que tienes.";
-  else if (uc.provisional) {
-    var chp = cambioEntre(S, prev, uc);
-    frase = '<b class="num ' + sgn(chp.total) + '">' + eurS(chp.total, 2) + "</b> desde la foto del " + fechaCorta(prev.date) + '<br><span class="num">' + uc.pendientes + "</span> " + (uc.pendientes === 1 ? "movimiento apuntado" : "movimientos apuntados") + " después · " + '<span class="num">' + eurS(chp.tuyo) + "</span> tuyos";
-  }
-  else if (prev) {
-    var ch = cambioEntre(S, prev, uc);
-    frase = '<b class="num ' + sgn(ch.total) + '">' + eurS(ch.total, 2) + "</b> desde el corte del " + fechaCorta(prev.date) + '<br><span class="num">' + eurS(ch.aportado) + "</span> tuyos y <span class=\"num\">" + eurS(ch.mercado) + "</span>" + (S.posiciones.some(function (p) { return p.currency && p.currency !== base(); }) ? " de mercado y divisa" : " del mercado");
-  } else frase = "Tu primer corte. A partir del siguiente verás cómo cambia.";
-  var dias = diasDesdeUltimoCorte(S);
+  /* 2.4 · 6.1 [A1, M1, M2]: «¿cómo voy?» en 5 segundos. Arriba, sobre la foto limpia: fecha, saludo, la cifra,
+     el cambio desde la foto del mes anterior y la tendencia de 12 meses. Debajo, en la lente: lo que toca, en foco y la racha.
+     Las tarjetas de cifras, el reparto, la evolución y los movimientos viven en Patrimonio. */
+  var f = franja(), uc = estadoAlDia(S), t = totales(S, uc), cs = cortesOrdenados(S);
   var nombre = S.settings.nombre ? ", " + esc(S.settings.nombre) : "";
-  var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaLarga(hoyISO()) + "</span></div><div class=\"hola\">" + f.saludo + nombre + "</div>" +
-    '<div style="margin-top:auto"><div class="k">Patrimonio' + (uc && uc.provisional ? " · hoy, con tus movimientos" : dias != null ? " · " + (dias === 0 ? "hoy" : dias === 1 ? "ayer" : "hace " + dias + " días") : "") + "</div>" +
-    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Patrimonio, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") +
-    (prev ? '<button type="button" class="frase" data-a="desglose:cambio" aria-label="Ver de dónde sale el cambio">' + frase + "</button>" : '<div class="frase">' + frase + "</div>") + "</div>";
+  var hd = fechaDe(hoyISO()), DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  var fechaTxt = DIAS[hd.getDay()].charAt(0).toUpperCase() + DIAS[hd.getDay()].slice(1) + ", " + hd.getDate() + " de " + MESES[hd.getMonth()];
+  /* Cambio: contra la foto más reciente anterior al día 1 del mes actual («desde la foto de octubre»). */
+  var dia1 = hoyISO().slice(0, 8) + "01", ref = cs.filter(function (c) { return c.date < dia1; }).pop() || null, cambio = "";
+  if (uc && ref) {
+    var ch = cambioEntre(S, ref, uc);
+    cambio = '<div class="frase ini-cambio"><b class="num ' + sgn(ch.total) + '">' + eurS(ch.total) + "</b> desde la foto de " + MESES[fechaDe(ref.date).getMonth()] +
+      '<div class="ini-partes"><span><i class="pt-tuyo"></i><span class="num">' + eurS(ch.tuyo) + '</span> tuyos</span> · <span><i class="pt-mercado"></i><span class="num">' + eurS(ch.mercado) + "</span> del mercado</span></div></div>";
+  } else if (!uc) cambio = '<div class="frase">' + (S.posiciones.length ? "Aún no has apuntado lo que vale cada cosa." : "Empieza añadiendo lo primero que tienes.") + "</div>";
+  else cambio = '<div class="frase">Tu primera foto. A partir de la siguiente verás cómo cambia.</div>';
+  var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" +
+    '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
+    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + cambio + "</div>" + miniTendencia();
 
   var html = "";
   var tareas = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
-  if (tp && tareas.length < 3) tareas.push(tp);
-  if (mr && tareas.length < 3) tareas.push({ texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
-  if (ta) tareas.unshift(ta);
+  if (tp) tareas.push(tp);
+  if (mr) tareas.push({ texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
+  if (ta) tareas.splice(tareas[0] && tareas[0].id === "corte" ? 1 : 0, 0, ta);
+  var icT = function (x) { return { nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", motivo: "corazon", verObj: "diana" }[x.accion.split(":")[0]] || "punto"; };
   if (tareas.length) {
-    html += '<div class="panel lista proximo">' + tareas.map(function (x) {
-      var ic = { nuevaPos: "mas", corte: "corte", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", motivo: "corazon" }[x.accion.split(":")[0]] || "punto";
-      return '<button type="button" class="tarea" data-a="' + x.accion + '"><span class="dot">' + icono(ic, 18) + "</span><span><b>" + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>" + (x.boton ? '<span class="btn mini prim">' + x.boton + "</span>" : icono("adelante", 18, "chev")) + "</button>";
+    var x0 = tareas[0];
+    /* «Lo que toca»: una tarjeta con borde del acento y una sola acción principal */
+    html += '<div class="lo-que-toca"><div class="k">Lo que toca</div><div class="lqt-fila"><span class="dot">' + icono(icT(x0), 20) + '</span><span class="txt"><b>' + esc(x0.texto) + "</b>" + (x0.sub ? "<small>" + esc(x0.sub) + "</small>" : "") + "</span></div>" +
+      '<button type="button" class="btn prim ancho" data-a="' + x0.accion + '">' + (x0.id === "corte" ? "Hacer la foto" : x0.boton || "Ver") + "</button></div>";
+    var resto = tareas.slice(1, 3);
+    if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) {
+      return '<button type="button" class="tarea" data-a="' + x.accion + '"><span class="dot">' + icono(icT(x), 18) + "</span><span><b>" + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>" + icono("adelante", 18, "chev") + "</button>";
     }).join("") + "</div>";
   }
-  if (uc) {
-    html += '<div class="figs tres">' +
-      fig("Aportado", eur(t.inv), "lo que has puesto", "aportado") +
-      fig("Beneficio", '<span class="' + sgn(t.ben) + '">' + eurS(t.ben) + "</span>", "aún sin vender", "beneficio") +
-      fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
-    var dimI = ui.agruparInicio || "familia", grupos = agrupar(S, uc, dimI);
-    html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, true, dimI, dimI === "familia" && S.planes[0] ? S.planes[0].objetivo : null) + "</div>",
-      '<span class="seg2 mini"><button class="' + (dimI === "familia" ? "on" : "") + '" data-a="agruparInicio:familia">Familia</button><button class="' + (dimI === "tipo" ? "on" : "") + '" data-a="agruparInicio:tipo">Tipo</button></span>');
-    html += bloqueEvolucion(96, "rangoInicio");
-  }
-  var foco = objetivosEnFoco(4);
-  if (foco.length) html += bloque("Tus objetivos ahora", '<div class="panel lista">' + foco.map(function (o) {
+  var foco = objetivosEnFoco(3);
+  if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
     return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
-      '<span class="der"><span class="num" style="color:' + c + '">' + (frac ? tx.p.actual + "/" + tx.p.meta : tx.pct + " %") + '</span><span class="barra fina"><i style="width:' + tx.pct + "%;background:" + c + '"></i></span></span></button>';
-  }).join("") + "</div>", '<button class="textlink" data-a="tab:objetivos">Ver todos</button>');
-  var ult = ultimosMovimientos(4);
-  if (ult.length) html += bloque("Últimos movimientos", '<div class="panel lista">' + ult.join("") + "</div>", '<button class="textlink" data-a="verMovs">Ver todos</button>');
-  if (uc) {
-    var r = racha(S);
-    if (r >= 2) html += '<p class="racha">🔥 <b class="num">' + r + "</b> meses seguidos haciendo tu foto mensual</p>";
-  }
+      '<span class="der"><span class="num">' + (frac ? tx.p.actual + "/" + tx.p.meta : tx.pct + " %") + '</span><span class="barra fina"><i style="width:' + tx.pct + "%;background:" + c + '"></i></span></span></button>';
+  }).join("") + "</div>", '<button class="textlink" data-a="tab:objetivos">Objetivos</button>');
+  if (uc) { var r = racha(S); if (r >= 2) html += '<p class="racha ini-racha">' + icono("racha", 16) + '<span><b class="num">' + r + "</b> meses seguidos con tu foto</span></p>"; }
   if (!S.posiciones.length) html += vacioInicio();
-  return { cielo: cielo, cieloAlto: true, html: html, despues: function () { contarCifra(); } };
+  return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { contarCifra(); } };
 };
+/* Minigráfico de 12 meses: «vale» continua, «pusiste» punteada y, entre ambas, lo del mercado al 16 %. */
+function miniTendencia() {
+  var cs = cortesEnRango("1A"); if (cs.length < 2) return "";
+  var acum = 0, pts = cs.map(function (c, k) { var tt = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : tt.inv; return { v: tt.val, i: acum }; });
+  var hoyE = estadoAlDia(S); if (hoyE && hoyE.provisional) { var th = totales(S, hoyE); pts.push({ v: th.val, i: acum + cambioEntre(S, cs[cs.length - 1], hoyE).tuyo }); }
+  var W = 180, H = 52, max = -Infinity, min = Infinity;
+  pts.forEach(function (p) { max = Math.max(max, p.v, p.i); min = Math.min(min, p.v, p.i); });
+  if (max === min) { max += 1; min -= 1; }
+  var x = function (k) { return 2 + k / (pts.length - 1) * (W - 4); }, y = function (v) { return 3 + (1 - (v - min) / (max - min)) * (H - 6); };
+  var lin = function (c) { return pts.map(function (p, k) { return (k ? "L" : "M") + x(k).toFixed(1) + " " + y(p[c]).toFixed(1); }).join(""); };
+  var area = lin("v") + pts.slice().reverse().map(function (p, k) { return "L" + x(pts.length - 1 - k).toFixed(1) + " " + y(p.i).toFixed(1); }).join("") + "Z";
+  var dif = pts[pts.length - 1].v - pts[0].v, meses = Math.round((fechaDe(hoyISO()) - fechaDe(cs[0].date)) / 2.63e9);
+  return '<div class="mini-tend"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Tendencia de 12 meses: lo que vale y lo que pusiste">' +
+    '<path d="' + area + '" fill="var(--mercado)" fill-opacity=".16"/><path d="' + lin("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 3" stroke-linecap="round"/>' +
+    '<path d="' + lin("v") + '" fill="none" stroke="var(--tinta-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+    '<div class="mini-txt"><b class="num ' + sgn(dif) + '">' + eurS(dif) + "</b><small>" + (meses >= 11 ? "en un año" : "desde " + mesAnio(cs[0].date)) + "</small></div></div>";
+}
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
 function cifraPartida(c) {
   var s = eur(c, 2), m = s.match(/^(.*?)(,\d{2})(\s?\S+)$/);
@@ -4107,50 +4181,59 @@ function contarCifra() {
 
 /* ---------- Patrimonio ---------- */
 
-var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Movimientos"], ["ingresos", "Ingresos"], ["analisis", "Análisis"]];
+var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Movimientos"], ["analisis", "Análisis"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
+  /* 2.4 · 6.2 [A5, M11, M12, C4] */
+  if (ui.sub === "ingresos") { ui.sub = "movimientos"; ui.libro.tipos = ["ing"]; }
   var uc = estadoAlDia(S), t = totales(S, uc), lat = uc ? impuestoLatente(S, uc) : { total: 0 };
-  var perfil = perfilActivo(S);
-  var mostrado = ui.hacienda ? t.val - lat.total : t.val;
-  var cielo = '<div class="saludo"><span class="k">Patrimonio' + (ui.hacienda ? " neto de " + esc(perfil.organismo || "impuestos") : "") + "</span>" +
-    '<button type="button" class="interruptor" role="switch" aria-checked="' + ui.hacienda + '" data-a="hacienda"><span>' + esc(perfil.organismo || "Impuestos") + '</span><span class="pista"></span></button></div>' +
+  var neto = t.val - lat.total, mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
+  var cielo = '<div class="k">Patrimonio · hoy</div>' +
     '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" +
-    '<div class="frase">' + (uc ? (ui.hacienda ? "Descontados " + eur(lat.total) + " de impuesto estimado." : "Último corte: " + fecha(uc.date) + ".") : "Sin cortes todavía.") + "</div>";
-  var html = '<div class="chips" role="tablist">' + SUBS.map(function (s) {
-    return '<button type="button" class="chip ' + (ui.sub === s[0] ? "on" : "") + '" data-a="sub:' + s[0] + '">' + s[1] + "</button>";
+    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>");
+  /* Sin controles que aún no sirven: con Patrimonio vacío, ni chip ni segmentado [6.8] */
+  var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
+    return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
-  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, ingresos: subIngresos, analisis: subAnalisis })[ui.sub]();
-  return { cielo: cielo, html: html, despues: ui.sub === "movimientos" ? montarLibro : null };
+  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subAnalisis })[vacia ? "resumen" : ui.sub]();
+  return { cielo: cielo, html: html, plegable: true, despues: ui.sub === "movimientos" ? montarLibro : null };
 };
 
 function subResumen() {
   var uc = estadoAlDia(S);
-  if (!S.posiciones.length) return vacio("patrimonio", "Aún no hay nada", "Añade lo que tienes: una cuenta, un fondo, una cripto…", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");
-  if (!uc) return vacio("corte", "Falta tu primer corte", "Un corte es una foto de lo que vale cada cosa hoy. Con él, la app calcula todo lo demás.", '<button class="btn prim" data-a="corte">' + icono("corte", 18) + "Hacer el primer corte</button>");
-  var t = totales(S, uc);
-  var html = '<div class="figs">' +
-    fig("Aportado", eur(t.inv), "lo que has puesto", "aportado") +
-    fig("Beneficio", '<span class="' + sgn(t.ben) + '">' + eurS(t.ben) + "</span>", "sin vender", "beneficio") +
-    fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") +
-    fig("Si vendieras hoy", eur(t.val - impuestoLatente(S, uc).total), "neto estimado", "hacienda") + "</div>";
-  var dims = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
-  var grupos = agrupar(S, uc, ui.agrupar);
-  html += bloque("Reparto", '<div class="chips">' + dims.map(function (d) {
-    return '<button class="chip ' + (ui.agrupar === d[0] ? "on" : "") + '" data-a="agrupar:' + d[0] + '">' + d[1] + "</button>";
-  }).join("") + '</div><div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar) + "</div>");
-  var filas = filasVisibles(S, uc).filter(function (r) {
-    if (!ui.filtro) return true;
-    var g = agruparClave(r.pos);
-    return g === ui.filtro;
-  }).sort(function (a, b) { return b.val - a.val; });
-  html += bloque(ui.filtro ? "Filtrado" : "Mayores posiciones", '<div class="panel lista">' + filas.slice(0, ui.filtro ? 99 : 6).map(filaPos(uc, t.val)).join("") + "</div>",
+  if (!S.posiciones.length) return vacio("patrimonio", "¿Qué tienes?", "Una cuenta, un fondo, una cripto: lo que quieras seguir.", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");
+  if (!uc) return vacio("fotoMes", "¿Cuánto vale cada cosa hoy?", "La foto del mes lo apunta; con ella la app calcula todo lo demás.", '<button class="btn prim" data-a="corte">' + icono("fotoMes", 18) + "Hacer la foto</button>");
+  var t = totales(S, uc), k = ui.hacienda ? impuestoLatente(S, uc).total : 0;
+  /* Tuyo y del mercado: barra apilada (lo que pusiste, continuo; lo del mercado, rayado a 135°) */
+  var ben = t.val - t.inv, base0 = Math.max(t.val, t.inv) || 1, wT = Math.min(t.inv, t.val) / base0 * 100, wM = Math.max(0, ben) / base0 * 100;
+  var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
+    '<div class="tm-ley"><button type="button" data-a="desglose:aportado"><i class="pt-tuyo"></i><span>Pusiste</span><b class="num">' + eur(t.inv) + '</b></button><button type="button" data-a="desglose:beneficio"><i class="pt-mercado"></i><span>Del mercado</span><b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></button></div>" +
+    (k ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, Hacienda se llevaría ≈ ' + eur(k) + ".</p>" : "") + "</div>");
+  var tir = tirAnual(S);
+  html += '<div class="figs">' + fig("Rentabilidad anual", tir == null ? "—" : '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", tir == null ? "necesito 2 meses de fotos" : "lo que rinde cada año", tir == null ? "tir" : "tir", tir == null) +
+    fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
+  /* Dónde está tu dinero, con el selector «Por familia ▾» */
+  var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
+  var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
+  html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar, obj) + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  if (obj) {
+    var peor = null;
+    Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
+    if (peor && peor.falta >= 100) html += '<button type="button" class="tarea te-faltan" data-a="plan"><span class="dot">' + icono("planificar", 18) + "</span><span><b>Te faltan " + eur(peor.falta) + " en " + esc(peor.nombre || "") + "</b><small>Ver el plan</small></span>" + icono("adelante", 18, "chev") + "</button>";
+  }
+  var filas = filasVisibles(S, uc).filter(function (r) { return !ui.filtro || agruparClave(r.pos) === ui.filtro; }).sort(function (a, b) { return b.val - a.val; });
+  html += bloque(ui.filtro ? "Filtrado" : "Mayores posiciones", '<div class="panel lista">' + filas.slice(0, ui.filtro ? 99 : 5).map(filaPos(uc, t.val)).join("") + "</div>",
     ui.filtro ? '<button class="textlink" data-a="filtro:">Quitar filtro</button>' : '<button class="textlink" data-a="sub:posiciones">Ver todas</button>');
   var nc = S.cortes.length;
-  html += bloque("Tus cortes", '<div class="panel lista"><button type="button" class="fila" data-a="cortes">' + insignia("corte", "cuadrado", 7, 40) +
-    '<span class="txt"><strong>' + nc + (nc === 1 ? " corte" : " cortes") + "</strong><small>Ver, corregir o borrar uno que salió mal</small></span>" + icono("adelante", 18, "chev") + "</button></div>");
+  html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-a="cortes">' + insignia("fotoMes", "cuadrado", 7, 40) +
+    '<span class="txt"><strong>Tus fotos (' + nc + ")</strong><small>Ver, corregir o borrar una que salió mal</small></span>" + icono("adelante", 18, "chev") + "</button></div>";
   return html;
 }
+ACC_EXTRA.elegirDim = function () {
+  var DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
+  abrirHoja("Ver el reparto por", '<div class="panel lista">' + DIMS.map(function (d) { return '<button type="button" class="fila" data-h="d:' + d[0] + '"><span class="txt"><strong>' + d[1] + "</strong></span>" + (ui.agrupar === d[0] ? icono("check", 18) : "") + "</button>"; }).join("") + "</div>",
+    { alAccion: function (a) { if (a.indexOf("d:") === 0) { ui.agrupar = a.slice(2); ui.filtro = null; cerrarHoja(); pintar(); } } });
+};
 function agruparClave(p) {
   if (ui.agrupar === "tipo") return p.tipoId || "__sin";
   if (ui.agrupar === "familia") { var f = familiaDe(S, p); return f ? f.id : "__sin"; }
@@ -4167,7 +4250,8 @@ function filaPos(uc, total) {
     return '<button type="button" class="fila' + (p.practica ? " practica" : "") + '" data-a="verPos:' + p.id + '">' + identidadPos(p) +
       '<span class="txt"><strong>' + esc(p.name) + (r.stale ? ' <span class="etiqueta">sin actualizar</span>' : "") + (p.practica ? ' <span class="etiqueta practica">práctica</span>' : "") + "</strong><small>" +
       (ap ? esc(ap.texto) : esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt) + "</small></span>" +
-      '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + sgn(r.ben) + '">' + (r.parado || esParado(S, p) ? pct(total ? r.val / total * 100 : 0) : eurS(r.ben)) + "</small></span></button>";
+      '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + (r.parado || esParado(S, p) ? "" : sgn(r.ben)) + '">' + (r.parado || esParado(S, p) ? "—" : eurS(r.ben)) + "</small>" +
+      (total ? '<span class="barra fina peso" title="' + pct(r.val / total * 100) + ' del total"><i style="width:' + Math.min(100, r.val / total * 100).toFixed(1) + '%"></i></span>' : "") + "</span></button>";
   };
 }
 
@@ -4187,14 +4271,14 @@ function subPosiciones() {
     var suma = filas.reduce(function (a, r) { return a + r.val; }, 0);
     html += bloque(ty ? ty.nombre : "Sin tipo", '<div class="panel lista">' + filas.map(filaPos(uc, t.val)).join("") + "</div>", '<span class="num tiny">' + eur(suma) + "</span>");
   });
-  var prac = S.posiciones.filter(function (p) { return p.active && !p.candidata && p.practica; }).map(function (p) {
-    var e = uc && uc.v[p.id]; return { pos: p, val: e ? e.val : 0, inv: e ? e.inv : 0, ben: e ? e.val - e.inv : 0, stale: e && e.stale };
-  });
-  if (prac.length) html += bloque("De práctica", '<p class="tiny" style="margin:0 2px 8px">No cuentan en tu patrimonio.</p><div class="panel lista">' + prac.map(filaPos(uc, 0)).join("") + "</div>");
   var cand = S.posiciones.filter(function (p) { return p.candidata; });
   if (cand.length) html += bloque("Candidatas", '<div class="panel lista">' + cand.map(function (p) {
     return '<button class="fila" data-a="verPos:' + p.id + '">' + identidadPos(p) + '<span class="txt"><strong>' + esc(p.name) + "</strong><small>Aún no la tienes; el planificador puede proponértela</small></span></button>";
   }).join("") + "</div>");
+  var prac = S.posiciones.filter(function (p) { return p.active && !p.candidata && p.practica; }).map(function (p) {
+    var e = uc && uc.v[p.id]; return { pos: p, val: e ? e.val : 0, inv: e ? e.inv : 0, ben: e ? e.val - e.inv : 0, stale: e && e.stale };
+  });
+  if (prac.length) html += bloque("De práctica", '<p class="tiny" style="margin:0 2px 8px">No cuentan en tu patrimonio.</p><div class="panel lista">' + prac.map(filaPos(uc, 0)).join("") + "</div>");
   var cerradas = S.posiciones.filter(function (p) { return !p.active && !p.candidata; });
   if (cerradas.length) html += bloque("Cerradas", '<div class="panel lista">' + cerradas.map(function (p) {
     return '<button class="fila" data-a="verPos:' + p.id + '">' + identidadPos(p) + '<span class="txt"><strong>' + esc(p.name) + "</strong><small>Ya no la tienes</small></span></button>";
@@ -4230,63 +4314,64 @@ function filaLibro(m, uc) {
   var detalle = [fecha(m.date), c ? (m.kind === "sell" ? "→ " : "desde ") + c.name : null].filter(Boolean).join(" · ");
   var hac = m.tributa && m.tax ? '<small class="num">Hacienda ' + eur(m.tax, 2) + (m.taxManual ? "" : " est.") + "</small>" : m.tributa === false ? '<small>no tributa</small>' : "";
   return '<button class="fila" data-a="editMov:' + m.id + '">' + insignia(MOV[m.kind].ic, "cuadrado", m.kind === "sell" || m.kind === "out" ? 8 : m.kind === "move" ? 7 : 2, 36) +
-    '<span class="txt"><strong>' + MOV[m.kind].corto + " · " + esc(p ? p.name : "—") + (esPosterior(m, uc) && uc ? ' <span class="etiqueta neutra">desde el último corte</span>' : "") + "</strong><small>" + esc(detalle) + "</small>" +
+    '<span class="txt"><strong>' + MOV[m.kind].corto + " · " + esc(p ? p.name : "—") + (esPosterior(m, uc) && uc ? ' <span class="etiqueta neutra">desde la última foto</span>' : "") + "</strong><small>" + esc(detalle) + "</small>" +
     (m.note ? '<small class="nota-mov">' + esc(m.note) + "</small>" : "") + "</span>" +
     '<span class="der"><span class="num">' + (m.currency && m.currency !== base() && m.nat ? dinero(m.nat, m.currency, 2) : eur(m.amount, 2)) + "</span>" +
     (m.gain != null && (m.kind === "sell" || m.kind === "out") ? '<small class="num ' + sgn(m.gain) + '">' + eurS(m.gain, 2) + "</small>" : "") + hac + "</span></button>";
 }
-/* Libro por años: el año en curso abierto, los demás plegados con sus totales. Buscar o filtrar abre todos. */
+/* Libro por meses [M10]: cabecera de cada mes con lo invertido. Buscar o filtrar mira en todos los años. */
 function htmlLibro() {
   var lista = filtrarLibro(), uc = ultimoCorte(S), L = ui.libro;
   var hay = L.tipos.length || L.pos || L.fechas !== "todo" || L.q;
   var par = function (id) { var p = porId(S.posiciones, id); return !!(p && esParado(S, p)); };
-  var porAnio = {}, orden = [];
-  lista.forEach(function (m) { var y = m.date.slice(0, 4); if (!porAnio[y]) { porAnio[y] = []; orden.push(y); } porAnio[y].push(m); });
-  ui.libroAbiertos = ui.libroAbiertos || {};
-  var cab = '<div class="resumen-libro tiny"><span><b class="num">' + lista.length + "</b> de " + S.movimientos.length + " movimientos</span>" +
-    (hay ? '<button class="textlink" data-a="libroLimpiar">Quitar filtros</button>' : "") + "</div>";
+  var porMes = {}, orden = [];
+  lista.forEach(function (m) { var k = m.date.slice(0, 7); if (!porMes[k]) { porMes[k] = []; orden.push(k); } porMes[k].push(m); });
+  var cab = '<div class="resumen-libro tiny"><span><b class="num">' + lista.length + "</b> de " + S.movimientos.length + " movimientos</span>" + (hay ? '<button class="textlink" data-a="libroLimpiar">Quitar filtros</button>' : "") + "</div>";
   if (!lista.length) return cab + '<p class="tiny" style="text-align:center;padding:24px 0">Ningún movimiento con estos filtros.</p>';
-  return cab + orden.map(function (y, k) {
-    var ms = porAnio[y], inv = 0, gan = 0;
+  var tope = ui.libroTope || 150, n = 0;
+  return cab + orden.map(function (k) {
+    if (n >= tope) return "";
+    var ms = porMes[k], inv = 0;
     ms.forEach(function (m) {
       if (m.kind === "in" && !par(m.posId)) inv += m.amount;
       else if ((m.kind === "buy" || m.kind === "move") && !par(m.posId) && (!m.counterId || par(m.counterId))) inv += m.amount;
       else if ((m.kind === "sell" && !par(m.posId) && (!m.counterId || par(m.counterId))) || (m.kind === "out" && !par(m.posId))) inv -= m.amount;
-      if (esRealizacion(S, m)) gan += m.gain || 0;
     });
-    var abierto = hay || k === 0 || ui.libroAbiertos[y], tope = ui.libroAbiertos[y + "+"] ? ms.length : 200;
-    var resumen = '<span class="num">' + ms.length + "</span> · invertido <b class=\"num " + sgn(inv) + '">' + eurS(inv) + "</b>" + (gan ? ' · ganancia vendida <b class="num ' + sgn(gan) + '">' + eurS(gan) + "</b>" : "");
-    return '<div class="anio-libro"><button type="button" class="anio-cab" data-a="libroAnio:' + y + '" aria-expanded="' + !!abierto + '"><b>' + y + '</b><small class="tiny">' + resumen + "</small>" + icono("adelante", 16, "chev") + "</button>" +
-      (abierto ? '<div class="panel lista">' + ms.slice(0, tope).map(function (m) { return filaLibro(m, uc); }).join("") +
-        (ms.length > tope ? '<button type="button" class="fila mas-libro" data-a="libroMas:' + y + '"><span class="txt"><small>Ver los ' + (ms.length - tope) + " restantes de " + y + "</small></span></button>" : "") + "</div>" : "") + "</div>";
-  }).join("");
+    var visibles = ms.slice(0, Math.max(0, tope - n)); n += visibles.length;
+    return '<div class="mes-libro"><div class="mes-cab"><b>' + MESES[Number(k.slice(5, 7)) - 1] + " " + k.slice(0, 4) + '</b><span class="tiny">' + (inv ? 'invertido <b class="num ' + sgn(inv) + '">' + eurS(inv) + "</b>" : '<span class="num">' + ms.length + "</span> " + (ms.length === 1 ? "movimiento" : "movimientos")) + "</span></div>" +
+      '<div class="panel lista">' + visibles.map(function (m) { return filaLibro(m, uc); }).join("") + "</div></div>";
+  }).join("") + (lista.length > tope ? '<button type="button" class="btn ancho" data-a="libroMas" style="margin-top:12px">Ver más</button>' : "");
 }
-ACC_EXTRA.libroAnio = function (y) { ui.libroAbiertos = ui.libroAbiertos || {}; ui.libroAbiertos[y] = !ui.libroAbiertos[y]; $("#libroLista").innerHTML = htmlLibro(); };
-ACC_EXTRA.libroMas = function (y) { ui.libroAbiertos[y + "+"] = true; $("#libroLista").innerHTML = htmlLibro(); };
+ACC_EXTRA.libroMas = function () { ui.libroTope = (ui.libroTope || 150) + 300; $("#libroLista").innerHTML = htmlLibro(); };
+var TIPOS_FILTRO = [["in", "Entró"], ["out", "Salió"], ["buy", "Compra"], ["sell", "Venta"], ["move", "Traspaso"], ["ing", "Ingresos"]];
 function subMovimientos() {
-  var html = '<div class="botonera" style="margin:0 0 16px"><button class="btn prim ancho" data-a="mov:">' + icono("mas", 18) + "Apuntar movimiento</button></div>";
-  if (S.plantillas.length) {
-    html += bloque("Aportación rápida", '<div class="panel lista">' + S.plantillas.map(function (pl) {
-      var p = porId(S.posiciones, pl.posId);
-      return '<button class="fila" data-a="plantilla:' + pl.id + '">' + (p ? identidadPos(p) : insignia("punto", "circulo", 0, 40)) +
-        '<span class="txt"><strong>' + esc(pl.nombre || (p && p.name) || "Aportación") + "</strong><small>Un toque y queda apuntada hoy</small></span>" +
-        '<span class="der num">' + eur(pl.amount, 2) + "</span></button>";
-    }).join("") + "</div>", '<button class="textlink" data-a="plantillas">Editar</button>');
-  }
-  if (!S.movimientos.length) return html + vacio("mover", "Sin movimientos", "Apunta cuando metas dinero, compres, vendas o muevas algo. El aportado se calcula con ellos.", "") +
-    (S.plantillas.length ? "" : '<div style="text-align:center;margin-top:14px"><button class="textlink" data-a="plantillas">Crear una aportación rápida</button></div>');
-  var L = ui.libro;
-  var usadas = {}; S.movimientos.forEach(function (m) { usadas[m.posId] = 1; if (m.counterId) usadas[m.counterId] = 1; });
-  var filtros = '<div class="filtros-libro"><div class="busca-libro">' + icono("lupa", 16) + '<input id="buscaLibro" type="search" placeholder="Buscar en todos los años" value="' + esc(L.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
-    '<div class="chips mini">' + Object.keys(MOV).map(function (k) { return '<button class="chip ' + (L.tipos.indexOf(k) >= 0 ? "on" : "") + '" data-a="libroTipo:' + k + '">' + MOV[k].corto + "</button>"; }).join("") + "</div>" +
-    '<div class="fila-filtros"><select id="libroPos" aria-label="Posición"><option value="">Todas las posiciones</option>' + S.posiciones.filter(function (p) { return usadas[p.id]; }).map(function (p) { return '<option value="' + p.id + '"' + (L.pos === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select>" +
-    '<div class="seg2 mini">' + [["mes", "Mes"], ["anio", "Año"], ["pasado", (new Date().getFullYear() - 1) + ""], ["todo", "Todo"]].map(function (x) { return '<button class="' + (L.fechas === x[0] ? "on" : "") + '" data-a="libroFechas:' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div></div>";
-  html += bloque("Libro", filtros + '<div id="libroLista">' + htmlLibro() + "</div>");
-  return html;
+  var L = ui.libro, soloIng = L.tipos.length === 1 && L.tipos[0] === "ing";
+  if (!S.movimientos.length && !S.ingresos.length) return vacio("movi", "¿Qué has movido?", "Apunta cuando entre, salga o muevas dinero: el aportado se calcula con ello.", '<button class="btn prim" data-a="rueda">' + icono("mas", 18) + "Apuntar</button>");
+  var nf = L.tipos.length + (L.pos ? 1 : 0) + (L.fechas !== "todo" ? 1 : 0);
+  var html = '<div class="filtros-libro"><div class="busca-libro">' + icono("lupa", 16) + '<input id="buscaLibro" type="search" placeholder="Buscar en todos los años" value="' + esc(L.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
+    '<button type="button" class="chip' + (nf ? " on" : "") + '" data-a="libroFiltrar">' + icono("deslizadores", 16) + "Filtrar" + (nf ? ' <span class="num">· ' + nf + "</span>" : "") + "</button></div>";
+  if (soloIng) return html + subIngresos();
+  return html + '<div id="libroLista">' + htmlLibro() + "</div>";
 }
+ACC_EXTRA.libroFiltrar = function () {
+  var L = ui.libro, usadas = {}; S.movimientos.forEach(function (m) { usadas[m.posId] = 1; if (m.counterId) usadas[m.counterId] = 1; });
+  var cuerpo = '<div class="k" style="margin:4px 2px 8px">Qué</div><div class="chips" style="flex-wrap:wrap">' + TIPOS_FILTRO.map(function (x) { return '<button type="button" class="chip ' + (L.tipos.indexOf(x[0]) >= 0 ? "on" : "") + '" data-h="t:' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    campo("Posición", '<select name="pos"><option value="">Todas las posiciones</option>' + S.posiciones.filter(function (p) { return usadas[p.id]; }).map(function (p) { return '<option value="' + p.id + '"' + (L.pos === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select>") +
+    '<div class="k" style="margin:14px 2px 8px">Cuándo</div><div class="seg2">' + [["mes", "Este mes"], ["anio", "Este año"], ["pasado", (new Date().getFullYear() - 1) + ""], ["todo", "Todo"]].map(function (x) { return '<button type="button" class="' + (L.fechas === x[0] ? "on" : "") + '" data-h="f:' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    '<div class="botonera" style="margin-top:18px"><button type="button" class="btn" data-h="limpiar">Quitar filtros</button><button type="button" class="btn prim" data-h="__cerrar">Ver</button></div>';
+  abrirHoja("Filtrar", cuerpo, {
+    alAccion: function (a) {
+      if (a.indexOf("t:") === 0) { var k = a.slice(2), i = L.tipos.indexOf(k); if (k === "ing") L.tipos = i >= 0 ? [] : ["ing"]; else { L.tipos = L.tipos.filter(function (x) { return x !== "ing"; }); i = L.tipos.indexOf(k); if (i >= 0) L.tipos.splice(i, 1); else L.tipos.push(k); } }
+      else if (a.indexOf("f:") === 0) L.fechas = a.slice(2);
+      else if (a === "limpiar") ui.libro = { tipos: [], pos: "", fechas: "todo", q: L.q };
+      else return;
+      pintar(); ACC_EXTRA.libroFiltrar();
+    },
+    alCambiar: function (e) { if (e.target.name === "pos") { L.pos = e.target.value; pintar(); } }
+  });
+};
 function montarLibro() {
-  var b = $("#buscaLibro"); if (b) b.oninput = function () { ui.libro.q = b.value; $("#libroLista").innerHTML = htmlLibro(); };
-  var p = $("#libroPos"); if (p) p.onchange = function () { ui.libro.pos = p.value; $("#libroLista").innerHTML = htmlLibro(); };
+  var b = $("#buscaLibro"); if (b) b.oninput = function () { ui.libro.q = b.value; var l = $("#libroLista"); if (l) l.innerHTML = htmlLibro(); };
 }
 ACC_EXTRA.libroTipo = function (k) { var t = ui.libro.tipos, i = t.indexOf(k); if (i >= 0) t.splice(i, 1); else t.push(k); pintar(); };
 ACC_EXTRA.libroFechas = function (k) { ui.libro.fechas = k; pintar(); };
@@ -4327,9 +4412,11 @@ function subIngresos() {
 
 function subAnalisis() {
   var uc = estadoAlDia(S);
-  if (!uc) return vacio("grafica", "Necesito un corte", "Los análisis salen de tus cortes. Con el primero ya verás el reparto y los impuestos; con varios, la evolución.", "");
+  if (!uc) return vacio("grafica", "Necesito una foto", "Los análisis salen de tus fotos del mes. Con la primera ya verás el reparto y los impuestos; con varias, la evolución.", "");
   var t = totales(S, uc), lat = impuestoLatente(S, uc), perfil = perfilActivo(S);
-  var html = bloque("Impuesto si vendieras hoy", '<div class="panel"><table class="tabla"><tr><th>Regla</th><th class="num">Ganancia</th><th class="num">Impuesto</th></tr>' +
+  /* El planificador vive aquí y en el reparto; sale de Ajustes [M16] */
+  var html = '<div class="panel lista" style="margin-bottom:16px"><button type="button" class="fila" data-a="plan">' + insignia("planificar", "cuadrado", 3, 40) + '<span class="txt"><strong>Planificador</strong><small>Tu reparto objetivo y el plan de aportaciones</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
+  html += bloque("Impuesto si vendieras hoy", '<div class="panel"><table class="tabla"><tr><th>Regla</th><th class="num">Ganancia</th><th class="num">Impuesto</th></tr>' +
     Object.keys(lat.porRegla).map(function (k) {
       var g = lat.porRegla[k];
       return "<tr><td>" + esc(g.regla.nombre) + '</td><td class="num">' + eurS(g.ganancia) + '</td><td class="num">' + eur(g.impuesto) + "</td></tr>";
@@ -4759,7 +4846,7 @@ function hojaVerPos(id) {
     fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
   var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
   if (udsP && udsP.unidades > 0) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
-  if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en el último corte: el valor es el del corte anterior.</div>';
+  if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
   if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + miniLinea(cs.map(function (c) { return c.v[p.id].val; })) + "</div>");
@@ -5354,7 +5441,7 @@ function hojaOtrasMonedas() {
   }).join("") + "</div>");
 }
 function hojaVaciar() {
-  abrirHoja("Vaciar todos los datos", '<div class="nota mal">Se borran posiciones, cortes, movimientos, ingresos y tu estructura de este móvil. Podrás deshacerlo justo después; para más seguridad, guarda antes una copia.</div>' +
+  abrirHoja("Vaciar todos los datos", '<div class="nota mal">Se borran posiciones, fotos del mes, movimientos, ingresos y tu estructura de este móvil. Podrás deshacerlo justo después; para más seguridad, guarda antes una copia.</div>' +
     '<div class="botonera"><button type="button" class="btn" data-h="copia">Guardar copia</button><button type="button" class="btn peligro" data-h="vaciar">Vaciar</button></div>', {
     alAccion: function (a) {
       if (a === "copia") return guardarCopia(false);
@@ -5393,8 +5480,8 @@ function hojaBorrarTodo() {
 /* ---------- Cortes: ver, corregir y borrar ---------- */
 function hojaCortes() {
   var cs = cortesOrdenados(S).slice().reverse();
-  if (!cs.length) return avisar("Aún no hay cortes");
-  abrirHoja("Tus cortes", '<div class="panel lista">' + cs.map(function (c) {
+  if (!cs.length) return avisar("Aún no hay fotos");
+  abrirHoja("Tus fotos", '<div class="panel lista">' + cs.map(function (c) {
     var t = totales(S, c);
     return '<button type="button" class="fila" data-h="ver:' + c.id + '">' + insignia("corte", "cuadrado", 7, 36) + '<span class="txt"><strong>' + fecha(c.date) + "</strong><small>" +
       Object.keys(c.v).length + " posiciones · aportado " + eur(t.inv) + '</small></span><span class="der"><span class="num">' + eur(t.val) + "</span></span></button>";
@@ -5405,18 +5492,18 @@ function hojaCortes() {
 function hojaCorte(c) {
   if (!c) return;
   var filas = S.posiciones.filter(function (p) { return c.v[p.id]; });
-  var cuerpo = '<p class="tiny">Corte del ' + fechaLarga(c.date) + ". Corrige lo que salió mal: el resto de cortes no cambia.</p>" + filas.map(function (p) {
+  var cuerpo = '<p class="tiny">Foto del ' + fechaLarga(c.date) + ". Corrige lo que salió mal: el resto de fotos no cambia.</p>" + filas.map(function (p) {
     var e = c.v[p.id], mon = p.currency || base(), parado = esParado(S, p);
     var nat = e.nat != null ? e.nat : e.val;
     return '<div class="panel pad" style="margin-bottom:10px"><strong>' + esc(p.name) + "</strong>" +
       '<div class="dos">' + campo("Valor" + (mon !== base() ? " en " + mon : ""), importe("v_" + p.id, nat), e.units ? numTexto(e.units) + " participaciones" : (e.rate ? "Cambio " + numTexto(e.rate) : "")) +
       (parado ? campo("Aportado", '<input type="text" disabled value="El mismo valor">', "Dinero parado") : campo("Aportado (" + base() + ")", importe("i_" + p.id, e.inv))) + "</div></div>";
   }).join("") + botonera("Guardar", '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "Borrar</button>");
-  abrirHoja("Corregir corte", cuerpo, {
+  abrirHoja("Corregir foto", cuerpo, {
     volver: true,
     alAccion: function (a) {
       if (a === "__volver") return hojaCortes();
-      if (a === "borrar") { cerrarHoja(); cambiar(function () { S.cortes = S.cortes.filter(function (x) { return x.id !== c.id; }); }, "Corte del " + fecha(c.date) + " borrado"); }
+      if (a === "borrar") { cerrarHoja(); cambiar(function () { S.cortes = S.cortes.filter(function (x) { return x.id !== c.id; }); }, "Foto del " + fecha(c.date) + " borrado"); }
     },
     alEnviar: function (f) {
       cerrarHoja();
@@ -5430,7 +5517,7 @@ function hojaCorte(c) {
           if (e.units) e.unitPrice = Math.round(nat / e.units);
           if (nat !== antes) delete e.stale;
         });
-      }, "Corte corregido");
+      }, "Foto corregida");
     }
   });
 }
@@ -6421,7 +6508,7 @@ function hojaPlan(P) {
   cuerpo += bloque(P.modo === "aportar" ? "Este mes" : "Las operaciones", '<div class="panel lista">' + (lineas.length ? lineas.map(function (l) {
     return '<div class="fila"><span class="txt"><strong>' + esc(l.n) + "</strong><small>" + esc(l.donde) + '</small></span><span class="der num ' + (l.v < 0 ? "neg" : "") + '">' + (l.v < 0 ? "vende " + eur(-l.v) : eur(l.v)) + "</span></div>";
   }).join("") : '<div class="fila"><span class="txt"><small>Nada que mover: ya estás en tu reparto.</small></span></div>') + "</div>", '<span class="num tiny">' + eur(lineas.reduce(function (a, l) { return a + Math.max(0, l.v); }, 0)) + "</span>");
-  cuerpo += '<p class="tiny">El planificador solo reparte entre lo que tú has creado y hace aritmética con tus reglas. No propone productos ni es asesoramiento financiero. Cada corte recalcula el plan.</p>' +
+  cuerpo += '<p class="tiny">El planificador solo reparte entre lo que tú has creado y hace aritmética con tus reglas. No propone productos ni es asesoramiento financiero. Cada foto del mes recalcula el plan.</p>' +
     botonera("Guardar plan", S.planes.length ? '<button type="button" class="btn peligro" data-h="borrarPlan">Quitar plan</button>' : null);
   abrirHoja("Planificador", cuerpo, {
     alCambiar: function (e, form) {
@@ -7811,7 +7898,7 @@ function flujoBienvenida() {
       }).join("") : '<div class="fila tiny">Aún ninguno</div>') + "</div>" +
       '<div class="k" style="margin:22px 2px 6px">Monedas</div><p class="tiny" style="margin:0 2px 8px">Todo se suma en euros. Activa las otras monedas en las que tengas algo.</p><div class="chips" style="flex-wrap:wrap">' +
       Object.keys(MONEDAS).map(function (m) { return '<button class="chip ' + (monedas[m] ? "on" : "") + '" data-f="mon:' + m + '">' + MONEDAS[m].simbolo + " " + m + (m === "EUR" ? " · base" : "") + "</button>"; }).join("") + "</div>" +
-      '<button class="btn prim ancho" data-f="sig" style="margin-top:22px">' + (provs.length ? "Siguiente" : "Lo haré después") + "</button></div></div>";
+      '<button class="btn prim ancho" data-f="sig" style="margin-top:22px">Siguiente</button><button class="btn ancho" data-f="sig" style="margin-top:10px">Lo haré después</button></div></div>';
     if (paso === 2) return '<div class="flujo-cuerpo arriba"><div class="paso">' +
       '<div class="k">Paso 2 de 3</div><h1 class="flujo-titulo">¿Qué tipo de cosas tienes?</h1>' +
       '<p class="flujo-sub">Te propongo estos. Quédate con los que te sirvan; podrás renombrarlos, crear los tuyos y decidir en qué familia va cada uno.</p>' +
@@ -7993,8 +8080,8 @@ function previsualizarImport(imp) {
     if (imp.tipo === "v1") {
       N = sanear(desdeV1(imp.datos));
       var dif = compararConV1(imp.datos, N);
-      comprobacion = dif.length ? '<div class="nota mal">' + dif.length + " cortes no cuadran con la v1. No sigas y avísame.</div>" :
-        '<div class="nota">Comprobado: los ' + N.cortes.length + " cortes dan el mismo patrimonio y aportado que en la v1, al céntimo.</div>";
+      comprobacion = dif.length ? '<div class="nota mal">' + dif.length + " fotos no cuadran con la v1. No sigas y avísame.</div>" :
+        '<div class="nota">Comprobado: los ' + N.cortes.length + " fotos dan el mismo patrimonio y aportado que en la v1, al céntimo.</div>";
     } else N = imp.datos;
   } catch (e) { return avisar("Ese archivo está dañado o no es una copia de M1M0NEY. No he cambiado nada"); }
   var t = totales(N, ultimoCorte(N));
@@ -8002,7 +8089,7 @@ function previsualizarImport(imp) {
   var masViejo = hayDatos && N.updatedAt && S.updatedAt && N.updatedAt < S.updatedAt;
   var nf = imp.fotos ? Object.keys(imp.fotos).length : 0;
   var cuerpo = '<div class="panel"><table class="tabla">' +
-    [["Patrimonio del último corte", eur(t.val)], ["Posiciones", N.posiciones.length], ["Cortes", N.cortes.length], ["Movimientos", N.movimientos.length], ["Ingresos", N.ingresos.length], ["Fotos", nf],
+    [["Patrimonio de la última foto", eur(t.val)], ["Posiciones", N.posiciones.length], ["Fotos", N.cortes.length], ["Movimientos", N.movimientos.length], ["Ingresos", N.ingresos.length], ["Fotos", nf],
      ["Guardada", N.updatedAt ? fecha(N.updatedAt) : "—"]].map(function (r) { return "<tr><td>" + r[0] + '</td><td class="num">' + r[1] + "</td></tr>"; }).join("") + "</table></div>" +
     comprobacion +
     (masViejo ? '<div class="nota mal"><b>Ojo:</b> este archivo es más antiguo (' + fecha(N.updatedAt) + ") que lo que hay en este móvil (" + fecha(S.updatedAt) + "). Si sigues, perderás lo posterior.</div>" : "") +
