@@ -1216,6 +1216,18 @@ html[data-movimiento="reducido"] #cerrojo.mirando .dial-c line { animation: none
 .pie-idea .textlink { min-height: 44px; padding: 0 6px; }
 .pie-idea .textlink.peligro { color: var(--bad); }
 
+/* ===== 2.4 · Fase 7: reducir movimiento [7.1-17] — ninguna animación de desplazamiento dura más de 120 ms ===== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 120ms !important; animation-iteration-count: 1 !important; transition-duration: 120ms !important; transition-delay: 0s !important; animation-delay: 0s !important; scroll-behavior: auto !important; }
+}
+html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, html[data-movimiento="reducido"] *::after {
+  animation-duration: 120ms !important; animation-iteration-count: 1 !important; transition-duration: 120ms !important; transition-delay: 0s !important; animation-delay: 0s !important; }
+/* Dianas de 44 px [7.1-16] */
+.chip-neto { min-height: 44px; }
+.leyenda .ley-fila > button { min-height: 44px; }
+.cielo .seg2 button, .obj-cab .seg2 button { min-height: 44px; }
+.btn.mini { min-height: 44px; }
+
 </style>
 </head>
 <body>
@@ -1243,7 +1255,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase6c";
+var APP_VERSION = "2.4.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -7772,7 +7784,7 @@ function flujoCorte(soloIds) {
       var m = String(txt || "").match(/-?\d[\d.,'\s]*\d|\d/);
       var v = m ? parseNum(m[0].replace(/[\s']/g, "")) : NaN;
       if (!(v >= 0) || !isFinite(v)) return avisar("No he encontrado una cifra en lo copiado");
-      F.buf = numTexto(Math.round(v * 100) / 100).replace(/\./g, "").replace(/^0$/, "");
+      F.buf = centTexto(Math.round(v * 100)).replace(/\./g, "").replace(/^0,00$/, "");
       refrescar();
     };
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(poner).catch(function () { avisar("No he podido leer lo copiado"); });
@@ -8590,7 +8602,7 @@ function flujoMovimiento(kind, pre) {
     var poner = function (txt) {
       var m = String(txt || "").match(/-?\d[\d.,'\s]*\d|\d/), v = m ? parseNum(m[0].replace(/[\s']/g, "")) : NaN;
       if (!(v >= 0) || !isFinite(v)) return avisar("No he encontrado una cifra en lo copiado");
-      M.buf = numTexto(Math.round(v * 100) / 100).replace(/\./g, "").replace(/^0$/, ""); M.campo = "imp"; refrescar();
+      M.buf = centTexto(Math.round(v * 100)).replace(/\./g, "").replace(/^0,00$/, ""); M.campo = "imp"; refrescar();
     };
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(poner).catch(function () { avisar("No he podido leer lo copiado"); });
     else avisar("Este navegador no deja leer lo copiado");
