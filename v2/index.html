@@ -971,11 +971,31 @@ button.ev-cab { display: flex; margin-bottom: 10px; }
 .bola, .op-lista, .op, #tirar *, #listaMas * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #listaMas .op-lista, #tirar .bola { background: var(--hoja); }
 
+/* Más foto a la vista: el velo solo oscurece/aclara lo justo arriba (estado e isla) y abajo */
+html[data-tema], html[data-tema] body { background-color: transparent; }
+html[data-tema] { background-color: rgb(var(--fondo-rgb)); }
+
+/* Tarjetas de cifra tocables enteras (sin «?») */
+button.fig { display: flex; flex-direction: column; align-items: flex-start; text-align: left; font: inherit; color: var(--tinta-1); cursor: pointer; width: 100%; min-height: 44px; }
+button.fig .k { padding-right: 0; }
+button.fig:active { transform: scale(.98); }
+/* La etiqueta de la cifra principal nunca queda debajo de la cifra */
+.cielo .k { position: relative; z-index: 1; }
+/* En las tarjetas del tablero, el «⋯» no tapa el emoji de la cabecera */
+
+/* Pie: iOS se reserva una franja bajo la raya de inicio que solo pinta el fondo de la página (color liso).
+   Para que no se vea como una barra, el último tramo de la pantalla funde hacia ese mismo color (--pie, que
+   calcula colorPie con la foto, el velo y la lente). Sin desenfoque: no suma un cuarto backdrop-filter. */
+#pie { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--safe-b, 0px) + 30px); z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(var(--pie-rgb, var(--fondo-rgb)), 0), rgb(var(--pie-rgb, var(--fondo-rgb))) 85%); }
+html.ios-reservado #pie { height: 30px; }
+body.en-cine #pie { opacity: 0; }
+
 </style>
 </head>
 <body>
 <div id="carga" aria-hidden="true"><div class="logo-m">M1M<span class="cero-m"></span>NEY</div></div>
-<div id="fondo" aria-hidden="true"></div>
+<div id="fondo" aria-hidden="true"></div><div id="pie" aria-hidden="true"></div>
 <div id="app" hidden>
   <header class="cielo" id="cielo"></header>
   <main id="vista" tabindex="-1"></main>
@@ -998,7 +1018,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase2";
+var APP_VERSION = "2.4.0-fase2b";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -3249,6 +3269,32 @@ function alfaDeFoto(url, claro) {
     img.src = url;
   });
 }
+/* La franja de abajo que iOS reserva en la app instalada (bajo la barra de inicio) no la cubre ningún elemento:
+   la pinta el fondo de la página. Para que no se vea una barra lisa, se pinta del mismo color que tiene ahí la lente
+   sobre la foto: la media de la parte de abajo de la foto, con el velo y la lente encima. */
+var _pieCache = {};
+function colorPie(fondo, html) {
+  if (!fondo) return;
+  var u = (fondo.style.backgroundImage || "").replace(/^url\(["']?/, "").replace(/["']?\)$/, "");
+  var tema = html.dataset.tema, A = parseFloat(html.style.getPropertyValue("--a-lente")) || .5, clave = u.slice(-64) + tema + A;
+  var poner = function (rgb) { html.style.backgroundColor = "rgb(" + rgb.join(",") + ")"; html.style.setProperty("--pie-rgb", rgb.join(",")); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "rgb(" + rgb.join(",") + ")"; };
+  if (_pieCache[clave]) return poner(_pieCache[clave]);
+  if (!u || u.indexOf("gradient") >= 0) return;
+  var img = new Image();
+  img.onload = function () {
+    try {
+      var cv = document.createElement("canvas"); cv.width = 24; cv.height = 52; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 24, 52);
+      var d = cx.getImageData(0, 46, 24, 6).data, s = [0, 0, 0];
+      for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+      var n = d.length / 4, foto = s.map(function (x) { return x / n; });
+      var base = tema === "claro" ? [250, 249, 246] : [4, 6, 10], lente = tema === "claro" ? [250, 249, 246] : [14, 19, 26];
+      var velo = foto.map(function (c, k) { return .45 * base[k] + .55 * c; });
+      var rgb = velo.map(function (c, k) { return Math.round(A * lente[k] + (1 - A) * c); });
+      _pieCache[clave] = rgb; poner(rgb);
+    } catch (e) {}
+  };
+  img.src = u;
+}
 function aplicarTema() {
   var f = franja(), html = document.documentElement;
   html.dataset.tema = f.id === "amanecer" || f.id === "dia" ? "claro" : "oscuro";
@@ -3263,6 +3309,7 @@ function aplicarTema() {
   document.documentElement.dataset.movimiento = S && S.settings.reducirMovimiento ? "reducido" : "";
   var m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = html.dataset.tema === "claro" ? "#f5f3ee" : "#04060a";
+  colorPie(fondo, html);
 }
 
 /* ---------- Navegación ---------- */
@@ -3626,9 +3673,12 @@ function vacioInicio() {
 }
 function fig(k, v, s, que, sinDesglose) {
   /* Si la cifra tiene desglose, tocarla enseña de dónde sale. */
-  var dv = que && DESGLOSES[que] && !sinDesglose ? '<button type="button" class="v cifra-toca" data-a="desglose:' + que + '" aria-label="De dónde sale ' + k + '">' + v + "</button>" : '<span class="v">' + v + "</span>";
-  return '<div class="fig"><span class="k">' + k + "</span>" + dv + '<span class="s">' + s + "</span>" +
-    (que ? '<button class="que" data-a="que:' + que + '" aria-label="¿Qué es ' + k + '?">' + icono("info", 15) + "</button>" : "") + "</div>";
+  /* 2.4 [A7, B4]: sin «?» que choque con la etiqueta. Toda la tarjeta es un botón: abre «de dónde sale»
+     (que ya incluye la explicación) o, si no hay desglose, la explicación de una frase. */
+  var accion = que ? (DESGLOSES[que] && !sinDesglose ? "desglose:" + que : "que:" + que) : null;
+  var texto = String(k).replace(/<[^>]*>/g, "") + ", " + String(v).replace(/<[^>]*>/g, "").replace(/€/g, "euros");
+  return accion ? '<button type="button" class="fig fig-toca" data-a="' + accion + '" aria-label="' + esc(texto) + '. ' + (accion.indexOf("desglose:") === 0 ? "Ver de dónde sale" : "Qué es") + '"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + s + "</span></button>"
+    : '<div class="fig"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + s + "</span></div>";
 }
 var EXPLICA = {
   aportado: ["Aportado", "El dinero que has puesto tú en tus inversiones. Solo cambia cuando entra o sale dinero; comprar algo con tu propia liquidez lo mueve de un sitio a otro, no lo aumenta."],
@@ -3943,7 +3993,8 @@ function hojaDesglose(clave, extra) {
     cuerpo = tabla([["Valía al empezar (" + fecha(c0[0].date) + ")", eur(ini.v)], ["Metiste después", eur(metido)], ["Sacaste (incluye dividendos)", eur(sacado)], ["Vale hoy", eur(fin.v)]], ["Por año, según cuándo entró cada euro", pctSigno(tir)]);
     pie = "Solo cuenta lo invertido: el dinero parado no es inversión, así que ni la nómina ni el gasto la mueven. Es la cifra que se compara con la de un fondo o un banco.";
   }
-  abrirHoja(titulo, cuerpo + '<p class="tiny" style="margin:10px 2px 0">' + pie + "</p>", {});
+  var expl = EXPLICA[clave] || (clave === "tir" ? EXPLICA.tir : null);
+  abrirHoja(titulo, (expl ? '<p class="quiet" style="margin:0 2px 14px">' + esc(expl[1]) + "</p>" : "") + cuerpo + '<p class="tiny" style="margin:10px 2px 0">' + pie + "</p>", {});
 }
 ACC_EXTRA.desglose = function (x) { var p = x.split(":"); hojaDesglose(p[0], p[1]); };
 
