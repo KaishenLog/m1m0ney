@@ -867,6 +867,9 @@ html.ios-reservado { --barra-b: 10px; }
 .logro-emoji { max-width: 100%; overflow: hidden; }
 .logro { overflow: hidden; }
 #hoja .chip, #flujo .chip { flex: 0 1 auto; max-width: 100%; }
+/* 2.4 · etiquetas de origen del dinero y posiciones de práctica */
+.etiqueta.practica, .etiqueta.amano, .etiqueta.apartado { background: transparent; color: var(--ink-2); border: 1px dashed rgba(255,255,255,.35); }
+.item.practica, .fila.practica { border: 1px dashed rgba(255,255,255,.28); border-radius: 14px; }
 
 </style>
 </head>
@@ -894,8 +897,8 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
    ========================================================================= */
 "use strict";
 
-var SCHEMA = 2;
-var APP_VERSION = "2.3.2";
+var SCHEMA = 3;
+var APP_VERSION = "2.4.0-fase1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1017,6 +1020,8 @@ function porId(lista, id) {
 function tipoDe(S, pos) { return porId(S.tipos, pos && pos.tipoId); }
 function familiaDe(S, pos) { var t = tipoDe(S, pos); return t ? porId(S.familias, t.familiaId) : null; }
 function esParado(S, pos) { var t = tipoDe(S, pos); return !!(t && t.parado); }
+/* Posición de práctica (simulador, cuenta demo): se sigue y se fotografía, pero no cuenta en tu patrimonio. */
+function esPractica(S, pos) { if (typeof pos === "string") pos = porId(S.posiciones, pos); return !!(pos && pos.practica); }
 
 /* ---------- Divisas ---------- */
 
@@ -1134,18 +1139,18 @@ function flujosDesde(S, corte, hasta, excluirId, corteFin) {
         c = costeSaliente(m, inv[m.counterId], false);
         suma(m.counterId, -c);
         if (esTraspaso(S, m)) suma(m.posId, c);
-        else { suma(m.posId, a); realizado += a - c; }
+        else { suma(m.posId, a); if (!esPractica(S, m.posId)) realizado += a - c; }
       }
     }
     else if (m.kind === "out") {
       c = costeSaliente(m, inv[m.posId], par[m.posId]);
       suma(m.posId, -c);
-      if (!par[m.posId]) realizado += a - c;
+      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
     }
     else if (m.kind === "sell") {
       c = costeSaliente(m, inv[m.posId], par[m.posId]);
       suma(m.posId, -c); suma(m.counterId, a);
-      if (!par[m.posId]) realizado += a - c;
+      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
     }
   });
   return { inv: inv, delta: delta, realizado: realizado };
@@ -1327,11 +1332,11 @@ function construirCorte(S, fecha, entradas, opciones) {
 
 /* ---------- Totales y repartos ---------- */
 
-function filasCorte(S, corte) {
+function filasCorte(S, corte, conPractica) {
   if (!corte) return [];
   return S.posiciones.map(function (p) {
     var e = corte.v[p.id];
-    if (!e) return null;
+    if (!e || (p.practica && !conPractica)) return null;
     return { pos: p, inv: e.inv, val: e.val, ben: e.val - e.inv, rate: e.inv ? (e.val - e.inv) / e.inv * 100 : null, stale: !!e.stale };
   }).filter(Boolean);
 }
@@ -1411,7 +1416,7 @@ function cambioEntre(S, a, b) {
    de una posición de inversión, en bruto (para la rentabilidad de lo invertido). */
 function rendimientosEntre(S, desde, hasta, soloInversiones) {
   return (S.ingresos || []).reduce(function (a2, i) {
-    if (!esFuenteAhorro(S, i.sourceId) || (desde && i.date <= desde) || i.date > hasta) return a2;
+    if (!esFuenteAhorro(S, i.sourceId) || (desde && i.date <= desde) || i.date > hasta || esPractica(S, i.posId)) return a2;
     if (soloInversiones) { var p = porId(S.posiciones, i.posId); if (!p || esParado(S, p)) return a2; return a2 + brutoIngreso(i); }
     return a2 + (i.net || 0);
   }, 0);
@@ -1549,6 +1554,7 @@ function gananciaExacta(S, posId, unidades, fecha, excluirId) { return unidades 
    o moverlo a otro sitio sin ser un traspaso entre fondos (un ETF o una acción no se pueden traspasar). */
 function esRealizacion(S, m) {
   if (m.tributa === false) return false;
+  if (esPractica(S, m.kind === "move" ? m.counterId : m.posId)) return false; /* lo de práctica no va a Hacienda */
   if (m.kind === "sell") return true;
   if (m.kind === "out") return m.gain != null;
   if (m.kind === "move") { var o = porId(S.posiciones, m.counterId); return m.gain != null && !!o && !esParado(S, o) && !esTraspaso(S, m); }
@@ -1573,7 +1579,7 @@ function brutoIngreso(i) {
 function rendimientosAnio(S, anio) {
   var r = { bruto: 0, retenido: 0, neto: 0, lista: [] };
   (S.ingresos || []).forEach(function (i) {
-    if (!esFuenteAhorro(S, i.sourceId) || i.date.slice(0, 4) !== String(anio)) return;
+    if (!esFuenteAhorro(S, i.sourceId) || i.date.slice(0, 4) !== String(anio) || esPractica(S, i.posId)) return;
     var b = brutoIngreso(i); r.bruto += b; r.neto += i.net || 0; r.retenido += Math.max(0, b - (i.net || 0)); r.lista.push(i);
   });
   return r;
@@ -1591,7 +1597,7 @@ function netosAhorro(S, excluirId, soloAuto) {
 function compensacionAhorro(S, anio, o) {
   o = o || {}; anio = Number(anio);
   var gpA = netosAhorro(S, o.excluirId, o.soloAuto), rcmA = {};
-  (S.ingresos || []).forEach(function (i) { if (esFuenteAhorro(S, i.sourceId)) { var y = i.date.slice(0, 4); rcmA[y] = (rcmA[y] || 0) + brutoIngreso(i); } });
+  (S.ingresos || []).forEach(function (i) { if (esFuenteAhorro(S, i.sourceId) && !esPractica(S, i.posId)) { var y = i.date.slice(0, 4); rcmA[y] = (rcmA[y] || 0) + brutoIngreso(i); } });
   var anios = Object.keys(gpA).concat(Object.keys(rcmA)).map(Number).sort();
   var bolsas = [], res = null;
   for (var y = anios.length ? Math.min(anios[0], anio) : anio; y <= anio; y++) {
@@ -1724,6 +1730,11 @@ function loProximo(S) {
     var f = S.settings.fx[m];
     if (!f) l.push({ id: "fx" + m, texto: "Falta el cambio de " + m, accion: "monedas" });
   });
+  /* 2.4: lo apartado que no cabe, o dos objetivos que quieren la misma posición entera. */
+  avisosApartados(S).slice(0, 1).forEach(function (av) {
+    l.push(av.conflicto ? { id: "ap" + av.posId, texto: av.pos.name + " ya es entera para " + av.de.titulo, sub: av.objetivo.titulo + " no cuenta nada: aparta una parte", accion: "verObj:" + av.objetivo.id }
+      : { id: "ap" + av.posId, texto: "Lo apartado no cabe en " + av.pos.name, sub: "Has apartado " + agrupar3(String(Math.round(av.importes / 100))) + " € y tiene " + agrupar3(String(Math.round(av.val / 100))) + " €", accion: "verPos:" + av.posId });
+  });
   return l.slice(0, 3);
 }
 
@@ -1852,7 +1863,13 @@ function sanear(S) {
   Object.keys(base).forEach(function (k) { if (S[k] == null) S[k] = base[k]; });
   Object.keys(base.settings).forEach(function (k) { if (S.settings[k] == null) S.settings[k] = base.settings[k]; });
   if (!S.perfiles.length) S.perfiles = [perfilEspana()];
-  S.posiciones.forEach(function (p) { if (!p.fotos) p.fotos = []; if (p.active == null) p.active = true; });
+  S.posiciones.forEach(function (p) { if (!p.fotos) p.fotos = []; if (p.active == null) p.active = true; if (p.practica == null) p.practica = false; });
+  /* SCHEMA 3 (2.4): apartados y objetivos a mano. */
+  S.objetivos.forEach(function (o) {
+    if (!o.fuente) o.fuente = { tipo: "total", ids: [] };
+    if (o.fuente.tipo === "apartados" && !Array.isArray(o.fuente.partes)) o.fuente.partes = [];
+    if (o.fuente.tipo === "manual" && !Array.isArray(o.fuente.manual)) o.fuente.manual = [];
+  });
   /* SCHEMA 2: objetivos con lienzo, plazos y bitácora; ideas con etapas y simulación. */
   S.objetivos.forEach(function (o, i) {
     if (!o.lienzo) o.lienzo = { x: 20 + (i % 2) * 180, y: 20 + Math.floor(i / 2) * 190, w: 160, rot: [-3, 2, -1, 3][i % 4], z: i + 1 };
@@ -1953,25 +1970,143 @@ function fechaLimite(o) {
   if (o.plazo && o.plazo !== "sin" && o.plazo !== "largo") return finDePeriodo(o.plazo, (o.creado || hoyISO()).slice(0, 10));
   return null;
 }
-/* Lo que cuenta un objetivo de dinero: posiciones de su fuente en un corte, por valor o por aportado. */
+/* Lo que cuenta un objetivo de dinero (2.4). Tres usos, deducidos de su fuente:
+   · hito: mide (todo, familia, tipo, proveedor); puede solaparse con otros.
+   · reserva: aparta dinero (posiciones enteras o «apartados»: una parte en € o en %); nunca cuenta dos veces el mismo euro.
+   · a mano: dinero que no está en ninguna posición (efectivo, lo que te deben); no toca el patrimonio. */
+function usoObjetivo(o) {
+  var t = (o.fuente || {}).tipo || "total";
+  return t === "manual" ? "manual" : (t === "posiciones" || t === "apartados") ? "reserva" : "hito";
+}
+function partesFuente(o) { var f = o.fuente || {}; return f.tipo === "apartados" ? (f.partes || []).filter(function (x) { return x && x.posId; }) : []; }
+function idsFuente(o) { var f = o.fuente || {}; return f.tipo === "apartados" ? partesFuente(o).map(function (x) { return x.posId; }) : (f.ids || []); }
 function enFuente(S, o, pos) {
   var f = o.fuente || { tipo: "total" }, ids = f.ids || [];
+  if (f.tipo === "manual") return false;
+  if (f.tipo === "apartados") return idsFuente(o).indexOf(pos.id) >= 0;
+  if (f.tipo === "posiciones") return ids.indexOf(pos.id) >= 0;
+  if (pos.practica) return false; /* los hitos miden tu patrimonio real */
   if (f.tipo === "total") return true;
   if (f.tipo === "tipo") return ids.indexOf(pos.tipoId) >= 0;
   if (f.tipo === "familia") { var fa = familiaDe(S, pos); return !!fa && ids.indexOf(fa.id) >= 0; }
   if (f.tipo === "proveedor") return ids.indexOf(pos.providerId) >= 0;
-  if (f.tipo === "posiciones") return ids.indexOf(pos.id) >= 0;
   return false;
 }
+/* Lo que llevas en un objetivo a mano: el último importe que apuntaste. */
+function llevaManual(o) { var h = ((o.fuente || {}).manual || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0; }); return h.length ? h[h.length - 1].importe || 0 : 0; }
+/* Objetivos que apartan dinero ahora mismo (los logrados y los que se repiten no apartan). */
+function objetivosReserva(S) { return S.objetivos.filter(function (o) { return o.clase !== "vida" && !o.repite && !o.logrado && usoObjetivo(o) === "reserva"; }); }
+/* Reparto de cada posición entre los objetivos que apartan dinero de ella, en una foto.
+   1) Los apartados toman su parte primero (importe, o % del valor o de lo puesto).
+   2) Si los importes no caben en lo que vale la posición, se escalan en proporción y se avisa.
+   3) Un objetivo que tiene la posición entera cuenta lo que queda libre. Si dos la quieren entera, la tiene el primero.
+   Devuelve { obj: {id: céntimos}, pos: {posId: {val, apartado, entera, libre, objetivos, exceso, importes}}, conflictos }. */
+function repartoReservas(S, corte) {
+  var res = { obj: {}, pos: {}, conflictos: [] };
+  if (!corte) return res;
+  var lista = objetivosReserva(S), porPos = {};
+  lista.forEach(function (o) {
+    res.obj[o.id] = 0;
+    if ((o.fuente || {}).tipo === "apartados") partesFuente(o).forEach(function (pt) { (porPos[pt.posId] = porPos[pt.posId] || { partes: [], enteras: [] }).partes.push({ o: o, pt: pt }); });
+    else ((o.fuente || {}).ids || []).forEach(function (id) { (porPos[id] = porPos[id] || { partes: [], enteras: [] }).enteras.push(o); });
+  });
+  Object.keys(porPos).forEach(function (id) {
+    var e = corte.v[id], val = e ? e.val || 0 : 0, inv = e ? e.inv || 0 : 0, x = porPos[id];
+    var base = function (o) { return o.cuenta === "aportado" ? inv : val; };
+    var pctVal = 0, imp = 0;
+    x.partes.forEach(function (y) { if (y.pt.modo === "porcentaje") pctVal += Math.round(val * (y.pt.valor || 0) / 100); else imp += Math.max(0, y.pt.valor || 0); });
+    var cabe = Math.max(0, val - pctVal), f = imp > cabe ? (imp ? cabe / imp : 0) : 1;
+    var apartado = 0, objs = {};
+    x.partes.forEach(function (y) {
+      var c = y.pt.modo === "porcentaje" ? Math.round(base(y.o) * (y.pt.valor || 0) / 100) : Math.round(Math.max(0, y.pt.valor || 0) * f);
+      res.obj[y.o.id] += c; objs[y.o.id] = 1;
+      apartado += y.pt.modo === "porcentaje" ? Math.round(val * (y.pt.valor || 0) / 100) : Math.round(Math.max(0, y.pt.valor || 0) * f);
+    });
+    var entera = 0;
+    x.enteras.forEach(function (o, k) {
+      if (k > 0) { res.conflictos.push({ posId: id, objetivoId: o.id, de: x.enteras[0].id }); return; }
+      entera = Math.max(0, base(o) - apartado); res.obj[o.id] += entera; objs[o.id] = 1;
+    });
+    res.pos[id] = { val: val, apartado: apartado, entera: entera, libre: Math.max(0, val - apartado - (x.enteras.length ? Math.max(0, val - apartado) : 0)),
+      objetivos: Object.keys(objs), exceso: f < 1, importes: imp };
+  });
+  return res;
+}
+/* ¿Quién tiene ya esta posición entera? (para no permitir que dos objetivos la quieran entera) */
+function duenoEntera(S, posId, excluirId) {
+  return objetivosReserva(S).filter(function (o) { return o.id !== excluirId && (o.fuente || {}).tipo === "posiciones" && ((o.fuente || {}).ids || []).indexOf(posId) >= 0; })[0] || null;
+}
+/* Cuánto queda libre en una posición para apartar más (excluyendo un objetivo, al editarlo). */
+function libreParaApartar(S, posId, excluirId) {
+  var uc = ultimoCorte(S), e = uc && uc.v[posId], val = e ? e.val || 0 : 0, usado = 0;
+  objetivosReserva(S).forEach(function (o) {
+    if (o.id === excluirId) return;
+    partesFuente(o).forEach(function (pt) { if (pt.posId === posId) usado += pt.modo === "porcentaje" ? Math.round(val * (pt.valor || 0) / 100) : Math.max(0, pt.valor || 0); });
+  });
+  return { val: val, libre: Math.max(0, val - usado), usado: usado };
+}
 function valorFuente(S, o, corte) {
+  var uso = usoObjetivo(o);
+  if (uso === "manual") return llevaManual(o);
+  if (uso === "reserva" && !o.repite && !o.logrado) return repartoReservas(S, corte).obj[o.id] || 0;
   var t = 0;
-  filasCorte(S, corte).forEach(function (r) { if (enFuente(S, o, r.pos)) t += o.cuenta === "aportado" ? r.inv : r.val; });
+  filasCorte(S, corte, true).forEach(function (r) { if (enFuente(S, o, r.pos)) t += o.cuenta === "aportado" ? r.inv : r.val; });
   return t;
 }
+/* Ritmo de un objetivo: lo que le ha entrado en un tramo. Con apartados, los movimientos marcados para él; si no hay,
+   los de sus posiciones en la misma proporción que su parte. */
+function flujoObjetivo(S, o, desde, hasta) {
+  var practica = idsFuente(o).some(function (id) { return esPractica(S, id); });
+  if ((o.fuente || {}).tipo !== "apartados") return invertidoEntre(S, desde, hasta, function (p) { return !p.id || enFuente(S, o, p); }, practica);
+  var marcados = S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (m.objetivoId === o.id || m.objetivoSale === o.id); });
+  if (marcados.length) return marcados.reduce(function (a, m) { return a + (m.objetivoId === o.id ? m.amount : 0) - (m.objetivoSale === o.id ? m.amount : 0); }, 0);
+  var uc = ultimoCorte(S), t = 0;
+  partesFuente(o).forEach(function (pt) {
+    var e = uc && uc.v[pt.posId], val = e ? e.val || 0 : 0;
+    var parte = pt.modo === "porcentaje" ? (pt.valor || 0) / 100 : val ? Math.min(1, (pt.valor || 0) / val) : 0;
+    t += Math.round(invertidoEntre(S, desde, hasta, function (p) { return p.id === pt.posId; }, practica) * parte);
+  });
+  return t;
+}
+/* Al apuntar un movimiento marcado para un objetivo con apartado en euros, su importe sube (o baja si sale de él). Nunca baja de 0.
+   Devuelve lo aplicado, para poder deshacerlo si se borra o se edita el movimiento. */
+function aplicarMovObjetivo(S, m, signo) {
+  signo = signo || 1;
+  var tocar = function (oid, posId, delta) {
+    var o = porId(S.objetivos, oid); if (!o) return 0;
+    var pt = partesFuente(o).filter(function (x) { return x.posId === posId && x.modo !== "porcentaje"; })[0]; if (!pt) return 0;
+    var antes = pt.valor || 0; pt.valor = Math.max(0, antes + delta); return pt.valor - antes;
+  };
+  var destino = m.kind === "sell" || m.kind === "out" ? null : m.posId, origen = m.kind === "move" || m.kind === "buy" ? m.counterId : (m.kind === "sell" || m.kind === "out") ? m.posId : null;
+  if (signo > 0) {
+    m.objDelta = m.objetivoId && destino ? tocar(m.objetivoId, destino, m.amount) : 0;
+    m.objSaleDelta = m.objetivoSale && origen ? tocar(m.objetivoSale, origen, -m.amount) : 0;
+  } else {
+    if (m.objetivoId && destino && m.objDelta) tocar(m.objetivoId, destino, -m.objDelta);
+    if (m.objetivoSale && origen && m.objSaleDelta) tocar(m.objetivoSale, origen, -m.objSaleDelta);
+  }
+}
+/* Ritmo de un objetivo a mano: lo que ha subido lo apuntado en los últimos 6 meses, al mes. */
+function ritmoManual(o, desde) {
+  var h = ((o.fuente || {}).manual || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+  if (h.length < 2) return 0;
+  var antes = h.filter(function (x) { return x.fecha <= desde; }).pop() || h[0];
+  return ((h[h.length - 1].importe || 0) - (antes.importe || 0)) / 6;
+}
+/* Avisos de apartados: lo apartado no cabe en lo que vale la posición. */
+function avisosApartados(S) {
+  var rep = repartoReservas(S, ultimoCorte(S)), out = [];
+  Object.keys(rep.pos).forEach(function (id) {
+    var x = rep.pos[id], p = porId(S.posiciones, id);
+    if (x.exceso && p) out.push({ posId: id, pos: p, importes: x.importes, val: x.val, objetivos: x.objetivos });
+  });
+  rep.conflictos.forEach(function (c) { var p = porId(S.posiciones, c.posId), o = porId(S.objetivos, c.objetivoId), d = porId(S.objetivos, c.de); if (p && o && d) out.push({ conflicto: true, posId: c.posId, pos: p, objetivo: o, de: d }); });
+  return out;
+}
 /* Dinero que pasó a inversiones en un tramo de fechas: entradas nuevas y compras desde dinero parado, menos ventas que vuelven a él. */
-function invertidoEntre(S, desde, hasta, filtro) {
+function invertidoEntre(S, desde, hasta, filtro, conPractica) {
   var parado = function (id) { var p = porId(S.posiciones, id); return !!(p && esParado(S, p)); };
-  return S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (!filtro || filtro(porId(S.posiciones, m.posId) || {})); })
+  return S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (conPractica || !esPractica(S, m.posId)) && (!filtro || filtro(porId(S.posiciones, m.posId) || {})); })
     .reduce(function (a, m) {
       if (m.kind === "in" && !parado(m.posId)) return a + m.amount;
       if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return a + m.amount;
@@ -1993,14 +2128,14 @@ function progresoObjetivo(S, o) {
   }
   if (o.repite) {
     var ini = periodoInicio(o.repite, hoy);
-    r.neto = invertidoEntre(S, ini, hoy, function (p) { return !p.id || enFuente(S, o, p); });
+    r.neto = flujoObjetivo(S, o, ini, hoy);
     r.actual = Math.max(0, r.neto); /* si este mes sacaste más de lo que metiste, el objetivo va a 0, no a negativo */
   } else r.actual = valorFuente(S, o, ultimoCorte(S));
   r.pct = r.meta ? Math.max(0, Math.min(100, r.actual / r.meta * 100)) : 0;
   r.falta = Math.max(0, r.meta - r.actual);
   if (!o.repite && r.falta > 0) {
     var hace6 = hoyISO(new Date(fechaDe(hoy).getTime() - 182 * 864e5));
-    var media = invertidoEntre(S, hace6, hoy, function (p) { return !p.id || enFuente(S, o, p); }) / 6;
+    var media = usoObjetivo(o) === "manual" ? ritmoManual(o, hace6) : flujoObjetivo(S, o, hace6, hoy) / 6;
     if (media > 0) r.llegada = sumarMeses(hoy, r.falta / media);
     if (limite) {
       var meses = mesesEntre(hoy, limite);
@@ -2056,7 +2191,7 @@ function planDelMes(S, plan) {
       : Math.round(sumH ? aport * huecos[k] / sumH : aport * obj[k] / 100);
     var fam = porId(S.familias, k);
     var dentro = (plan.dentro || {})[k] || { modo: "iguales", pesos: {} };
-    var poss = S.posiciones.filter(function (p) { var f = familiaDe(S, p); return f && f.id === k && (p.active || p.candidata); });
+    var poss = S.posiciones.filter(function (p) { var f = familiaDe(S, p); return f && f.id === k && (p.active || p.candidata) && !p.practica; });
     var pesos = poss.map(function (p) { return dentro.modo === "mio" ? (dentro.pesos[p.id] || 0) : 1; }), sp = pesos.reduce(function (a, b) { return a + b; }, 0);
     return { famId: k, nombre: fam.nombre, color: fam.color, actual: val[k] || 0, actualPct: total ? (val[k] || 0) / total * 100 : 0, objetivoPct: obj[k], importe: importe,
       posiciones: poss.map(function (p, i) { return { pos: p, importe: sp ? Math.round(importe * pesos[i] / sp) : 0, peso: sp ? pesos[i] / sp * 100 : 0 }; }) };
@@ -2064,7 +2199,7 @@ function planDelMes(S, plan) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { periodo: periodo, finDePeriodo: finDePeriodo, fechaLimite: fechaLimite, progresoObjetivo: progresoObjetivo, revisarLogros: revisarLogros,
-    simularIdea: simularIdea, planDelMes: planDelMes, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, APP_VERSION: APP_VERSION });
+    simularIdea: simularIdea, planDelMes: planDelMes, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, APP_VERSION: APP_VERSION });
 }
 
 /* Rentabilidad anual de lo invertido (TIR de dinero ponderado). Solo cuentan las posiciones de inversión:
@@ -2218,14 +2353,14 @@ function exportarCSVs(S) {
 
   var ucP = ultimoCorte(S);
   archivos.push({ nombre: "02 posiciones.csv", texto: csvTexto(
-    ["Nombre", "Tipo", "Proveedor", "Moneda", "Activa", "Candidata", "Valor hoy €", "Aportado €", "Tributa como", "Regla fiscal", "Descripción", "Motivo de inversión", "Precio de compra", "Unidades", "Icono", "Forma", "Color", "Fotos", "Se actualiza", "Motivo revisado", "id", "tipo_id", "proveedor_id"],
+    ["Nombre", "Tipo", "Proveedor", "Moneda", "Activa", "Candidata", "Valor hoy €", "Aportado €", "Tributa como", "Regla fiscal", "Descripción", "Motivo de inversión", "Precio de compra", "Unidades", "Icono", "Forma", "Color", "Fotos", "Se actualiza", "Motivo revisado", "De práctica", "id", "tipo_id", "proveedor_id"],
     S.posiciones.map(function (p) {
       /* «Valor hoy», «Aportado» y «Tributa como» son solo para leer: al restaurar se recalculan. «Regla fiscal» vacía = la de su tipo. */
       var e = ucP && ucP.v[p.id], rg = reglaDe(S, p);
       return [p.name, nombre(S.tipos, p.tipoId), nombre(S.proveedores, p.providerId), p.currency || S.settings.base, cSiNo(p.active), cSiNo(p.candidata),
         e ? cEuros(e.val) : "", e ? cEuros(e.inv) : "", rg ? rg.nombre + (p.regla ? "" : " (la de su tipo)") : "",
         p.regla || "", p.desc || "", p.motivo || "", cEuros(p.precio), cNum(p.units), p.icono || "", p.forma || "", p.color || "",
-        (p.fotos || []).join(" "), p.cada ? (CADA.filter(function (y) { return y[0] === p.cada; })[0] || ["", p.cada])[1] : "", p.motivoRevisado || "", p.id, p.tipoId || "", p.providerId || ""];
+        (p.fotos || []).join(" "), p.cada ? (CADA.filter(function (y) { return y[0] === p.cada; })[0] || ["", p.cada])[1] : "", p.motivoRevisado || "", cSiNo(!!p.practica), p.id, p.tipoId || "", p.providerId || ""];
     })) });
 
   var filasCortes = [];
@@ -2241,10 +2376,10 @@ function exportarCSVs(S) {
     ["Fecha", "Posición", "Moneda", "Valor en su moneda", "Cambio", "Valor €", "Aportado €", "Unidades", "Precio por unidad", "Sin actualizar", "Nota del corte", "corte_id", "posicion_id", "creado"], filasCortes) });
 
   archivos.push({ nombre: "04 movimientos.csv", texto: csvTexto(
-    ["Fecha", "Qué", "Posición", "Contrapartida", "Importe €", "Moneda", "Importe en su moneda", "Unidades", "Ganancia €", "Nota", "Tributa", "Hacienda €", "Hacienda corregida a mano", "Traspaso entre fondos", "Participaciones que salen", "id", "posicion_id", "contrapartida_id", "creado"],
+    ["Fecha", "Qué", "Posición", "Contrapartida", "Importe €", "Moneda", "Importe en su moneda", "Unidades", "Ganancia €", "Nota", "Tributa", "Hacienda €", "Hacienda corregida a mano", "Traspaso entre fondos", "Participaciones que salen", "Objetivo", "Objetivo del que sale", "Ajuste del apartado", "id", "posicion_id", "contrapartida_id", "creado"],
     S.movimientos.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (m) {
       return [m.date, NOMBRE_MOV[m.kind], nombre(S.posiciones, m.posId), nombre(S.posiciones, m.counterId), cEuros(m.amount), m.currency || S.settings.base,
-        cEuros(m.nat), cNum(m.units), cEuros(m.gain), m.note || "", m.tributa == null ? "" : cSiNo(m.tributa), cEuros(m.tax), m.taxManual ? "sí" : "", m.traspaso == null ? "" : cSiNo(m.traspaso), cNum(m.unitsSrc), m.id, m.posId || "", m.counterId || "", m.createdAt || ""];
+        cEuros(m.nat), cNum(m.units), cEuros(m.gain), m.note || "", m.tributa == null ? "" : cSiNo(m.tributa), cEuros(m.tax), m.taxManual ? "sí" : "", m.traspaso == null ? "" : cSiNo(m.traspaso), cNum(m.unitsSrc), m.objetivoId || "", m.objetivoSale || "", (m.objDelta || m.objSaleDelta) ? JSON.stringify({ e: m.objDelta || 0, s: m.objSaleDelta || 0 }) : "", m.id, m.posId || "", m.counterId || "", m.createdAt || ""];
     })) });
 
   archivos.push({ nombre: "05 ingresos.csv", texto: csvTexto(
@@ -2293,6 +2428,8 @@ function exportarCSVs(S) {
   var fuenteTxt = function (o) {
     var f = o.fuente || { tipo: "total" };
     if (f.tipo === "total") return "Todo el patrimonio";
+    if (f.tipo === "manual") return "A mano";
+    if (f.tipo === "apartados") return "apartados: " + (f.partes || []).map(function (pt) { return nombre(S.posiciones, pt.posId) + " " + (pt.modo === "porcentaje" ? cNum(pt.valor) + " %" : cEuros(pt.valor) + " €"); }).join(" | ");
     var lista = { tipo: S.tipos, familia: S.familias, proveedor: S.proveedores, posiciones: S.posiciones }[f.tipo] || [];
     return f.tipo + ": " + (f.ids || []).map(function (id) { return nombre(lista, id); }).join(" | ");
   };
@@ -2397,7 +2534,7 @@ function importarCSVs(archivos) {
     return { id: r.id || uid("p"), name: r["Nombre"], tipoId: r.tipo_id || null, providerId: r.proveedor_id || null, currency: r["Moneda"] || st.base,
       active: lSiNo(r["Activa"]), candidata: lSiNo(r["Candidata"]), regla: r["Regla fiscal"] || null, desc: r["Descripción"] || "", motivo: r["Motivo de inversión"] || "",
       precio: lCent(r["Precio de compra"]), units: lNum(r["Unidades"]), icono: r["Icono"] || null, forma: r["Forma"] || null, color: lNum(r["Color"]) || null,
-      fotos: (r["Fotos"] || "").split(/\s+/).filter(Boolean) };
+      fotos: (r["Fotos"] || "").split(/\s+/).filter(Boolean), practica: lSiNo(r["De práctica"] || "") };
   }).map(function (p, k) { var t = normalizar(pos[k]["Se actualiza"]), c = (CADA.filter(function (y) { return y[0] === t || normalizar(y[1]) === t; })[0] || [])[0]; if (c && c !== "mes") p.cada = c; if (pos[k]["Motivo revisado"]) p.motivoRevisado = lFecha(pos[k]["Motivo revisado"]); return p; });
   var cortes = {};
   (busca("cortes.csv") || []).forEach(function (r) {
@@ -2421,6 +2558,9 @@ function importarCSVs(archivos) {
     if (lSiNo(r["Hacienda corregida a mano"])) m.taxManual = true;
     if (r["Traspaso entre fondos"]) m.traspaso = lSiNo(r["Traspaso entre fondos"]);
     if (r["Participaciones que salen"]) m.unitsSrc = lNum(r["Participaciones que salen"]);
+    if (r["Objetivo"]) m.objetivoId = r["Objetivo"];
+    if (r["Objetivo del que sale"]) m.objetivoSale = r["Objetivo del que sale"];
+    if (r["Ajuste del apartado"]) { try { var aj = JSON.parse(r["Ajuste del apartado"]); m.objDelta = aj.e || 0; m.objSaleDelta = aj.s || 0; } catch (e) {} }
     return m;
   });
   S.ingresos = (busca("ingresos.csv") || []).map(function (r) {
@@ -3169,7 +3309,7 @@ VISTAS.inicio = function () {
     html += '<div class="figs tres">' +
       fig("Aportado", eur(t.inv), "lo que has puesto", "aportado") +
       fig("Beneficio", '<span class="' + sgn(t.ben) + '">' + eurS(t.ben) + "</span>", "aún sin vender", "beneficio") +
-      fig("Rentab.", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "sobre lo aportado", "rentabilidad") + "</div>";
+      fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
     var dimI = ui.agruparInicio || "familia", grupos = agrupar(S, uc, dimI);
     html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, true, dimI, dimI === "familia" && S.planes[0] ? S.planes[0].objetivo : null) + "</div>",
       '<span class="seg2 mini"><button class="' + (dimI === "familia" ? "on" : "") + '" data-a="agruparInicio:familia">Familia</button><button class="' + (dimI === "tipo" ? "on" : "") + '" data-a="agruparInicio:tipo">Tipo</button></span>');
@@ -3231,7 +3371,7 @@ function fig(k, v, s, que, sinDesglose) {
 var EXPLICA = {
   aportado: ["Aportado", "El dinero que has puesto tú en tus inversiones. Solo cambia cuando entra o sale dinero; comprar algo con tu propia liquidez lo mueve de un sitio a otro, no lo aumenta."],
   beneficio: ["Beneficio", "Lo que vale hoy menos lo que pusiste. Todavía no lo has cobrado: si el mercado baja, baja con él."],
-  rentabilidad: ["Rentabilidad", "El beneficio dividido entre lo aportado. Un +10 % significa que por cada 100 € que pusiste, hoy tienes 110 €."],
+  rentabilidad: ["Ganancia sobre lo puesto", "Lo que has ganado dividido entre lo que pusiste. Un +10 % significa que por cada 100 € que pusiste, hoy tienes 110 €."],
   hacienda: ["Neto de impuestos", "Lo que te quedaría si lo vendieras todo hoy, descontando el impuesto estimado según la regla de cada posición. Es una estimación: no conoce tu declaración completa."]
 };
 /* La cifra cuenta hasta su valor solo si cambió desde la última visita. */
@@ -3275,7 +3415,7 @@ function subResumen() {
   var html = '<div class="figs">' +
     fig("Aportado", eur(t.inv), "lo que has puesto", "aportado") +
     fig("Beneficio", '<span class="' + sgn(t.ben) + '">' + eurS(t.ben) + "</span>", "sin vender", "beneficio") +
-    fig("Rentabilidad", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "sobre lo aportado", "rentabilidad") +
+    fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") +
     fig("Si vendieras hoy", eur(t.val - impuestoLatente(S, uc).total), "neto estimado", "hacienda") + "</div>";
   var dims = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
   var grupos = agrupar(S, uc, ui.agrupar);
@@ -3306,9 +3446,10 @@ function filaPos(uc, total) {
     var p = r.pos, prov = porId(S.proveedores, p.providerId), t = tipoDe(S, p);
     var e = uc && uc.v[p.id];
     var natTxt = p.currency && p.currency !== base() && e && e.nat != null ? " · " + dinero(e.nat, p.currency) : "";
-    return '<button type="button" class="fila" data-a="verPos:' + p.id + '">' + identidadPos(p) +
-      '<span class="txt"><strong>' + esc(p.name) + (r.stale ? ' <span class="etiqueta">sin actualizar</span>' : "") + "</strong><small>" +
-      esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt + "</small></span>" +
+    var ap = textoApartados(p.id);
+    return '<button type="button" class="fila' + (p.practica ? " practica" : "") + '" data-a="verPos:' + p.id + '">' + identidadPos(p) +
+      '<span class="txt"><strong>' + esc(p.name) + (r.stale ? ' <span class="etiqueta">sin actualizar</span>' : "") + (p.practica ? ' <span class="etiqueta practica">práctica</span>' : "") + "</strong><small>" +
+      (ap ? esc(ap.texto) : esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt) + "</small></span>" +
       '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + sgn(r.ben) + '">' + (r.parado || esParado(S, p) ? pct(total ? r.val / total * 100 : 0) : eurS(r.ben)) + "</small></span></button>";
   };
 }
@@ -3317,7 +3458,7 @@ function subPosiciones() {
   if (!S.posiciones.length) return vacio("patrimonio", "Sin posiciones", "Una posición es cada sitio donde tienes dinero: una cuenta, un fondo, una acción, una cripto.", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");
   var uc = estadoAlDia(S), t = totales(S, uc);
   var html = "";
-  var activas = S.posiciones.filter(function (p) { return p.active && !p.candidata; });
+  var activas = S.posiciones.filter(function (p) { return p.active && !p.candidata && !p.practica; });
   var grupos = {};
   activas.forEach(function (p) { var ty = tipoDe(S, p); var k = ty ? ty.id : "__sin"; (grupos[k] = grupos[k] || []).push(p); });
   Object.keys(grupos).forEach(function (k) {
@@ -3329,6 +3470,10 @@ function subPosiciones() {
     var suma = filas.reduce(function (a, r) { return a + r.val; }, 0);
     html += bloque(ty ? ty.nombre : "Sin tipo", '<div class="panel lista">' + filas.map(filaPos(uc, t.val)).join("") + "</div>", '<span class="num tiny">' + eur(suma) + "</span>");
   });
+  var prac = S.posiciones.filter(function (p) { return p.active && !p.candidata && p.practica; }).map(function (p) {
+    var e = uc && uc.v[p.id]; return { pos: p, val: e ? e.val : 0, inv: e ? e.inv : 0, ben: e ? e.val - e.inv : 0, stale: e && e.stale };
+  });
+  if (prac.length) html += bloque("De práctica", '<p class="tiny" style="margin:0 2px 8px">No cuentan en tu patrimonio.</p><div class="panel lista">' + prac.map(filaPos(uc, 0)).join("") + "</div>");
   var cand = S.posiciones.filter(function (p) { return p.candidata; });
   if (cand.length) html += bloque("Candidatas", '<div class="panel lista">' + cand.map(function (p) {
     return '<button class="fila" data-a="verPos:' + p.id + '">' + identidadPos(p) + '<span class="txt"><strong>' + esc(p.name) + "</strong><small>Aún no la tienes; el planificador puede proponértela</small></span></button>";
@@ -3511,7 +3656,7 @@ function hojaDesglose(clave, extra) {
     cuerpo = tabla(filas.filter(function (r) { return !esParado(S, r.pos); }).sort(function (a, b) { return b.ben - a.ben; }).map(function (r) { return [nombreF(r), '<span class="' + sgn(r.ben) + '">' + eurS(r.ben) + "</span> <small class=\"tiny\">" + eur(r.val) + " − " + eur(r.inv) + "</small>"]; }), ["Total", '<span class="' + sgn(t.ben) + '">' + eurS(t.ben) + "</span>"]);
     pie = "Lo que vale cada inversión menos lo que te costó. Todavía no lo has cobrado.";
   } else if (clave === "rentabilidad") {
-    titulo = "Rentabilidad";
+    titulo = "Ganancia sobre lo puesto";
     cuerpo = tabla([["Beneficio", eurS(t.ben)], ["Aportado", eur(t.inv)]], ["Beneficio ÷ aportado", pctSigno(t.rate)]);
     pie = "Desde que empezaste, sin tener en cuenta cuándo entró cada euro. La rentabilidad anual (en Análisis) sí lo tiene en cuenta.";
   } else if (clave === "hacienda") {
@@ -3811,6 +3956,7 @@ function hojaPosicion(p, borrador) {
     campo("Forma", formas("forma", d.forma, d.color || (porId(S.tipos, d.tipoId) || {}).color, d.icono || (porId(S.tipos, d.tipoId) || {}).icono)) +
     campo("Color", paleta("color", d.color)) +
     '<label class="campo" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="candidata"' + (d.candidata ? " checked" : "") + ' style="width:22px;height:22px;min-height:0"><span style="margin:0">Aún no la tengo: es una candidata</span></label>' +
+    '<label class="campo" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="practica"' + (d.practica ? " checked" : "") + ' style="width:22px;height:22px;min-height:0"><span style="margin:0">De práctica: no cuenta en mi patrimonio</span></label>' +
     "</details>" +
     campo("Fotos", bloqueFotos(d.fotos), "El contrato, la finca, el reloj… Se guardan solo en este móvil") +
     botonera(nuevo ? "Añadir" : "Guardar", nuevo ? null : '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "</button>");
@@ -3845,7 +3991,7 @@ function leerPos(form) {
   return { name: f.name, tipoId: f.tipoId || null, providerId: f.providerId || null, currency: f.currency || base(),
     precio: f.precio ? Math.max(0, aCent(f.precio)) : null, units: f.units ? parseUnidades(f.units) : null, motivo: f.motivo, desc: f.desc, cada: f.cada && f.cada !== "mes" ? f.cada : null,
     regla: f.regla || null, icono: f.icono || null, forma: f.forma || null,
-    color: f.color ? Number(f.color) : null, candidata: !!f.candidata };
+    color: f.color ? Number(f.color) : null, candidata: !!f.candidata, practica: !!f.practica };
 }
 function bloqueFotos(ids) {
   return '<div class="fotos">' + (ids || []).map(function (id) {
@@ -3870,6 +4016,14 @@ function borrarPosicion(p, seguro) {
   else cambiar(function () { S.posiciones = S.posiciones.filter(function (x) { return x !== p; }); S.plantillas = S.plantillas.filter(function (t) { return t.posId !== p.id; }); }, "Posición borrada: " + p.name);
 }
 
+/* «7.948 € libres · 12.000 € para 2 objetivos» y el aviso si lo apartado no cabe. */
+function textoApartados(posId) {
+  var rep = repartoReservas(S, ultimoCorte(S)), x = rep.pos[posId]; if (!x || !x.objetivos.length) return null;
+  var para = x.apartado + x.entera, n = x.objetivos.length;
+  var pos = porId(S.posiciones, posId);
+  return { texto: eur(x.libre) + " libres · " + eur(para) + " para " + n + (n === 1 ? " objetivo" : " objetivos"),
+    exceso: x.exceso ? "Has apartado " + eur(x.importes) + " pero " + (pos ? pos.name : "esta posición") + " tiene " + eur(x.val) + ". Tus objetivos cuentan la parte proporcional." : "" };
+}
 function hojaVerPos(id) {
   var p = porId(S.posiciones, id); if (!p) return;
   var uc = estadoAlDia(S), e = uc && uc.v[p.id], t = tipoDe(S, p), prov = porId(S.proveedores, p.providerId);
@@ -3878,6 +4032,9 @@ function hojaVerPos(id) {
   var cuerpo = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">' + identidadPos(p) + '<div><div class="tiny">' +
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
     (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + "</div></div>";
+  if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí.</div>';
+  var resAp = textoApartados(p.id);
+  if (resAp) cuerpo += '<p class="tiny" style="margin:-6px 2px 12px">' + esc(resAp.texto) + "</p>" + (resAp.exceso ? '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(resAp.exceso) + "</div>" : "");
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
   if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado", true) +
     fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
@@ -4096,12 +4253,13 @@ function hojaMovimiento(kind, m, pre) {
   var cuerpo = campo("Qué hiciste", selector("kind", kinds, d.kind)) +
     campo(d.kind === "move" ? "¿Hacia dónde?" : "Posición", selectorPos("posId", posSel)) +
     campo("Importe" + (mon !== base() ? " en " + mon : ""), importe("amount", natValor, null, mon), mon !== base() ? '<span id="conv"></span>' : "") +
-    (etiquetas[d.kind] ? campo(etiquetas[d.kind], selectorPos("counterId", counterDef, function (p) { return p.id !== posSel; }, d.kind === "buy" ? "Dinero nuevo de fuera" : d.kind === "sell" ? "Sale fuera de tus posiciones" : "Dinero nuevo de fuera"),
+    (etiquetas[d.kind] ? campo(etiquetas[d.kind], selectorPos("counterId", counterDef, function (p) { return p.id !== posSel && !!p.practica === !!pos.practica; }, d.kind === "buy" ? "Dinero nuevo de fuera" : d.kind === "sell" ? "Sale fuera de tus posiciones" : "Dinero nuevo de fuera"),
       d.kind === "buy" ? "Si sale de tu cuenta, el aportado no cambia: solo se mueve. Si es dinero nuevo, aumenta." : "") : "") +
     (traspasable ? campo("¿Es un traspaso entre fondos?", selector("traspaso", [{ v: "si", t: "Traspaso" }, { v: "no", t: "Vender y comprar" }], esTr ? "si" : "no"),
       esTr ? "No paga impuestos ahora: el coste pasa al destino y Hacienda cobra cuando vendas." : "Un ETF o una acción no se pueden traspasar: es vender (tributa) y comprar.") : "") +
     (conGanancia ? campo("Ganancia", importe("gain", d.gain), gananciaExacta(S, posGan.id, (moveInv ? d.unitsSrc : d.units) || 0, d.date, m && m.id) ? "Exacta por FIFO (salen primero las más antiguas). Corrígela si tu banco dice otra cifra" : "Estimada: apunta las participaciones para que salga exacta, o escribe la de tu banco") : "") +
     (conGanancia ? campoHacienda(d, posGan, m && m.id) : "") +
+    camposObjetivoMov(d, posSel, counterDef) +
     campo("Fecha", fechaIn("date", d.date)) +
     '<details class="mas-campos"' + (d.units || d.unitsSrc || d.note ? " open" : "") + "><summary>Participaciones y nota</summary>" +
     (moveInv ? campo("Participaciones que salen", numero("unitsSrc", d.unitsSrc, "Opcional"), "Con ellas, la ganancia sale exacta por FIFO") : "") +
@@ -4114,7 +4272,7 @@ function hojaMovimiento(kind, m, pre) {
       var f = leerForm(form);
       if (a.indexOf("sel:traspaso:") === 0) return hojaMovimiento(d.kind, m, { posId: f.posId, counterId: f.counterId || null, amount: aBase(aCent(f.amount), cambioActual(S, mon) || 1), nat: null, date: f.date, note: f.note, units: f.units ? parseUnidades(f.units) : null, traspaso: a.slice(13) === "si", gain: null });
       if (a.indexOf("sel:kind:") === 0) { var k = a.slice(9); return hojaMovimiento(k, m, { posId: f.posId, amount: aBase(aCent(f.amount), cambioActual(S, mon) || 1), nat: null, date: f.date, note: f.note, units: f.units ? parseUnidades(f.units) : null, gain: null }); }
-      if (a === "borrar") { cerrarHoja(); cambiar(function () { S.movimientos = S.movimientos.filter(function (x) { return x.id !== m.id; }); }, "Movimiento borrado"); }
+      if (a === "borrar") { cerrarHoja(); cambiar(function () { var viejo = porId(S.movimientos, m.id); if (viejo) aplicarMovObjetivo(S, viejo, -1); S.movimientos = S.movimientos.filter(function (x) { return x.id !== m.id; }); }, "Movimiento borrado"); }
     },
     alCambiar: function (e, form) {
       var f = leerForm(form);
@@ -4154,10 +4312,16 @@ function hojaMovimiento(kind, m, pre) {
         x.tax = !x.tributa ? 0 : manual ? aCent(manual) : impuestoEstimado(S, gid, x.amount, x.gain, x.date, m && m.id).importe;
       } else { delete x.tributa; delete x.tax; delete x.taxManual; }
       if (!(x.amount > 0)) { avisar("El importe tiene que ser mayor que 0"); return; }
+      if (x.counterId && esPractica(S, x.counterId) !== esPractica(S, x.posId)) return avisar("No se puede mover dinero entre una posición de práctica y una real");
+      if (f.objetivoId) x.objetivoId = f.objetivoId; else delete x.objetivoId;
+      if (f.objetivoSale) x.objetivoSale = f.objetivoSale; else delete x.objetivoSale;
+      delete x.objDelta; delete x.objSaleDelta;
       var guardarlo = function (xx, entrada) {
         cerrarHoja();
         cambiar(function () {
           if (entrada) S.movimientos.push(entrada);
+          if (!nuevo) { var viejo = porId(S.movimientos, m.id); if (viejo) aplicarMovObjetivo(S, viejo, -1); } /* al editar, primero se deshace lo que apartó */
+          aplicarMovObjetivo(S, xx, 1);
           if (nuevo) { xx.id = uid("m"); xx.createdAt = xx.createdAt || new Date().toISOString(); S.movimientos.push(xx); }
           else S.movimientos[S.movimientos.findIndex(function (y) { return y.id === m.id; })] = xx;
         }, nuevo ? MOV[xx.kind].apuntado : "Guardado");
@@ -4168,6 +4332,17 @@ function hojaMovimiento(kind, m, pre) {
       guardarlo(x);
     }
   });
+}
+/* «¿Para un objetivo?» (lo que entra en una posición con reservas) y «¿Sale de lo apartado para…?» (lo que sale de un apartado en euros). */
+function camposObjetivoMov(d, posSel, counterDef) {
+  var destino = d.kind === "sell" || d.kind === "out" ? null : posSel;
+  var origen = d.kind === "sell" || d.kind === "out" ? posSel : (d.kind === "buy" || d.kind === "move") ? counterDef : null;
+  var reservas = objetivosReserva(S);
+  var para = destino ? reservas.filter(function (o) { return idsFuente(o).indexOf(destino) >= 0; }) : [];
+  var sale = origen ? reservas.filter(function (o) { return partesFuente(o).some(function (pt) { return pt.posId === origen && pt.modo !== "porcentaje"; }); }) : [];
+  var sel = function (nombre, lista, valor) { return '<select name="' + nombre + '"><option value="">Ninguno</option>' + lista.map(function (o) { return '<option value="' + o.id + '"' + (o.id === valor ? " selected" : "") + ">" + esc((o.emoji ? o.emoji + " " : "") + o.titulo) + "</option>"; }).join("") + "</select>"; };
+  return (para.length ? campo("¿Para un objetivo?", sel("objetivoId", para, d.objetivoId), "Si tiene una parte apartada en euros, esa parte sube lo que apuntes") : "") +
+    (sale.length ? campo("¿Sale de lo apartado para…?", sel("objetivoSale", sale, d.objetivoSale), "La parte apartada baja lo que sale (nunca por debajo de 0)") : "");
 }
 /* Hacienda en una venta o retirada: estimado según la regla de la posición, se puede corregir o marcar como «no tributa». */
 /* ¿Se suele traspasar desde este tipo? Lo que Joan eligió la última vez; si nunca eligió, sí para fondos y planes. */
@@ -4676,6 +4851,8 @@ function rachaVida(o) {
 function fuenteTexto(o) {
   var f = o.fuente || { tipo: "total" };
   if (f.tipo === "total") return "todo tu patrimonio";
+  if (f.tipo === "manual") return "lo que llevas a mano";
+  if (f.tipo === "apartados") return (f.partes || []).map(function (pt) { var x = porId(S.posiciones, pt.posId); return (pt.modo === "porcentaje" ? numTexto(pt.valor) + " % de " : eur(pt.valor) + " de ") + (x ? x.name : "una posición"); }).join(" y ") || "nada todavía";
   var lista = { tipo: S.tipos, familia: S.familias, proveedor: S.proveedores, posiciones: S.posiciones }[f.tipo] || [];
   var n = (f.ids || []).map(function (id) { var x = porId(lista, id); return x ? x.nombre || x.name : null; }).filter(Boolean);
   return n.length ? n.slice(0, 2).join(" y ") + (n.length > 2 ? " y " + (n.length - 2) + " más" : "") : "nada todavía";
@@ -4729,7 +4906,7 @@ function htmlCard(o, i) {
   var html = '<div class="item card' + (o.logrado && !o.repite ? " logrado" : "") + (o.pausa ? " pausa" : "") + '" data-id="' + o.id + '" data-k="obj" style="--i:' + i + ";left:" + L.x + "px;top:" + L.y + "px;width:" + w + "px;transform:rotate(" + (L.rot || 0) + "deg);z-index:" + (L.z || 1) + '">' +
     '<div class="vidrio" style="border-radius:' + z.rad + "px;padding:8px 8px " + z.pb + 'px">' +
     '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(o.titulo) + '">' + icono("puntos", 16) + "</button>" + cab +
-    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(o.titulo) + '</strong><small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
+    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(o.titulo) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
   if (w >= 236) html += '<div class="mas-card" style="font-size:' + z.ss + 'px"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + ";box-shadow:0 0 10px " + c + '"></i></span>' +
     (o.porque ? '<p class="porque">«' + esc(o.porque) + "»</p>" : "") + "</div>";
   if (w >= 296) {
@@ -4931,11 +5108,16 @@ function hojaDetalleObjetivo(id) {
   var t = textosObjetivo(o), c = colorObj(o), foto = (o.fotos || [])[0], p = t.p;
   var cuerpo = (foto ? '<div class="portada"><img' + fotoSrcAttr(foto, "full") + ' alt="" style="object-position:' + (o.fp || "50% 50%") + '"><span class="emoji-portada">' + esc(o.emoji || "🎯") + "</span></div>" : "") +
     '<div class="det-cab">' + anilloObj(t.pct, c, 76) + '<div><div class="k">' + (o.clase === "vida" ? "Objetivo de vida" : "Objetivo de dinero") + (o.repite ? " · se repite" : "") + "</div>" +
-    '<div class="det-sub">' + esc(t.sub) + "</div>" + (o.pausa ? '<span class="etiqueta neutra">En pausa</span>' : "") + (t.estado && !o.logrado ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</div></div>";
+    '<div class="det-sub">' + esc(t.sub) + "</div>" + etiquetasObj(o) + (o.pausa ? '<span class="etiqueta neutra">En pausa</span>' : "") + (t.estado && !o.logrado ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</div></div>";
   if (o.clase === "dinero") {
     cuerpo += '<div class="panel pad"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num t2">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + '"></i></span>' +
       '<p class="ritmo" style="color:' + c + '">' + icono("subir", 14) + esc(t.ritmo) + "</p>" +
-      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo que has puesto" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada corte.") + "</p></div>";
+      (usoObjetivo(o) === "manual" ? '<p class="tiny">Cuenta ' + esc(fuenteTexto(o)) + ". No suma en tu patrimonio: lo actualizas tú.</p>" + '<button type="button" class="btn ancho" data-h="llevo" style="margin-top:8px">' + icono("editar", 18) + "Actualizar lo que llevo</button></d" :
+      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo que has puesto" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada foto.") + "</p></div>");
+    avisosApartados(S).forEach(function (av) {
+      if (av.conflicto && av.objetivo.id === o.id) cuerpo += '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(av.pos.name) + " ya es entera para " + esc(av.de.titulo) + ". Este objetivo no cuenta nada de ella: edítalo y aparta una parte.</div>";
+      else if (!av.conflicto && av.objetivos.indexOf(o.id) >= 0) cuerpo += '<div class="nota aviso">' + icono("aviso", 16) + " Has apartado " + eur(av.importes) + " pero " + esc(av.pos.name) + " tiene " + eur(av.val) + ". Tus objetivos cuentan la parte proporcional.</div>";
+    });
     if (!o.logrado && !o.repite && p.falta > 0) {
       var opciones = [6, 12, 24].map(function (m) { return '<div><span class="k">' + m + ' meses</span><b class="num">' + eur(Math.ceil(p.falta / m)) + "</b><small>al mes</small></div>"; }).join("");
       cuerpo += bloque("¿Cuánto me falta?", '<div class="partes tres">' + opciones + "</div>");
@@ -4961,6 +5143,15 @@ function hojaDetalleObjetivo(id) {
   abrirHoja((o.emoji ? o.emoji + " " : "") + o.titulo, cuerpo, {
     alAccion: function (a, b, form) {
       if (a === "editar") return hojaFormObjetivo(o);
+      if (a === "llevo") return abrirHoja("¿Cuánto llevas?", campo("Lo que llevas ahora", importe("llevo", llevaManual(o), "640"), "Se guarda con la fecha de hoy en la bitácora") + botonera("Guardar"), {
+        volver: true, foco: '[name="llevo"]',
+        alAccion: function (a2) { if (a2 === "__volver") hojaDetalleObjetivo(id); },
+        alEnviar: function (v2) {
+          var nuevoV = Math.max(0, aCent(v2.llevo || "0"));
+          cambiar(function () { o.fuente.manual = (o.fuente.manual || []).concat([{ fecha: hoyISO(), importe: nuevoV, nota: "" }]); o.bitacora = o.bitacora || []; o.bitacora.unshift({ f: hoyISO(), t: "Llevo " + eur(nuevoV) }); }, "Actualizado");
+          var nuevos = revisarLogros(S); if (nuevos.length) { guardar(); return celebrarLogro(nuevos[0]); }
+          hojaDetalleObjetivo(id);
+        } });
       if (a === "alargar") { var d6 = fechaDe(sumarMeses(hoyISO(), 6)), nf = hoyISO(new Date(d6.getFullYear(), d6.getMonth() + 1, 0)); /* fin de mes, dentro de 6 meses */
         cambiar(function () { o.fecha = nf; o.plazo = "largo"; }, "Nueva fecha: " + mesAnioL(nf)); vibrar("medio"); return hojaDetalleObjetivo(id); }
       if (a === "pausa") { cambiar(function () { o.pausa = !o.pausa; }, o.pausa ? "En pausa" : "Reanudado"); return hojaDetalleObjetivo(id); }
@@ -4996,13 +5187,28 @@ function hojaFormObjetivo(o, borrador) {
     '<div class="fila-emoji">' + campo("Emoji", '<input name="emoji" class="emoji-in" value="' + esc(d.emoji || "") + '" maxlength="8" aria-label="Emoji">') + campo("Qué quieres conseguir", texto("titulo", d.titulo, d.clase === "dinero" ? "Viaje a Japón" : "Sacarme el título de patrón")) + "</div>" +
     '<div class="emojis-rapidos">' + EMOJIS_RAPIDOS.map(function (e) { return '<button type="button" data-h="emo:' + e + '">' + e + "</button>"; }).join("") + "</div>";
   if (d.clase === "dinero") {
+    var ft = d.fuente.tipo, fsel = ft === "familia" || ft === "tipo" || ft === "proveedor" ? "grupo" : ft;
+    var FUENTES = [{ v: "total", t: "Todo mi patrimonio" }, { v: "grupo", t: "Familia, tipo o proveedor" }, { v: "posiciones", t: "Posiciones enteras" }];
+    if (!d.repite) FUENTES.push({ v: "apartados", t: "Una parte de una posición" }, { v: "manual", t: "Lo llevo a mano" });
+    var marca = function (x) { return esc(x.nombre || x.name) + (x.practica ? " · práctica" : ""); };
     cuerpo += campo("Meta", importe("meta", d.meta, "5.000"), d.repite ? "Cada periodo: lo que quieres invertir" : "La cifra a la que quieres llegar") +
-      campo("Qué cuenta", selector("fuenteTipo", [{ v: "total", t: "Todo" }, { v: "familia", t: "Familias" }, { v: "tipo", t: "Tipos" }, { v: "proveedor", t: "Proveedores" }, { v: "posiciones", t: "Posiciones" }], d.fuente.tipo)) +
-      (d.fuente.tipo !== "total" ? '<div class="multi">' + (listaFuente.length ? listaFuente.map(function (x) {
+      campo("¿De dónde sale?", selector("fuenteSel", FUENTES, fsel));
+    if (fsel === "grupo") cuerpo += selector("fuenteTipo", [{ v: "familia", t: "Familias" }, { v: "tipo", t: "Tipos" }, { v: "proveedor", t: "Proveedores" }], ft);
+    if (fsel === "grupo" || fsel === "posiciones") cuerpo += '<div class="multi">' + (listaFuente.length ? listaFuente.map(function (x) {
         var on = (d.fuente.ids || []).indexOf(x.id) >= 0;
-        return '<button type="button" class="chip ' + (on ? "on" : "") + '" data-h="fid:' + x.id + '">' + esc(x.nombre || x.name) + "</button>";
-      }).join("") : '<span class="tiny">Aún no tienes ninguna. Créalas en Ajustes.</span>') + "</div>" : "") +
-      (d.repite ? "" : campo("Con", selector("cuenta", [{ v: "valor", t: "Lo que vale" }, { v: "aportado", t: "Lo que he puesto" }], d.cuenta)));
+        return '<button type="button" class="chip ' + (on ? "on" : "") + '" data-h="fid:' + x.id + '">' + marca(x) + "</button>";
+      }).join("") : '<span class="tiny">Aún no tienes ninguna. Créalas en Ajustes.</span>') + "</div>";
+    if (fsel === "apartados") {
+      var pt = (d.fuente.partes || [])[0] || {}, posAp = S.posiciones.filter(function (x) { return x.active || x.id === pt.posId; });
+      var pAp = porId(S.posiciones, pt.posId) || posAp[0], li = pAp ? libreParaApartar(S, pAp.id, o && o.id) : null;
+      var modo = pt.modo || (pAp && esParado(S, pAp) ? "importe" : "porcentaje");
+      cuerpo += campo("Posición", '<select name="apPos">' + posAp.map(function (x) { return '<option value="' + x.id + '"' + (pAp && x.id === pAp.id ? " selected" : "") + ">" + marca(x) + "</option>"; }).join("") + "</select>") +
+        selector("apModo", [{ v: "importe", t: "En euros" }, { v: "porcentaje", t: "En %" }], modo) +
+        campo(modo === "porcentaje" ? "Qué parte" : "Cuánto apartas", modo === "porcentaje" ? numero("apValor", pt.modo === "porcentaje" ? pt.valor : null, "20") : importe("apValor", pt.modo !== "porcentaje" ? pt.valor : null, "3.000"),
+          li ? "Libres: " + eur(li.libre) + " de " + eur(li.val) + (modo === "porcentaje" ? ". En % sube y baja con el mercado" : ". En euros se queda fijo") : "");
+    }
+    if (fsel === "manual") cuerpo += campo("Lo que llevas ahora", importe("llevo", d._llevo != null ? d._llevo : llevaManual(d), "640"), "Efectivo, lo que te guarda alguien, lo que te deben. No cuenta en tu patrimonio");
+    cuerpo += d.repite || fsel === "manual" ? "" : campo("Con", selector("cuenta", [{ v: "valor", t: "Lo que vale" }, { v: "aportado", t: "Lo que he puesto" }], d.cuenta));
   } else if (!d.repite) {
     cuerpo += campo("Pasos (uno por línea)", '<textarea name="pasos" rows="4" placeholder="Matrícula&#10;Módulo de seguridad&#10;Examen teórico">' + esc((d.pasos || []).map(function (p) { return p.t; }).join("\n")) + "</textarea>", "Opcional. Al marcar el último, se celebra el logro.");
   }
@@ -5018,16 +5224,31 @@ function hojaFormObjetivo(o, borrador) {
     d.clase = v.clase || d.clase; d.titulo = v.titulo || ""; d.emoji = sacarEmojis(v.emoji || "")[0] || (v.emoji || "").trim().slice(0, 2) || "🎯"; d.porque = v.porque || "";
     d.plazo = v.plazo || "sin"; d.repite = v.repite || null; d.color = Number(v.color || 0); d.fecha = v.fecha || (d.plazo === "largo" ? d.fecha : null) || null;
     if (form.meta) d.meta = Math.max(0, aCent(v.meta || "0"));
-    if (v.fuenteTipo) d.fuente.tipo = v.fuenteTipo;
+    if (v.fuenteSel) {
+      if (v.fuenteSel === "grupo") d.fuente.tipo = /^(familia|tipo|proveedor)$/.test(v.fuenteTipo || d.fuente.tipo) ? (v.fuenteTipo || d.fuente.tipo) : "familia";
+      else d.fuente.tipo = v.fuenteSel;
+      if (d.fuente.tipo === "apartados") {
+        var modoAp = v.apModo || "importe", posAp = v.apPos || ((d.fuente.partes || [])[0] || {}).posId;
+        var resto = (d.fuente.partes || []).slice(1);
+        d.fuente.partes = posAp ? [{ posId: posAp, modo: modoAp, valor: modoAp === "porcentaje" ? Math.min(100, Math.max(0, Math.round(parseNum(v.apValor) * 100) / 100)) : Math.max(0, aCent(v.apValor || "0")) }].concat(resto) : [];
+        d.fuente.ids = [];
+      }
+      if (d.fuente.tipo === "manual") { d._llevo = Math.max(0, aCent(v.llevo || "0")); if (!Array.isArray(d.fuente.manual)) d.fuente.manual = []; }
+    }
     if (v.cuenta) d.cuenta = v.cuenta;
     if (form.pasos) { var ant = d.pasos || []; d.pasos = v.pasos.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { var y = ant.filter(function (p) { return p.t === x; })[0]; return y || { id: uid("p"), t: x, hecho: false }; }); }
     return d;
   };
   abrirHoja(nuevo ? "Nuevo objetivo" : "Editar objetivo", cuerpo, {
     foco: nuevo ? '[name="titulo"]' : null,
+    alCambiar: function (e, form) { if (e.target.name === "apPos") { leer(form); if (d.fuente.partes && d.fuente.partes[0]) { d.fuente.partes[0].valor = null; d.fuente.partes[0].modo = esParado(S, porId(S.posiciones, e.target.value)) ? "importe" : "porcentaje"; } hojaFormObjetivo(o, d); } },
     alAccion: function (a, b, form) {
-      if (a.indexOf("sel:clase:") === 0 || a.indexOf("sel:fuenteTipo:") === 0 || a.indexOf("sel:plazo:") === 0 || a.indexOf("sel:repite:") === 0) {
-        leer(form); if (a.indexOf("sel:fuenteTipo:") === 0) d.fuente.ids = []; return hojaFormObjetivo(o, d);
+      if (a.indexOf("sel:clase:") === 0 || a.indexOf("sel:fuenteTipo:") === 0 || a.indexOf("sel:fuenteSel:") === 0 || a.indexOf("sel:apModo:") === 0 || a.indexOf("sel:plazo:") === 0 || a.indexOf("sel:repite:") === 0) {
+        var antesT = d.fuente.tipo; leer(form);
+        if (a.indexOf("sel:fuenteTipo:") === 0 || (a.indexOf("sel:fuenteSel:") === 0 && antesT !== d.fuente.tipo)) d.fuente.ids = [];
+        if (a.indexOf("sel:apModo:") === 0 && d.fuente.partes && d.fuente.partes[0]) d.fuente.partes[0].valor = null;
+        if (d.repite && (d.fuente.tipo === "apartados" || d.fuente.tipo === "manual")) d.fuente = { tipo: "total", ids: [] };
+        return hojaFormObjetivo(o, d);
       }
       if (a.indexOf("emo:") === 0) { form.emoji.value = a.slice(4); return; }
       if (a.indexOf("fid:") === 0) { var k = a.slice(4), ids = d.fuente.ids || (d.fuente.ids = []); var i = ids.indexOf(k); if (i >= 0) ids.splice(i, 1); else ids.push(k); b.classList.toggle("on"); return; }
@@ -5039,7 +5260,34 @@ function hojaFormObjetivo(o, borrador) {
       leer(form);
       if (!d.titulo.trim()) return avisar("Ponle un nombre");
       if (d.clase === "dinero" && !(d.meta > 0)) return avisar("Pon la meta en euros");
-      if (d.clase === "dinero" && d.fuente.tipo !== "total" && !(d.fuente.ids || []).length) return avisar("Elige qué cuenta para este objetivo");
+      if (d.clase === "dinero") {
+        var ftp = d.fuente.tipo;
+        if (/^(familia|tipo|proveedor|posiciones)$/.test(ftp) && !(d.fuente.ids || []).length) return avisar("Elige de dónde sale");
+        if (ftp === "posiciones") {
+          var practicas = d.fuente.ids.map(function (id) { return esPractica(S, id); });
+          if (practicas.some(Boolean) && !practicas.every(Boolean)) return avisar("No mezcles posiciones de práctica y reales en el mismo objetivo");
+          if (!d.repite) for (var q = 0; q < d.fuente.ids.length; q++) {
+            var dueno = duenoEntera(S, d.fuente.ids[q], o && o.id), px = porId(S.posiciones, d.fuente.ids[q]);
+            if (dueno && px) return abrirHoja("Ya está entera para otro objetivo", '<p>' + esc(px.name) + " ya es entera para " + esc(dueno.titulo) + ". ¿Apartas una parte?</p>" +
+              '<div class="botonera"><button type="button" class="btn" data-h="__cerrar">Cancelar</button><button type="button" class="btn prim" data-h="apartar">Apartar una parte</button></div>', {
+              alAccion: function (a2) { if (a2 === "apartar") { d.fuente = { tipo: "apartados", ids: [], partes: [{ posId: px.id, modo: esParado(S, px) ? "importe" : "porcentaje", valor: null }] }; hojaFormObjetivo(o, d); } } });
+          }
+        }
+        if (ftp === "apartados") {
+          var pa = (d.fuente.partes || [])[0];
+          if (!pa || !pa.posId || !(pa.valor > 0)) return avisar(pa && pa.modo === "porcentaje" ? "Escribe qué parte (%)" : "Escribe cuánto apartas");
+          var lib = libreParaApartar(S, pa.posId, o && o.id), quiere = pa.modo === "porcentaje" ? Math.round(lib.val * pa.valor / 100) : pa.valor;
+          if (quiere > lib.libre) {
+            pa.valor = pa.modo === "porcentaje" ? (lib.val ? Math.floor(lib.libre / lib.val * 10000) / 100 : 0) : lib.libre;
+            avisar("Solo quedan " + eur(lib.libre) + " libres"); return hojaFormObjetivo(o, d);
+          }
+        }
+        if (ftp === "manual") {
+          var antesLl = llevaManual(d);
+          if (nuevo || d._llevo !== antesLl) d.fuente.manual = (d.fuente.manual || []).concat([{ fecha: hoyISO(), importe: d._llevo || 0, nota: "" }]);
+        }
+        delete d._llevo;
+      }
       if (d.clase === "vida") { d.meta = 0; }
       cerrarHoja();
       if (nuevo) {
@@ -5099,10 +5347,19 @@ function vistaProgreso() {
   html += '<button class="btn ancho" data-a="nuevoObj">' + icono("mas", 18) + "Nuevo objetivo</button>";
   return html;
 }
+/* Etiquetas de dónde sale el dinero: «a mano», «práctica», «apartado». */
+function etiquetasObj(o) {
+  if (o.clase === "vida") return "";
+  var u = usoObjetivo(o), h = "";
+  if (u === "manual") h += ' <span class="etiqueta amano">a mano</span>';
+  if ((o.fuente || {}).tipo === "apartados") h += ' <span class="etiqueta apartado">apartado</span>';
+  if (idsFuente(o).some(function (id) { return esPractica(S, id); })) h += ' <span class="etiqueta practica">práctica</span>';
+  return h;
+}
 function filaObjetivo(o) {
   var t = textosObjetivo(o), c = colorObj(o);
   return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + "</span>" +
-    '<span class="txt"><strong>' + esc(o.titulo) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
+    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
 }
 
 /* Ritual de fin de año: los objetivos del año, sin obligación */
@@ -5356,7 +5613,7 @@ function analisisExtra(uc) {
   var figs = "";
   if (tir != null) {
     var real = ((1 + tir / 100) / (1 + infl / 100) - 1) * 100;
-    figs += fig("Rentabilidad anual", '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", "real, por año (TIR)", "tir") +
+    figs += fig("Rentabilidad anual", '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", "lo que rinde cada año", "tir") +
       fig("Tras la inflación", '<span class="' + sgn(real) + '">' + pctSigno(real) + "</span>", "con " + numTexto(infl) + " % de inflación", "inflacion");
   }
   var parado = 0; filasVisibles(S, uc).forEach(function (r) { if (esParado(S, r.pos)) parado += r.val; });
@@ -5384,7 +5641,7 @@ function resumenPlan() {
   var p = S.planes[0]; if (!p) return "";
   return Object.keys(p.objetivo).filter(function (k) { return p.objetivo[k] > 0 && porId(S.familias, k); }).map(function (k) { return porId(S.familias, k).nombre + " " + p.objetivo[k] + " %"; }).join(" · ");
 }
-EXPLICA.tir = ["Rentabilidad anual", "Lo que ha rendido tu dinero por año, teniendo en cuenta cuándo metiste o sacaste cada euro (tasa interna de retorno). Es la cifra que se compara con la de un banco o un fondo."];
+EXPLICA.tir = ["Rentabilidad anual", "Lo que rinde tu dinero cada año, teniendo en cuenta cuándo metiste cada euro."];
 EXPLICA.inflacion = ["Tras la inflación", "La rentabilidad anual menos la subida de precios que pusiste en Parámetros. Si sale positiva, tu dinero compra más cosas que antes."];
 EXPLICA.colchon = ["Colchón", "Cuántos meses podrías vivir con tu dinero parado (cuentas y efectivo), según el gasto mensual que tecleaste. No es un control de gastos: el gasto lo pones tú."];
 EXPLICA.concentracion = ["Concentración", "Qué parte de todo está en tu posición más grande. Por encima del 40 %, lo que le pase a esa posición pesa mucho en tu patrimonio."];
@@ -5580,7 +5837,7 @@ function hojaTuAnio(y) {
     '<p style="text-align:center"><b class="num ' + sgn(R.total) + '">' + eurS(R.total) + "</b></p>" +
     '<div class="partes"><div><span class="k">Tuyo</span><b class="num ' + sgn(R.tuyo) + '">' + eurS(R.tuyo) + '</b></div><div><span class="k">Mercado</span><b class="num ' + sgn(R.mercado) + '">' + eurS(R.mercado) + "</b></div></div>" +
     '<div class="anio-trozos">' +
-      (R.tir != null ? trozo("Rentabilidad de lo invertido", pctSigno(R.tir), "al año") : "") +
+      (R.tir != null ? trozo("Rentabilidad anual de " + R.anio, pctSigno(R.tir), "al año") : "") +
       trozo("Invertiste", eur(R.invertido), "en tus inversiones") +
       trozo("Tu máximo", eur(R.maximo.val), fecha(R.maximo.fecha)) +
       trozo("Fotos", R.fotos + " de 12", R.fotos >= 12 ? "todos los meses" : "meses con foto") +
@@ -6868,7 +7125,7 @@ function flujoMovimiento(kind, pre) {
       var pos = porId(S.posiciones, M.posId);
       h += '<div class="k">' + MOV[M.kind].nombre + " · " + esc(pos.name) + '</div><h1 class="flujo-titulo">' + PREG[M.kind][1] + '</h1><div class="panel lista">' +
         '<button class="fila" data-f="origen:"><span class="insignia" style="width:40px;height:40px;display:grid;place-items:center">' + icono(M.kind === "sell" ? "sacar" : "meter", 22) + '</span><span class="txt"><strong>' + (M.kind === "sell" ? "Sale fuera de tus posiciones" : "Dinero nuevo de fuera") + "</strong><small>" + (M.kind === "sell" ? "Lo gastas o va a una cuenta que no apuntas" : "Tu aportado aumenta") + "</small></span></button>" +
-        S.posiciones.filter(function (p) { return p.active && p.id !== M.posId; }).sort(function (a, b) { return (parado(b) ? 1 : 0) - (parado(a) ? 1 : 0); }).map(function (p) { return filaP(p, "origen"); }).join("") + "</div>" +
+        S.posiciones.filter(function (p) { return p.active && p.id !== M.posId && !!p.practica === !!pos.practica; }).sort(function (a, b) { return (parado(b) ? 1 : 0) - (parado(a) ? 1 : 0); }).map(function (p) { return filaP(p, "origen"); }).join("") + "</div>" +
         (M.kind === "buy" ? '<p class="tiny">Si sale de tu cuenta, el aportado no cambia: solo se mueve. Si es dinero nuevo, aumenta.</p>' : "");
     } else if (M.paso === pasoImporte()) {
       var p = porId(S.posiciones, M.posId), mon = p.currency || base();
