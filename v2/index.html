@@ -1154,6 +1154,41 @@ body.con-flujo #plegada { visibility: hidden; }
 .filtros-libro .busca-libro input { width: 100%; min-width: 0; }
 
 
+/* ===== 2.4 · Fase 6.4: ficha de posición [M9] ===== */
+.ficha-mas { margin-left: auto; align-self: flex-start; }
+.ficha-uds { margin-top: 2px; color: var(--ink-2); }
+.ficha-barra { position: sticky; bottom: calc(-1 * (var(--safe-b) + 14px)); display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; margin: 16px -4px 0; padding: 12px 4px calc(var(--safe-b) + 14px);
+  background: linear-gradient(180deg, transparent, var(--hoja) 30%); z-index: 3; }
+.ficha-barra .btn { min-height: 48px; padding: 0 8px; font-size: .875rem; gap: 6px; }
+
+/* ===== 2.4 · Fase 6.3: Objetivos en Lista o Tablero [A4, B2, B6] ===== */
+.obj-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.obj-cab .chip { min-height: 44px; padding: 0 16px; border-radius: 22px; }
+.cielo-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 16px; border-radius: 18px; text-align: left;
+  background: var(--sup-1); border: 1px solid var(--filete); color: var(--ink); }
+.cielo-card svg { flex: none; } .cielo-card svg line { stroke: var(--ink-3); stroke-width: .6; } .cielo-card svg circle { fill: #ffd68c; }
+.cielo-card .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; } .cielo-card small { color: var(--ink-2); }
+.obj-fila { min-height: 72px; align-items: center; }
+.obj-mini { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 24px; overflow: hidden; }
+.obj-mini img { width: 100%; height: 100%; object-fit: cover; }
+.obj-fila .txt { min-width: 0; }
+.obj-fila .txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.obj-barra { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--filete); overflow: hidden; }
+.obj-barra i { display: block; height: 100%; border-radius: 2px; }
+.obj-fila .der { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.chip-estado { font: 600 .6875rem var(--font-sans); padding: 2px 8px; border-radius: 10px; background: var(--sup-2); color: var(--ink-2); white-space: nowrap; }
+.chip-estado.estado-en-camino { color: var(--positivo); } .chip-estado.estado-justo { color: var(--aviso); } .chip-estado.estado-atrasado, .chip-estado.estado-vencido { color: var(--negativo); }
+/* Notas del tablero: nunca «excus / as.» */
+.item.nota-l { min-width: 120px; }
+.item.nota-l span, .item.card strong, .item.card small { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
+/* Pasos hechos: marca verde y texto secundario, sin tachar [B6] */
+.paso-obj.hecho > span:nth-child(2) { text-decoration: none !important; color: var(--ink-2); opacity: 1; }
+/* Plan del mes [A9]: importes anchos, alineados a la derecha, nunca cortados */
+.plan-imp { width: 112px !important; min-width: 112px; text-align: right; font-variant-numeric: tabular-nums; }
+.plan-acerca { margin: 12px 2px 4px; font: 500 .875rem var(--font-sans); color: var(--ink-2); }
+.con-unidad .plan-imp { width: 124px !important; min-width: 124px; padding-right: 30px; padding-left: 8px; }
+.con-unidad:has(.plan-imp) .unidad { right: 12px; }
+
 </style>
 </head>
 <body>
@@ -1181,7 +1216,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase6a2";
+var APP_VERSION = "2.4.0-fase6b";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1264,7 +1299,7 @@ function estadoVacio() {
     settings: {
       base: "EUR", monedas: ["EUR"], fx: {},          /* fx.USD = {rate, date, origen} */
       avisoDias: 35, tema: "hora", reducirMovimiento: false, sonidos: false,
-      inflacion: 2.5, gastoMensual: null, rentab: { prudente: 3, media: 5, optimista: 7 }, umbralAviso: { inv: 15, parado: 50 },
+      inflacion: 2.5, gastoMensual: null, rentab: { prudente: 3, media: 5, optimista: 7 }, umbralAviso: { inv: 15, parado: 50 }, compraMinima: 5000,
       perfilActivo: "fp-es", fondo: "sydney", fondoMias: {}, nombre: "", vibracion: true, sonidoEntrada: true, zona: null, recordatorio: null, entradaVista: null, sugDescartadas: []
     },
     perfiles: [perfilEspana()],
@@ -2423,6 +2458,7 @@ function progresoObjetivo(S, o) {
   if (!o.repite && r.falta > 0) {
     var hace6 = hoyISO(new Date(fechaDe(hoy).getTime() - 182 * 864e5));
     var media = usoObjetivo(o) === "manual" ? ritmoManual(o, hace6) : flujoObjetivo(S, o, hace6, hoy) / 6;
+    r.media = Math.round(Math.max(0, media));
     if (media > 0) r.llegada = sumarMeses(hoy, r.falta / media);
     if (limite) {
       var meses = mesesEntre(hoy, limite);
@@ -3670,7 +3706,7 @@ function montarDeslizarPestanas() {
     if (ORDEN_TABS.indexOf(ui.tab) < 0) return true;
     if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return true; /* los bordes son del sistema */
     if (e.target.closest(".chips, .cats-emoji, .emojis-rapidos, input, textarea, select, svg[role=img], .anillo, .tabbar, [data-desliza]")) return true;
-    if (ui.tab === "objetivos" && (ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true;
+    if (ui.tab === "objetivos" && (ui.editarTablero || ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true; /* con edición, no cambia de pestaña */
     return false;
   };
   var capas = function () { return [$("#cielo"), $("#vista")]; };
@@ -4745,17 +4781,23 @@ function hojaVerPos(id) {
   var uc = estadoAlDia(S), e = uc && uc.v[p.id], t = tipoDe(S, p), prov = porId(S.proveedores, p.providerId);
   var regla = reglaDe(S, p);
   var cs = cortesOrdenados(S).filter(function (c) { return c.v[p.id]; });
+  var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
+  function cabUds() {
+    if (!udsP || !(udsP.unidades > 0)) return "";
+    var medio = e && e.inv > 0 ? e.inv / udsP.unidades : null;
+    return '<div class="tiny num ficha-uds">' + numTexto(udsP.unidades) + " participaciones" + (medio ? " · coste medio " + eur(Math.round(medio), 2) : "") + "</div>";
+  }
   var cuerpo = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">' + identidadPos(p) + '<div><div class="tiny">' +
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
-    (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + "</div></div>";
+    (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
+    '<button type="button" class="icobtn ficha-mas" data-h="mas" aria-label="Más opciones">' + icono("puntos", 18) + "</button></div>";
   if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí.</div>';
   var resAp = textoApartados(p.id);
   if (resAp) cuerpo += '<p class="tiny" style="margin:-6px 2px 12px">' + esc(resAp.texto) + "</p>" + (resAp.exceso ? '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(resAp.exceso) + "</div>" : "");
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
   if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado", true) +
     fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
-  var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
-  if (udsP && udsP.unidades > 0) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
+  if (udsP && udsP.unidades > 0 && udsP.cambio) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
@@ -4766,15 +4808,30 @@ function hojaVerPos(id) {
     return '<div class="fila"><span class="txt"><strong>' + MOV[m.kind].corto + (m.counterId === p.id ? " (contrapartida)" : "") + "</strong><small>" + fecha(m.date) + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
   }).join("") + "</div>");
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
-  cuerpo += '<div class="botonera"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + 'Editar</button><button type="button" class="btn prim" data-h="actualizar">' + icono("corte", 18) + "Actualizar valor</button></div>";
-  if (p.active && !p.candidata && e && e.val > 0) cuerpo += '<div class="botonera"><button type="button" class="btn" data-h="vender">' + icono(esParado(S, p) ? "sacar" : "vender", 18) + (esParado(S, p) ? "Sacar dinero" : "Vender o deshacer") + "</button></div>";
-  if (!p.active) cuerpo += '<button type="button" class="btn ancho" style="margin-top:10px" data-h="reabrir">Volver a tenerla</button>';
+  var puedeVender = p.active && !p.candidata && e && e.val > 0;
+  cuerpo += '<div class="ficha-barra"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + "Editar</button>" +
+    '<button type="button" class="btn prim" data-h="actualizar">' + icono("fotoMes", 18) + "Actualizar valor</button>" +
+    (puedeVender ? '<button type="button" class="btn" data-h="vender">' + icono(esParado(S, p) ? "sacar" : "vender", 18) + (esParado(S, p) ? "Sacar" : "Vender") + "</button>" :
+      !p.active ? '<button type="button" class="btn" data-h="reabrir">Volver a tenerla</button>' : "") + "</div>";
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
       if (a === "editar") return hojaPosicion(p);
       if (a === "actualizar") { cerrarHoja(); return flujoCorte([p.id]); }
       if (a === "vender") { cerrarHoja(); var nat = e.nat != null ? e.nat : e.val; return flujoMovimiento(esParado(S, p) ? "out" : "sell", { posId: p.id, buf: centTexto(nat).replace(/\./g, ""), total: nat, units: e.units || null }); }
       if (a === "reabrir") { cerrarHoja(); return cambiar(function () { p.active = true; }, "Posición activa de nuevo: " + p.name); }
+      if (a === "mas") {
+        var ultimo = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (x, y) { return (x.createdAt || x.date) < (y.createdAt || y.date) ? 1 : -1; })[0];
+        return abrirHoja(p.name, '<div class="panel lista">' +
+          (ultimo ? '<button type="button" class="fila" data-h="deshacerUlt"><span class="txt"><strong>Deshacer el último</strong><small>' + esc(MOV[ultimo.kind].corto + " · " + fecha(ultimo.date) + " · " + eur(ultimo.amount, 2)) + "</small></span></button>" : '<div class="fila tiny">No hay movimientos que deshacer</div>') +
+          '<button type="button" class="fila" data-h="editar"><span class="txt"><strong>Editar</strong></span></button></div>', {
+          volver: true,
+          alAccion: function (a2) {
+            if (a2 === "__volver") return hojaVerPos(p.id);
+            if (a2 === "editar") return hojaPosicion(p);
+            if (a2 === "deshacerUlt" && ultimo) { cerrarHoja(); cambiar(function () { aplicarMovObjetivo(S, ultimo, -1); S.movimientos = S.movimientos.filter(function (m) { return m.id !== ultimo.id; }); }, "Movimiento deshecho: " + MOV[ultimo.kind].corto.toLowerCase()); }
+          }
+        });
+      }
       if (a.indexOf("visor:") === 0) return abrirVisor(a.slice(6));
     }
   });
@@ -5324,13 +5381,15 @@ function hojaParametros() {
     '<div class="dos">' + campo("Prudente %", numero("prud", st.rentab.prudente)) + campo("Media %", numero("media", st.rentab.media)) + "</div>" +
     campo("Optimista %", numero("opt", st.rentab.optimista), "Para las proyecciones") +
     '<div class="dos">' + campo("Avisar si cambia más de · inversiones %", numero("uInv", (st.umbralAviso || {}).inv || 15)) + campo("… dinero parado %", numero("uPar", (st.umbralAviso || {}).parado || 50)) + "</div>" +
-    '<p class="tiny" style="margin:-4px 2px 12px">En la foto del mes, una cifra que cambia más que esto en un mes sale con aviso. Siempre avisa si se multiplica o se divide por 10.</p>' + botonera("Guardar"), {
+    '<p class="tiny" style="margin:-4px 2px 12px">En la foto del mes, una cifra que cambia más que esto en un mes sale con aviso. Siempre avisa si se multiplica o se divide por 10.</p>' +
+    campo("Compra mínima", importe("compraMin", st.compraMinima || 5000), "El plan del mes no propone compras más pequeñas, y como mucho 3 al mes") + botonera("Guardar"), {
     alEnviar: function (f) {
       cerrarHoja();
       cambiar(function () {
         st.inflacion = parseNum(f.inflacion); st.avisoDias = Math.max(1, Math.round(parseNum(f.avisoDias)) || 35);
         st.gastoMensual = f.gasto ? Math.max(0, aCent(f.gasto)) : null;
         st.rentab = { prudente: parseNum(f.prud), media: parseNum(f.media), optimista: parseNum(f.opt) };
+        st.compraMinima = f.compraMin ? Math.max(100, aCent(f.compraMin)) : 5000;
         st.umbralAviso = { inv: parseNum(f.uInv) > 0 ? parseNum(f.uInv) : 15, parado: parseNum(f.uPar) > 0 ? parseNum(f.uPar) : 50 };
       }, "Parámetros guardados");
     }
@@ -5593,16 +5652,58 @@ function fotoSrcAttr(id, tam) {
 
 /* ---------- Vista ---------- */
 
-ui.subObj = "lienzo"; ui.herr = "mover"; ui.colorTrazo = 0; ui.busca = ""; ui.catEmoji = 1;
+ui.subObj = null; ui.editarTablero = false; ui.herr = "mover"; ui.colorTrazo = 0; ui.busca = ""; ui.catEmoji = 1;
 
 VISTAS.objetivos = function () {
-  var activos = S.objetivos.filter(function (o) { return !o.logrado || o.repite; }).length;
+  /* 2.4 · 6.3 [A4]: «Lista | Tablero», a elegir; se recuerda la última vista (la primera vez, Lista). «Tu cielo» guarda los logros. */
+  if (!ui.subObj) ui.subObj = S.settings.vistaObj === "tablero" ? "tablero" : "lista";
+  if (ui.subObj === "lienzo") ui.subObj = "tablero"; if (ui.subObj === "progreso") ui.subObj = "cielo";
+  if (ui.subObj === "cielo") return { cielo: '<button type="button" class="volver-inicio" data-a="subObj:' + (S.settings.vistaObj || "lista") + '">' + icono("atras", 18) + 'Objetivos</button><div class="k">Tu cielo</div><div class="cielo-titulo">Lo que ya lograste</div>', html: vistaProgreso() };
   var cielo = '<div class="k">Objetivos</div><div class="cielo-titulo">¿Cuánto me falta?</div>' +
-    '<div class="seg2" role="tablist"><button class="' + (ui.subObj === "lienzo" ? "on" : "") + '" data-a="subObj:lienzo">Lienzo</button><button class="' + (ui.subObj === "progreso" ? "on" : "") + '" data-a="subObj:progreso">Progreso</button></div>';
+    '<div class="obj-cab"><div class="seg2" role="tablist"><button class="' + (ui.subObj === "lista" ? "on" : "") + '" data-a="subObj:lista">Lista</button><button class="' + (ui.subObj === "tablero" ? "on" : "") + '" data-a="subObj:tablero">Tablero</button></div>' +
+    (ui.subObj === "tablero" && (S.objetivos.length || S.lienzo.length) ? '<button type="button" class="chip' + (ui.editarTablero ? " on" : "") + '" data-a="editarTablero">' + (ui.editarTablero ? "Listo" : "Editar") + "</button>" : "") + "</div>";
   if (!S.objetivos.length && !S.lienzo.length) return { cielo: cielo, html: vacioObjetivos() };
-  if (ui.subObj === "progreso") return { cielo: cielo, html: vistaProgreso() };
+  if (ui.subObj === "lista") return { cielo: cielo, html: vistaListaObj() };
   return { cielo: cielo, html: vistaLienzo(), despues: montarLienzo, lienzo: true, sinFab: true };
 };
+/* Lista: «Tu cielo» y secciones por plazo, con filas de 72 px */
+function vistaListaObj() {
+  var logr = S.objetivos.filter(function (o) { return o.logrado && !o.repite; }).sort(function (a, b) { return a.logrado.fecha < b.logrado.fecha ? 1 : -1; });
+  var html = "";
+  if (logr.length) {
+    var u = logr[0], hash = function (s0, k) { var h = 0; for (var i = 0; i < s0.length; i++) h = (h * 31 + s0.charCodeAt(i) + k) | 0; return Math.abs(h); };
+    var pts = logr.slice(0, 7).map(function (o) { return [6 + hash(o.id, 1) % 52, 6 + hash(o.id, 7) % 28]; });
+    html += '<button type="button" class="cielo-card" data-a="subObj:cielo"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true">' +
+      pts.map(function (q, i) { return (i ? '<line x1="' + pts[i - 1][0] + '" y1="' + pts[i - 1][1] + '" x2="' + q[0] + '" y2="' + q[1] + '"/>' : "") + '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="1.8"/>'; }).join("") + "</svg>" +
+      '<span class="txt"><strong>Tu cielo: ' + logr.length + (logr.length === 1 ? " logro" : " logros") + "</strong><small>El último, " + esc(u.clase === "dinero" ? eur(u.logrado.valor) : u.titulo) + " · " + fechaCorta(u.logrado.fecha) + "</small></span>" + icono("adelante", 18, "chev") + "</button>";
+  }
+  var activos = S.objetivos.filter(function (o) { return !o.logrado || o.repite; });
+  var hoy = hoyISO(), en12 = hoyISO(new Date(fechaDe(hoy).getFullYear() + 1, fechaDe(hoy).getMonth(), fechaDe(hoy).getDate()));
+  var G = { anio: [], luego: [], sin: [], pausa: [] };
+  activos.forEach(function (o) {
+    if (o.pausa) return G.pausa.push(o);
+    var l = fechaLimite(o);
+    if (o.repite || (l && l <= en12)) G.anio.push(o); else if (l) G.luego.push(o); else G.sin.push(o);
+  });
+  [["anio", "Este año"], ["luego", "Más adelante"], ["sin", "Sin plazo"], ["pausa", "En pausa"]].forEach(function (g) {
+    if (G[g[0]].length) html += bloque(g[1], '<div class="panel lista">' + G[g[0]].map(filaObjLista).join("") + "</div>");
+  });
+  html += '<button class="btn ancho" data-a="nuevoObj" style="margin-top:6px">' + icono("mas", 18) + "Nuevo objetivo</button>";
+  return html;
+}
+var ESTADO_TXT = { "en camino": "en camino", justo: "justo", atrasado: "⚠ atrasado", vencido: "vencido" };
+function filaObjLista(o) {
+  var t = textosObjetivo(o), p = t.p, c = colorObj(o), foto = (o.fotos || [])[0], linea = t.sub;
+  if (o.clase === "vida" && !o.repite) { var sig = (o.pasos || []).filter(function (x) { return !x.hecho; })[0]; if (sig) linea = "siguiente: " + sig.t + (p.limite ? " · " + mesAnio(p.limite) : ""); }
+  else if (o.clase !== "vida" && !o.repite) {
+    if (p.necesarioMes != null && p.falta > 0) linea = "necesitas " + eur(p.necesarioMes) + "/mes y vas a " + eur(p.media || 0);
+    else if (p.falta > 0) linea = "te faltan " + eur(p.falta) + (p.llegada ? " · llegas en " + MESES[fechaDe(p.llegada).getMonth()] : "");
+  }
+  var frac = o.clase === "vida" && !o.repite && p.meta, colorBarra = { "en camino": "var(--positivo)", justo: "var(--aviso)", atrasado: "var(--negativo)", vencido: "var(--negativo)" }[p.estado] || c;
+  return '<button type="button" class="fila obj-fila" data-a="verObj:' + o.id + '"><span class="obj-mini" style="background:' + rgba(c, 0.2) + '">' + (foto ? "<img" + fotoSrcAttr(foto) + ' alt="">' : esc(o.emoji || "🎯")) + "</span>" +
+    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + "</strong><small>" + esc(linea) + '</small><span class="obj-barra"><i style="width:' + Math.min(100, t.pct) + "%;background:" + colorBarra + '"></i></span></span>' +
+    '<span class="der"><span class="num">' + (frac ? p.actual + "/" + p.meta : t.pct + " %") + "</span>" + (p.estado && ESTADO_TXT[p.estado] ? '<span class="chip-estado estado-' + p.estado.replace(" ", "-") + '">' + ESTADO_TXT[p.estado] + "</span>" : "") + "</span></button>";
+}
 function vacioObjetivos() {
   return '<div class="fantasmas">' +
     '<div class="fantasma" style="left:6%;top:10px;width:58%;transform:rotate(-2deg)"><span>🗾</span><i></i><i class="c"></i></div>' +
@@ -5617,14 +5718,14 @@ function vacioObjetivos() {
 
 function tamCard(w) {
   var k = Math.max(0.72, Math.min(1.7, w / 200));
-  return { fh: Math.round(w * 0.56), es: Math.round(26 * k), rs: Math.round(38 * Math.min(1.45, k)), ts: Math.round(14 * Math.min(1.5, Math.max(0.95, k))),
-    ss: Math.round(11.5 * Math.min(1.25, Math.max(1, k)) * 10) / 10, rad: Math.round(24 * Math.min(1.3, k)), radi: Math.round(18 * Math.min(1.3, k)), pb: Math.round(12 * Math.min(1.3, k)) };
+  return { fh: Math.round(w * 0.56), es: Math.round(26 * k), rs: Math.round(38 * Math.min(1.45, k)), ts: Math.max(13, Math.round(14 * Math.min(1.5, Math.max(0.95, k)))),
+    ss: Math.max(13, Math.round(11.5 * Math.min(1.25, Math.max(1, k)) * 10) / 10), rad: Math.round(24 * Math.min(1.3, k)), radi: Math.round(18 * Math.min(1.3, k)), pb: Math.round(12 * Math.min(1.3, k)) };
 }
 function htmlCard(o, i) {
   var L = o.lienzo, w = L.w || 180, z = tamCard(w), t = textosObjetivo(o), c = colorObj(o), foto = (o.fotos || [])[0];
   var cab = foto ? '<div class="cab-foto" style="height:' + z.fh + "px;border-radius:" + z.radi + 'px"><img' + fotoSrcAttr(foto) + ' alt="" draggable="false" style="object-position:' + (o.fp || "50% 50%") + '"><span style="font-size:' + z.es + 'px">' + esc(o.emoji || "🎯") + "</span></div>" :
     '<div class="cab-emoji" style="height:' + z.fh + "px;border-radius:" + z.radi + "px;font-size:" + z.es + "px;background:" + rgba(c, 0.2) + '">' + esc(o.emoji || "🎯") + "</div>";
-  var html = '<div class="item card' + (o.logrado && !o.repite ? " logrado" : "") + (o.pausa ? " pausa" : "") + '" data-id="' + o.id + '" data-k="obj" style="--i:' + i + ";left:" + L.x + "px;top:" + L.y + "px;width:" + w + "px;transform:rotate(" + (L.rot || 0) + "deg);z-index:" + (L.z || 1) + '">' +
+  var html = '<div class="item card' + (o.logrado && !o.repite ? " logrado" : "") + (o.pausa ? " pausa" : "") + '" data-id="' + o.id + '" data-k="obj" style="--i:' + i + ";left:" + L.x + "px;top:" + L.y + "px;width:" + w + "px;transform:rotate(" + giro(L.rot) + "deg);z-index:" + (L.z || 1) + '">' +
     '<div class="vidrio" style="border-radius:' + z.rad + "px;padding:8px 8px " + z.pb + 'px">' +
     '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(o.titulo) + '">' + icono("puntos", 16) + "</button>" + cab +
     '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(o.titulo) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
@@ -5636,9 +5737,10 @@ function htmlCard(o, i) {
   }
   return html + "</div></div>";
 }
+function giro(r) { return Math.max(-5, Math.min(5, r || 0)); } /* giro limitado a ±5° [6.3] */
 function fechaCorta(iso) { var p = iso.split("-"); return +p[2] + " " + MESES_C[+p[1] - 1]; }
 function htmlDeco(d, i) {
-  var st = "--i:" + i + ";left:" + d.x + "px;top:" + d.y + "px;transform:rotate(" + (d.rot || 0) + "deg);z-index:" + (d.z || 1) + ";";
+  var st = "--i:" + i + ";left:" + d.x + "px;top:" + d.y + "px;transform:rotate(" + giro(d.rot) + "deg);z-index:" + (d.z || 1) + ";";
   var menu = '<button type="button" class="puntos chico" data-menu="' + d.id + '" aria-label="Opciones">' + icono("puntos", 14) + "</button>";
   if (d.t === "emoji") return '<div class="item emoji" data-id="' + d.id + '" data-k="deco" style="' + st + "font-size:" + (d.tam || 42) + 'px">' + esc(d.emoji) + "</div>";
   if (d.t === "titulo") return '<div class="item titulo" data-id="' + d.id + '" data-k="deco" style="' + st + "width:" + (d.w || 260) + 'px"><strong>' + esc(d.texto) + "</strong>" + (d.sub ? "<span>" + esc(d.sub) + "</span>" : "") + "</div>";
@@ -5649,7 +5751,7 @@ function htmlDeco(d, i) {
 }
 function caminoTrazo(t) { return "M" + t.p.map(function (q) { return q[0] + " " + q[1]; }).join(" L"); }
 function vistaLienzo() {
-  var items = S.objetivos.map(function (o) { return { o: o, z: o.lienzo.z || 1, alto: o.lienzo.y + (o.lienzo.w || 180) * 0.56 + 120 }; })
+  var items = S.objetivos.filter(function (o) { return !o.logrado || o.repite; }).map(function (o) { return { o: o, z: o.lienzo.z || 1, alto: o.lienzo.y + (o.lienzo.w || 180) * 0.56 + 120 }; })
     .concat(S.lienzo.map(function (d) { return { d: d, z: d.z || 1, alto: d.y + (d.w || d.tam || 60) + 40 }; }));
   var alto = Math.max(window.innerHeight - 160, items.reduce(function (a, x) { return Math.max(a, x.alto); }, 0) + 260);
   var html = "";
@@ -5663,7 +5765,9 @@ function vistaLienzo() {
       return '<path d="' + caminoTrazo(t) + '" stroke="' + COLOR_OBJ[t.c || 0] + '"/>';
     }).join("") + "</svg>" +
     items.sort(function (a, b) { return a.z - b.z; }).map(function (x, i) { return x.o ? htmlCard(x.o, i) : htmlDeco(x.d, i); }).join("") + "</div>";
-  html += barraHerramientas();
+  if (ui.editarTablero) html += barraHerramientas();
+  var nl = S.objetivos.filter(function (o) { return o.logrado && !o.repite; }).length;
+  if (nl) html += '<button type="button" class="btn ancho" data-a="subObj:cielo" style="margin-top:14px">' + icono("estrella", 18) + "Tu cielo · " + nl + (nl === 1 ? " logro" : " logros") + "</button>";
   return html;
 }
 function barraHerramientas() {
@@ -5733,15 +5837,15 @@ function montarLienzo() {
     var L = it.dataset.k === "obj" ? d.lienzo : d, p0 = pos(e);
     /* Con el dedo hay que mantenerlo un momento para cogerlo: así, deslizar para bajar la pantalla nunca
        mueve un objetivo por error. Con ratón se arrastra al momento. */
-    var tactil = e.pointerType !== "mouse";
-    drag = { el: it, d: d, L: L, sx: p0[0], sy: p0[1], ox: L.x, oy: L.y, movido: false, id: e.pointerId, cogido: !tactil, t0: Date.now() };
-    if (tactil) {
+    var tactil = e.pointerType !== "mouse", edita = !!ui.editarTablero;
+    drag = { el: it, d: d, L: L, sx: p0[0], sy: p0[1], ox: L.x, oy: L.y, movido: false, id: e.pointerId, cogido: !tactil && edita, t0: Date.now() };
+    if (tactil && edita) {
       drag.timer = setTimeout(function () {
         if (!drag || drag.el !== it) return;
         drag.cogido = true; it.classList.add("cogido", "levantado");
         try { tab.setPointerCapture(drag.id); } catch (x) {}
       }, ESPERA_COGER);
-    } else it.classList.add("cogido");
+    } else if (edita) it.classList.add("cogido");
   };
   /* Si el dedo se mueve antes de tiempo, es que quiere desplazar la pantalla: se suelta sin hacer nada. */
   var cancelarEspera = function () { if (drag && !drag.cogido) { clearTimeout(drag.timer); drag.desplaza = true; } };
@@ -5781,14 +5885,14 @@ function hojaEditarItem(id) {
     '<div class="k">Tamaño</div><div class="presets" id="presets">' + R[3].map(function (z) { return '<button type="button" data-h="tam:' + z[1] + '" class="' + (z[0] === cerca(val) ? "on" : "") + '">' + z[0] + "</button>"; }).join("") + "</div>" +
     '<input type="range" name="tam" min="' + R[0] + '" max="' + R[1] + '" value="' + val + '" aria-label="Tamaño">' +
     '<div class="k" style="margin-top:16px">Rotación <span class="num" id="rotTxt">' + rotTxt(d.rot || 0) + "</span></div>" +
-    '<div class="giro"><button type="button" class="icobtn" data-h="rot:-5" aria-label="Girar a la izquierda">↺</button><input type="range" name="rot" min="-20" max="20" value="' + (d.rot || 0) + '" aria-label="Rotación"><button type="button" class="icobtn" data-h="rot:5" aria-label="Girar a la derecha">↻</button><button type="button" class="chip" data-h="recto">Recto</button></div>' +
+    '<div class="giro"><button type="button" class="icobtn" data-h="rot:-5" aria-label="Girar a la izquierda">↺</button><input type="range" name="rot" min="-5" max="5" value="' + giro(d.rot) + '" aria-label="Rotación"><button type="button" class="icobtn" data-h="rot:5" aria-label="Girar a la derecha">↻</button><button type="button" class="chip" data-h="recto">Recto</button></div>' +
     '<div class="acciones-item">' + (o ? '<button type="button" class="btn" data-h="abrir">' + icono("ojo", 18) + "Abrir</button>" : "") +
     '<button type="button" class="btn" data-h="frente">' + icono("subir", 18) + "Al frente</button>" +
     '<button type="button" class="btn peligro" data-h="quitar">' + icono("borrar", 18) + (o ? "Borrar" : "Quitar") + "</button></div>";
   var el = function () { return $('#tablero .item[data-id="' + id + '"]'); };
   var aplicar = function () {
     var e = el(); if (!e) return;
-    e.style.transform = "rotate(" + (d.rot || 0) + "deg)";
+    d.rot = giro(d.rot); e.style.transform = "rotate(" + d.rot + "deg)";
     if (t === "emoji") e.style.fontSize = d.tam + "px";
     else { e.style.width = d.w + "px"; if (t === "card") { e.outerHTML = htmlCard(o, 0); } if (t === "foto") { var im = e.querySelector(".img"); if (im) im.style.height = Math.round(d.w * 0.72) + "px"; } }
     var rt = $("#rotTxt"); if (rt) rt.textContent = rotTxt(d.rot || 0);
@@ -5860,7 +5964,7 @@ function hojaDetalleObjetivo(id) {
   if (o.logrado && !o.repite) cuerpo += '<div class="nota">🌟 Logrado el ' + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " con " + eur(o.logrado.valor) : "") + ". Logrado se queda logrado: si después el mercado baja, el logro no se borra.</div>";
   cuerpo += '<div class="acciones-item"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + "Editar</button>" +
     (o.logrado && !o.repite ? '<button type="button" class="btn" data-h="reabrir">Reabrir</button>' : '<button type="button" class="btn" data-h="pausa">' + (o.pausa ? "Reanudar" : "Pausar") + "</button>") +
-    (o.clase === "vida" && !o.repite && !o.logrado ? '<button type="button" class="btn prim hap-exito" data-h="lograr">🌟 Logrado</button>' : "") + "</div>";
+    (o.clase === "vida" && !o.repite && !o.logrado ? '<button type="button" class="btn prim hap-exito" data-h="lograr">' + icono("estrella", 18) + "Logrado</button>" : "") + "</div>";
   abrirHoja((o.emoji ? o.emoji + " " : "") + o.titulo, cuerpo, {
     alAccion: function (a, b, form) {
       if (a === "editar") return hojaFormObjetivo(o);
@@ -6015,7 +6119,7 @@ function hojaFormObjetivo(o, borrador) {
         var s = sitioLibre();
         d.id = uid("o"); d.creado = hoyISO(); d.bitacora = []; d.periodos = {};
         d.lienzo = { x: s.x, y: s.y, w: d.fotos && d.fotos.length ? 200 : 170, rot: Math.round(Math.random() * 6 - 3), z: siguienteZ() };
-        ui.tab = "objetivos"; ui.subObj = "lienzo";
+        ui.tab = "objetivos"; ui.subObj = "tablero";
         var idea = d._idea ? porId(S.ideas, d._idea) : null; delete d._idea;
         cambiar(function () { S.objetivos.push(d); if (idea) { idea.etapa = "objetivo"; idea.objetivoId = d.id; idea.tocada = hoyISO(); } }, idea ? "Tu idea ya es un objetivo" : "Objetivo creado");
       } else cambiar(function () { Object.assign(o, d); if (o.repite || o.clase === "vida") { if (o.logrado && o.repite) delete o.logrado; } }, "Objetivo guardado");
@@ -6035,9 +6139,10 @@ function celebrarLogro(o, antes) {
     '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(o.titulo) + "</h1>" +
     (o.porque ? '<p class="porque grande">«' + esc(o.porque) + "»</p>" : "") +
     (o.logrado && o.clase === "dinero" ? '<p class="num" style="font-size:22px">' + eur(o.logrado.valor) + "</p>" : "") +
+    (o.creado ? '<p class="tiny">Empezaste el ' + fecha(o.creado) + " · " + (function () { var m = Math.max(0, Math.round((fechaDe(hoyISO()) - fechaDe(o.creado.slice(0, 10))) / 2.63e9)); return m < 1 ? "menos de un mes" : m === 1 ? "1 mes" : m + " meses"; })() + "</p>" : "") +
     '<p class="tiny">Logrado se queda logrado. Lo verás como una estrella en tu cielo.</p>' +
     '<button class="btn prim ancho" data-f="cielo">Ver mi cielo</button><button class="btn ancho" data-f="salir" style="margin-top:10px">Seguir</button></div>';
-  abrirFlujo(html, { alAccion: function (a) { cerrarFlujo(); if (a === "cielo") { ui.tab = "objetivos"; ui.subObj = "progreso"; } pintar(true); } });
+  abrirFlujo(html, { alAccion: function (a) { cerrarFlujo(); if (a === "cielo") { ui.tab = "objetivos"; ui.subObj = "cielo"; } pintar(true); } });
 }
 
 /* ---------- Progreso y logros (pantalla 11) ---------- */
@@ -6097,7 +6202,8 @@ function hojaRitual(y) {
 }
 
 Object.assign(ACC_EXTRA, {
-  subObj: function (x) { ui.subObj = x; pintar(true); },
+  subObj: function (x) { ui.subObj = x; if (x === "lista" || x === "tablero") { S.settings.vistaObj = x; guardar(); } if (x !== "tablero") { ui.editarTablero = false; ui.herr = "mover"; } pintar(true); desplazador().scrollTop = 0; },
+  editarTablero: function () { ui.editarTablero = !ui.editarTablero; ui.herr = "mover"; pintar(); },
   herr: function (x) { ui.herr = ui.herr === x && x !== "mover" ? "mover" : x; pintar(); if (x === "emoji" && ui.herr === "emoji") setTimeout(function () { var i = $("#buscaEmoji"); if (i && matchMedia("(pointer:fine)").matches) i.focus(); }, 50); },
   colorTrazo: function (x) { ui.colorTrazo = +x; pintar(); },
   deshacerTrazo: function () { if (S.trazos.length) { S.trazos.pop(); guardar(); pintar(); } },
@@ -6495,16 +6601,35 @@ function hojaPlanMes() {
   var lineas = [];
   planDelMes(S, P).forEach(function (r) { r.posiciones.forEach(function (x) { if (x.importe > 0) lineas.push({ pos: x.pos, fam: r.nombre, v: x.importe }); }); });
   if (!lineas.length) return hojaPlan();
+  /* 2.4 · 6.10 [A9]: como mucho 3 compras al mes, empezando por lo que más se aleja del objetivo; ninguna por debajo de la compra mínima.
+     Lo que no se compra se reparte entre las que quedan: el total del plan no cambia. */
+  var totalPlan = lineas.reduce(function (a, l) { return a + l.v; }, 0), minimo = S.settings.compraMinima > 0 ? S.settings.compraMinima : 5000;
+  var ucP = estadoAlDia(S), famAntes = {}, totP = totales(S, ucP).val;
+  agrupar(S, ucP, "familia").forEach(function (g) { famAntes[g.grupo.nombre] = g.val; });
+  var desvio = function (l) { var obj = 0; (S.familias || []).forEach(function (f) { if (f.nombre === l.fam && P.objetivo) obj = (P.objetivo[f.id] || 0) / 100 * totP; }); return obj - (famAntes[l.fam] || 0); };
+  lineas.sort(function (a, b) { return desvio(b) - desvio(a) || b.v - a.v; });
+  var quedan = lineas.filter(function (l) { return l.v >= minimo; }).slice(0, 3);
+  if (!quedan.length) quedan = [lineas.slice().sort(function (a, b) { return b.v - a.v; })[0]];
+  var sumaQ = quedan.reduce(function (a, l) { return a + l.v; }, 0), acumQ = 0;
+  quedan.forEach(function (l, i) { var v = i === quedan.length - 1 ? totalPlan - acumQ : Math.round(l.v / sumaQ * totalPlan); acumQ += v; l.v = v; });
+  lineas = quedan;
+  var acerca = (function () {
+    var l = lineas[0], antes = famAntes[l.fam] || 0, suma = lineas.reduce(function (a, x) { return a + x.v; }, 0), deFam = lineas.filter(function (x) { return x.fam === l.fam; }).reduce(function (a, x) { return a + x.v; }, 0);
+    if (!totP) return "";
+    var p1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1).replace(".", ",") + " %"; };
+    return "Te acerca a tu reparto: " + l.fam + " " + p1(antes / totP * 100) + " → " + p1((antes + deFam) / (totP + suma) * 100);
+  })();
   var cuentas = S.posiciones.filter(function (p) { return p.active && esParado(S, p); });
   var origen = ui.planOrigen && porId(S.posiciones, ui.planOrigen) ? ui.planOrigen : (cuentas[0] || {}).id || "";
   var total = lineas.reduce(function (a, l) { return a + l.v; }, 0);
   var cuerpo = '<div class="cifra-grande" style="text-align:center;margin:4px 0 2px">' + eur(total) + '</div><p class="flujo-sub" style="text-align:center;margin-top:0">' + lineas.length + (lineas.length === 1 ? " compra" : " compras") + " hoy, según tu reparto objetivo</p>" +
     '<div class="panel lista">' + lineas.map(function (l, k) {
-      return '<label class="fila"><input type="checkbox" name="l_' + k + '" checked style="margin-right:10px">' + identidadPos(l.pos) + '<span class="txt"><strong>' + esc(l.pos.name) + "</strong><small>" + esc(l.fam + (l.pos.candidata ? " · candidata: empieza a contar" : "")) + '</small></span><span class="der"><input class="importe mini-imp" name="v_' + k + '" type="text" inputmode="decimal" value="' + esc(centTexto(l.v)) + '"></span></label>';
+      return '<label class="fila"><input type="checkbox" name="l_' + k + '" checked style="margin-right:10px">' + identidadPos(l.pos) + '<span class="txt"><strong>' + esc(l.pos.name) + "</strong><small>" + esc(l.fam + (l.pos.candidata ? " · candidata: empieza a contar" : "")) + '</small></span><span class="der"><input class="importe mini-imp plan-imp" name="v_' + k + '" type="text" inputmode="decimal" value="' + esc(centTexto(l.v)) + '"></span></label>';
     }).join("") + "</div>" +
     campo("¿De dónde sale el dinero?", selectorPos("origen", origen, null, "Dinero nuevo de fuera"), "Desde tu cuenta, el aportado no cambia: solo se mueve. Si es dinero nuevo, sube.") +
+    (acerca ? '<p class="plan-acerca">' + esc(acerca) + "</p>" : "") +
     '<p class="tiny">Ajusta un importe o quita una compra si este mes haces otra cosa. Se apuntan con fecha de hoy.</p>' +
-    botonera("Apuntar " + (lineas.length === 1 ? "la compra" : "las " + lineas.length + " compras"), '<button type="button" class="btn" data-h="verPlan">Ver el plan</button>', true);
+    botonera("Apuntar " + lineas.length + (lineas.length === 1 ? " compra" : " compras"), '<button type="button" class="btn" data-h="verPlan">Ver el plan</button>', true);
   abrirHoja("Plan del mes", cuerpo, {
     alAccion: function (a) { if (a === "verPlan") hojaPlan(); },
     alEnviar: function (f) {
