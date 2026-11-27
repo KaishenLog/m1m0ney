@@ -919,7 +919,7 @@ html[data-tema], html[data-tema] body { background: rgb(var(--fondo-rgb)); }
 /* Velo de la foto solo arriba (estado e isla) y abajo: el centro queda limpio */
 #fondo::after { background: linear-gradient(180deg, rgba(var(--fondo-rgb),.55) 0%, rgba(var(--fondo-rgb),.05) 22%, rgba(var(--fondo-rgb),.15) 38%, rgba(var(--fondo-rgb),.60) 100%); }
 /* La lente: una sola lámina de cristal bajo la cifra principal */
-#vista { background: var(--lente); -webkit-backdrop-filter: var(--blur-lente); backdrop-filter: var(--blur-lente);
+#vista, #vecina .vec-vista { background: var(--lente); -webkit-backdrop-filter: var(--blur-lente); backdrop-filter: var(--blur-lente);
   border-radius: var(--r-4) var(--r-4) 0 0; margin-top: 16px; padding-top: 18px; min-height: 70vh; box-shadow: var(--sombra-3); }
 /* Dentro de la lente: tintes sin desenfoque propio (antes había más de 20 a la vez [A11]) */
 .panel, .fig, .chip, .btn, .cierre .partes div, .teclado button, .icobtn, .selector button, .campo input, .campo select, .campo textarea,
@@ -1049,6 +1049,18 @@ html[data-movimiento="reducido"] .rueda-sec, html[data-movimiento="reducido"] .t
 @media (prefers-reduced-motion: reduce) { :root { --m-cambio: 0ms; --m-pestana: 0ms; --m-rueda: 0ms; --m-hoja-entra: 120ms; --m-hoja-sale: 120ms; --m-cifra: 0ms; --m-progreso: 0ms; --m-logro: 0ms; } }
 .cielo > .ir-ajustes ~ .saludo, .cielo > .ir-ajustes ~ .hola { padding-right: 52px; }
 
+/* ===== 2.4 · Fase 3b: deslizar entre pestañas ===== */
+#vecina { position: fixed; inset: 0; overflow: hidden; pointer-events: none; will-change: transform; }
+#vecina[hidden] { display: none; }
+#vecina .vec-in { will-change: transform; }
+#cielo, #vista { will-change: auto; }
+.tabbar .pildora-movil { position: absolute; z-index: 0; border-radius: 26px; background: rgba(243,245,248,.92); pointer-events: none; }
+html[data-tema="claro"] .tabbar .pildora-movil { background: rgba(14,19,26,.86); }
+html[data-tema] .tabbar.desliza button.on, .tabbar.desliza button.on { background: none; }
+.tabbar > button { position: relative; z-index: 1; }
+/* Entrada corta: logo 0,3 s y fundido de 300 ms */
+#puerta.corta { transition: opacity .3s var(--suave); }
+
 </style>
 </head>
 <body>
@@ -1076,7 +1088,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.4.0-fase3a";
+var APP_VERSION = "2.4.0-fase3b";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -3174,7 +3186,7 @@ function quitarUbicacion() { try { localStorage.removeItem(KEY_SOL); } catch (e)
    ========================================================================= */
 
 var S = null;                       /* el estado */
-var ui = { tab: "inicio", sub: "resumen", agrupar: "familia", filtro: null, hacienda: false };
+var ui = { tab: "inicio", sub: "resumen", agrupar: "familia", filtro: null, hacienda: false, scroll: {} };
 
 /* ---------- Utilidades de DOM ---------- */
 
@@ -3425,13 +3437,14 @@ function montarRueda() {
   };
   var colocar = function (x, y, modo) {
     var bar = $("#tabbar").getBoundingClientRect(), safeT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-t")) || 0;
-    var topMin = Math.max(16, safeT + 8) + R + (modo === "fija" ? 70 : 0), bajoMax = bar.top - 16 - R - (modo === "gesto" ? 56 : 0);
-    var cx = Math.min(Math.max(x, 16 + R), window.innerWidth - 16 - R), cy = modo === "fija" ? bar.top - 230 : y;
+    /* Decisión de Joan (27 nov 2026): la rueda sale siempre centrada en la pantalla, con el «+» y con el gesto. */
+    var topMin = Math.max(16, safeT + 8) + R + 70, bajoMax = bar.top - 16 - R - 56;
+    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
     cy = Math.min(Math.max(cy, topMin), Math.max(topMin, bajoMax));
     st.cx = cx; st.cy = cy; w.style.setProperty("--cx", cx + "px"); w.style.setProperty("--cy", cy + "px");
   };
   var abrir = function (x, y, modo) {
-    st.abierta = true; st.modo = modo; st.sel = -1; st.salio = false; st.foco = document.activeElement;
+    st.abierta = true; st.modo = modo; st.sel = -1; st.salio = false; st.foco = document.activeElement; st.ox = x; st.oy = y;
     colocar(x, y, modo);
     w.querySelector(".rs-punto").hidden = !fotoToca();
     w.querySelectorAll(".rueda-sec").forEach(function (b) { b.classList.remove("on"); });
@@ -3455,9 +3468,9 @@ function montarRueda() {
     if (!sinFoco && st.modo === "fija" && mas) mas.focus({ preventScroll: true });
   };
   var elegir = function (i) { var o = RUEDA[i]; cerrar(true); if (o) accionRueda(o.id); };
-  /* Por el ángulo del dedo respecto al centro, a partir de 62 px. */
+  /* Con la rueda centrada, en el gesto cuenta hacia dónde llevas el dedo desde donde se abrió (a partir de 62 px). */
   var porDedo = function (x, y) {
-    var dx = x - st.cx, dy = y - st.cy, d = Math.sqrt(dx * dx + dy * dy);
+    var dx = x - st.ox, dy = y - st.oy, d = Math.sqrt(dx * dx + dy * dy);
     if (d < RUEDA_RI) return -1;
     st.salio = true;
     var ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, mejor = -1, md = 1e9;
@@ -3500,7 +3513,7 @@ function montarTirar() {
   /* Nunca zoom: ni doble toque ni pellizco (salvo en el visor de fotos). */
   document.addEventListener("gesturestart", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); });
   document.addEventListener("dblclick", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); }, { passive: false });
-  var y0 = null, d = 0, modo = null;
+  var y0 = null, x0 = 0, d = 0, modo = null;
   var libre = function (e) {
     if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || rueda.st.abierta) return false;
     if (["inicio", "patrimonio", "objetivos", "imagine"].indexOf(ui.tab) < 0) return false;
@@ -3509,12 +3522,13 @@ function montarTirar() {
     return app.scrollTop <= 0;
   };
   var limpiar = function () { ind.classList.remove("on", "listo"); ind.style.setProperty("--d", "0px"); ind.style.setProperty("--k", "0"); };
-  app.addEventListener("touchstart", function (e) { if (e.touches.length === 1 && libre(e)) { y0 = e.touches[0].clientY; d = 0; modo = "tirar"; } else y0 = null; }, { passive: true });
+  app.addEventListener("touchstart", function (e) { if (e.touches.length === 1 && libre(e)) { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; d = 0; modo = "tirar"; } else y0 = null; }, { passive: true });
   app.addEventListener("touchmove", function (e) {
     if (y0 == null) return;
     var t = e.touches[0], y = t.clientY;
     if (modo === "rueda") { if (e.cancelable) e.preventDefault(); return rueda.marcar(rueda.porDedo(t.clientX, y)); }
-    var dy = y - y0;
+    var dy = y - y0, dxT = t.clientX - x0;
+    if (_gestoEje === "h" || (dy < UMBRAL_TIRAR && Math.abs(dxT) > Math.abs(dy))) { if (d) { limpiar(); d = 0; } y0 = null; return; } /* es un deslizar de lado */
     if (dy <= 0 || app.scrollTop > 0) { if (d) { limpiar(); d = 0; } y0 = dy <= 0 ? y0 : null; return; }
     /* Mientras se tira, el fondo se queda quieto: solo baja el círculo, con muelle. Sin vibración (iOS 26.5). */
     if (e.cancelable) e.preventDefault();
@@ -3539,6 +3553,104 @@ function montarTirar() {
   document.addEventListener("keydown", function (e) {
     if ((e.key === "+" || e.key === "n") && !e.target.closest("input, textarea, select") && $("#hoja").hidden && $("#flujo").hidden && !$("#cerrojo") && !rueda.st.abierta) { e.preventDefault(); abrirRuedaFija(); }
   });
+}
+
+/* ---------- Deslizar de lado para cambiar de pestaña [2.4 · 3.3] ----------
+   Inicio ⇄ Patrimonio ⇄ Objetivos ⇄ Imagine (el «+» se salta). La pestaña sigue al dedo y la vecina entra ya pintada
+   por el otro lado; la foto de fondo no se mueve y la píldora de la barra se reparte entre las dos. */
+var ORDEN_TABS = ["inicio", "patrimonio", "objetivos", "imagine"], _gestoEje = null;
+function htmlVecina(tab) {
+  var antes = ui.tab, v; ui.tab = tab;
+  try { v = VISTAS[tab](); } finally { ui.tab = antes; }
+  return '<div class="vec-in" style="transform:translate3d(0,' + (-(ui.scroll[tab] || 0)) + 'px,0)"><header class="cielo' + (v.cieloAlto ? " alto" : "") + '">' + v.cielo + '</header><main class="vec-vista">' + v.html + "</main></div>";
+}
+function montarDeslizarPestanas() {
+  var app = desplazador(), g = null, vec = document.createElement("div");
+  vec.id = "vecina"; vec.setAttribute("aria-hidden", "true"); vec.inert = true; vec.hidden = true;
+  app.insertBefore(vec, $("#pie"));
+  var reducir = function () { return !!(S && S.settings.reducirMovimiento) || matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  var fuera = function (e, t) {
+    if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta)) return true;
+    if (ORDEN_TABS.indexOf(ui.tab) < 0) return true;
+    if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return true; /* los bordes son del sistema */
+    if (e.target.closest(".chips, .cats-emoji, .emojis-rapidos, input, textarea, select, svg[role=img], .anillo, .tabbar, [data-desliza]")) return true;
+    if (ui.tab === "objetivos" && (ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true;
+    return false;
+  };
+  var capas = function () { return [$("#cielo"), $("#vista")]; };
+  var mover = function (off, conTrans) {
+    var W = window.innerWidth, tr = conTrans ? "transform var(--m-pestana) " + conTrans : "none";
+    capas().forEach(function (el) { el.style.transition = tr; el.style.transform = off ? "translate3d(" + off + "px,0,0)" : ""; });
+    vec.style.transition = tr;
+    if (g && g.vecino) vec.style.transform = "translate3d(" + (off + (g.dir > 0 ? W : -W)) + "px,0,0)";
+    pildora(Math.min(1, Math.abs(off) / W), conTrans);
+  };
+  var pildora = function (k, conTrans) {
+    var bar = $("#tabbar"), p = bar.querySelector(".pildora-movil"); if (!g || !g.a) return;
+    if (!p) { p = document.createElement("i"); p.className = "pildora-movil"; bar.insertBefore(p, bar.firstChild); }
+    var b = g.b || g.a, l = g.a.l + (b.l - g.a.l) * k, w = g.a.w + (b.w - g.a.w) * k;
+    p.style.transition = conTrans ? "left var(--m-pestana) " + conTrans + ", width var(--m-pestana) " + conTrans : "none";
+    p.style.left = l + "px"; p.style.width = w + "px"; p.style.top = g.a.t + "px"; p.style.height = g.a.h + "px";
+    bar.classList.add("desliza");
+  };
+  var rect = function (tab) {
+    var bar = $("#tabbar"), b = bar.querySelector('[data-a="tab:' + tab + '"]'); if (!b) return null;
+    var r = b.getBoundingClientRect(), rb = bar.getBoundingClientRect(); return { l: r.left - rb.left, t: r.top - rb.top, w: r.width, h: r.height };
+  };
+  var limpiar = function () {
+    capas().forEach(function (el) { el.style.transition = ""; el.style.transform = ""; });
+    vec.hidden = true; vec.innerHTML = ""; vec.style.transform = ""; vec.style.transition = "";
+    var bar = $("#tabbar"); bar.classList.remove("desliza"); var p = bar.querySelector(".pildora-movil"); if (p) p.remove();
+  };
+  var prepararVecino = function (dir) {
+    var i = ORDEN_TABS.indexOf(ui.tab), vecino = ORDEN_TABS[i + dir] || null;
+    if (g.dir === dir && g.listo) return;
+    g.dir = dir; g.vecino = vecino; g.listo = true; g.b = vecino ? rect(vecino) : null;
+    if (!vecino || g.reducir) { vec.hidden = true; vec.innerHTML = ""; return; }
+    vec.innerHTML = htmlVecina(vecino); vec.hidden = false; cargarMiniaturas(vec);
+  };
+  app.addEventListener("touchstart", function (e) {
+    _gestoEje = null; g = null;
+    if (e.touches.length !== 1) return;
+    var t = e.touches[0]; if (fuera(e, t)) return;
+    g = { x0: t.clientX, y0: t.clientY, eje: null, dx: 0, lx: t.clientX, lt: performance.now(), v: 0, dir: 0, reducir: reducir() };
+  }, { passive: true });
+  app.addEventListener("touchmove", function (e) {
+    if (!g) return;
+    var t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0, ahora = performance.now();
+    if (!g.eje) {
+      if (Math.abs(dx) + Math.abs(dy) < 12) { if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault(); return; }
+      g.eje = Math.abs(dx) > 1.5 * Math.abs(dy) ? "h" : "v"; _gestoEje = g.eje;
+      if (g.eje === "v") { g = null; return; }
+      g.a = rect(ui.tab);
+    }
+    if (e.cancelable) e.preventDefault();
+    var dt = Math.max(1, ahora - g.lt); g.v = 0.7 * ((t.clientX - g.lx) / dt) + 0.3 * g.v; g.lx = t.clientX; g.lt = ahora; g.dx = dx;
+    if (dx === 0) return;
+    prepararVecino(dx < 0 ? 1 : -1);
+    if (g.reducir) return; /* sin seguimiento: al soltar, si el gesto es claro, cambia con un fundido */
+    var off = g.vecino ? dx : dx / (1 + Math.abs(dx) / 60) ; /* en los extremos, muelle con resistencia */
+    mover(off);
+  }, { passive: false });
+  var soltar = function () {
+    if (!g || g.eje !== "h") { g = null; return; }
+    var W = window.innerWidth, d = g, vale = d.vecino && (Math.abs(d.dx) > W * 0.35 || (Math.abs(d.v) > 0.4 && (d.v < 0) === (d.dx < 0)));
+    g = d;
+    if (d.reducir) {
+      g = null; limpiar(); if (!vale) return;
+      app.style.transition = "opacity 120ms linear"; app.style.opacity = "0";
+      return setTimeout(function () { irA(d.vecino, null, { sinAnim: true }); app.style.opacity = ""; setTimeout(function () { app.style.transition = ""; }, 130); }, 120);
+    }
+    if (vale) {
+      mover(d.dir > 0 ? -W : W, "var(--c-salida)");
+      setTimeout(function () { g = null; irA(d.vecino, null, { sinAnim: true }); limpiar(); }, 290);
+    } else {
+      mover(0, "var(--c-muelle)");
+      setTimeout(function () { g = null; limpiar(); }, 290);
+    }
+  };
+  app.addEventListener("touchend", soltar, { passive: true });
+  app.addEventListener("touchcancel", function () { if (g && g.eje === "h") { g.dx = 0; g.v = 0; soltar(); } else g = null; }, { passive: true });
 }
 
 /* Ajustes ya no es una pestaña: se abre con la rueda dentada de Inicio y vuelve con «‹ Inicio» o deslizando a la derecha. */
@@ -3651,11 +3763,12 @@ function vigilarHapticos() {
     .observe(document.body, { childList: true, subtree: true });
   ponerHapticos();
 }
-function irA(tab, sub) {
-  var cambia = ui.tab !== tab;
+function irA(tab, sub, op) {
+  var cambia = ui.tab !== tab, app = desplazador();
+  if (cambia) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
   ui.tab = tab; if (sub) ui.sub = sub;
-  pintar(true);
-  if (cambia) desplazador().scrollTop = 0;
+  pintar(!(op && op.sinAnim));
+  if (cambia) app.scrollTop = ui.scroll[tab] || 0;
 }
 
 /* ---------- Piezas reutilizables ---------- */
@@ -3860,10 +3973,10 @@ function contarCifra() {
   var fin = Number(el.dataset.valor), ini = Number(localStorage.getItem("m1m0ney2.visto") || fin);
   localStorage.setItem("m1m0ney2.visto", String(fin));
   if (ini === fin || S.settings.reducirMovimiento || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  var t0 = performance.now(), D = 1100;
+  var t0 = performance.now(), D = 700; /* --m-cifra */
   (function paso(ahora) {
     var k = Math.min(1, (ahora - t0) / D), e = 1 - Math.pow(1 - k, 3);
-    el.textContent = eur(Math.round(ini + (fin - ini) * e));
+    el.innerHTML = cifraPartida(Math.round(ini + (fin - ini) * e));
     if (k < 1) requestAnimationFrame(paso); else el.classList.add("destello");
   })(t0);
 }
@@ -6368,7 +6481,9 @@ function motivoCinematica() {
   if (S.settings.entradaVista !== APP_VERSION) return "version";
   var hoy = hoyISO();
   try { if (localStorage.getItem("m1m0ney2.logroDia") === hoy && localStorage.getItem("m1m0ney2.cineLogro") !== hoy) return "logro"; } catch (e) {}
-  return "entrada";
+  /* 2.4 · 3.6 [A10]: completa solo la primera vez del día (cambio de fecha local desde la última apertura). */
+  try { if (localStorage.getItem("m1m0ney2.ultimaApertura") !== hoy) return "dia"; } catch (e) {}
+  return null;
 }
 /* Reparto para el dial: hasta 4 familias reales; sin datos, un dial neutro sin etiquetas. */
 function familiasDial(privado) {
@@ -6619,9 +6734,13 @@ function pantallaLogo(ms, conToque, seguir) {
   p.id = "puerta"; p.className = ""; p.innerHTML = LOGO_M + '<div class="pide-m"><span class="anillo-p"></span><span class="txt-p">Toca para entrar</span></div>';
   if (!p.parentNode) document.body.appendChild(p);
   try { prepararAudio(); } catch (e) {}
-  var salir = function () { p.classList.add("fuera"); setTimeout(function () { p.remove(); }, 450); };
-  setTimeout(function () {
-    if (!conToque) { seguir(); return salir(); }
+  var corta = ms <= 300, hecho = false;
+  p.classList.toggle("corta", corta);
+  var salir = function () { p.classList.add("fuera"); setTimeout(function () { p.remove(); }, corta ? 320 : 450); };
+  /* Un toque salta siempre el logo. */
+  if (!conToque) p.onclick = function () { if (hecho) return; hecho = true; clearTimeout(tl); seguir(); salir(); };
+  var tl = setTimeout(function () {
+    if (!conToque) { if (hecho) return; hecho = true; seguir(); return salir(); }
     p.classList.add("pide"); p.setAttribute("role", "button"); p.setAttribute("aria-label", "Toca para entrar");
     p.onclick = function () {
       p.onclick = null;
@@ -6677,6 +6796,7 @@ function entradaCine(motivo, alTerminar, opciones) {
     if (parar && Date.now() - inicio < CINE_FIN - 100) parar(0.15);
     S.settings.entradaVista = APP_VERSION;
     if (motivo === "logro") try { localStorage.setItem("m1m0ney2.cineLogro", hoyISO()); } catch (e) {}
+    try { localStorage.setItem("m1m0ney2.ultimaApertura", hoyISO()); } catch (e) {}
     guardar();
     /* Con cerrojo, su fondo es el de la animación: no se ve la pantalla de inicio entre una y otro. */
     c.classList.add("sale"); if (!opciones.privado) document.body.classList.remove("en-cine");
@@ -7890,7 +8010,7 @@ function arrancar() {
   aplicarTema();
   /* Tocar fuera de una hoja con algo escrito no la cierra: avisa, y la ✕ o Cancelar sí la cierran. */
   $("#velo").onclick = function () { if (Date.now() - (window._hojaAbiertaEn || 0) < 450) return; /* el clic del mismo toque que abrió la hoja no la cierra */ if ($("#hoja").dataset.sucio) { vibrar("ligero"); return avisar("Tienes algo sin guardar. Para salir sin guardar, toca la ✕"); } cerrarHoja(); };
-  montarVolverAjustes();
+  montarVolverAjustes(); montarDeslizarPestanas();
   montarTirar();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */
@@ -7908,7 +8028,9 @@ function arrancar() {
     if (!S) { S = estadoVacio(); }
     var seguir = function () { if (!S.onboarded) flujoBienvenida(); else pintar(true); };
     /* 1,5 s de carga con el logo (desde que se abre la app) y luego la animación o, sin ella, el cerrojo. */
-    secuenciaEntrada(motivo, seguir, 1500 - (window.performance ? performance.now() : 0));
+    /* Cinemática: 1,5 s de logo y la animación. El resto de aperturas: logo 0,3 s y fundido de 300 ms [A10]. */
+    secuenciaEntrada(motivo, seguir, (motivo ? 1500 : 300) - (window.performance ? performance.now() : 0));
+    try { localStorage.setItem("m1m0ney2.ultimaApertura", hoyISO()); } catch (e) {}
     setTimeout(function () { carga.remove(); }, 50);
     /* Tras recargar ya no hay «Deshacer» posible: la copia interna de vaciar o restaurar sobra. */
     try { localStorage.removeItem(KEY_DESHACER); } catch (e) {}
