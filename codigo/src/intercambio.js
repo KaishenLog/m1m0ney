@@ -155,6 +155,8 @@ function exportarCSVs(S) {
   if (st.fondoMias && Object.keys(st.fondoMias).length) filasAj.push(["datos:fondoMias", JSON.stringify(st.fondoMias)]);
   /* Lo decorativo del lienzo y el planificador viajan como texto estructurado: no tienen sentido en una hoja de cálculo. */
   ["planes", "areas", "lienzo", "trazos"].forEach(function (k) { if ((S[k] || []).length) filasAj.push(["datos:" + k, JSON.stringify(S[k])]); });
+  if (S.gastos && Object.keys(S.gastos).length) filasAj.push(["datos:gastos", JSON.stringify(S.gastos)]);
+  if (st.patio) filasAj.push(["datos:patio", JSON.stringify(st.patio)]);
   archivos.push({ nombre: "12 ajustes.csv", texto: csvTexto(["Ajuste", "Valor"], filasAj) });
 
   var fuenteTxt = function (o) {
@@ -326,6 +328,7 @@ function importarCSVs(archivos) {
   if (aj["Recordatorio"]) { var rc = aj["Recordatorio"].split("·").map(function (x) { return x.trim(); }); st.recordatorio = { dia: parseNum(rc[0]), hora: rc[1] || "20:00" }; }
   if (aj["Cinemática vista"]) st.entradaVista = aj["Cinemática vista"];
   if (aj["datos:fondoMias"]) { try { st.fondoMias = JSON.parse(aj["datos:fondoMias"]); } catch (e) {} delete S.fondoMias; }
+  if (aj["datos:patio"]) { try { st.patio = JSON.parse(aj["datos:patio"]); } catch (e) {} delete S.patio; }
   var objs = busca("objetivos.csv");
   if (objs) {
     var bits = {}; (busca("bitácora.csv") || busca("bitacora.csv") || []).forEach(function (r) { (bits[r.objetivo_id] = bits[r.objetivo_id] || []).push({ f: lFecha(r["Fecha"]) || r["Fecha"], t: r["Nota"] }); });

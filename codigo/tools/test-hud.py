@@ -3,13 +3,15 @@
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.5.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.6.0"
 SHOT = "/home/claude/rev/f25/"
 res = []
+import os; FECHA = os.environ.get("FECHA", "2026-11-23T10:00:00")  # fecha fija: la ventana del gráfico depende del día (un logro puede caer bajo el dedo)
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:160] if det != "" else ""))
 async def toque(cdp, tipo, pts): await cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(pts)]})
 async def nueva(b, reducir=False, demo=DEMO):
     c = await b.new_context(viewport={"width": 393, "height": 852}, locale="es-ES", has_touch=True, is_mobile=True, device_scale_factor=2, reduced_motion="reduce" if reducir else "no-preference")
+    if FECHA: await c.clock.install(time=FECHA)
     await c.grant_permissions(["clipboard-read", "clipboard-write"], origin="http://localhost:8765")
     await c.add_init_script("localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(demo)) + "); localStorage.setItem('m1m0ney2.ultimaApertura', new Date().toISOString().slice(0,10));")
     pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))

@@ -553,7 +553,7 @@ function vibrar(tipo) {
   _hap.click();
   for (var i = 1; i < n; i++) setTimeout(function () { _hap.click(); }, i * 110);
 }
-var _hapTocado = -1e9, HAP_SEL = ".teclado button, .interruptor, .seg2 button, #tabbar .mas, #rueda.fija .rueda-sec, .hap-exito, #hud .hud-btn, #hud .hud-op, #hud .hud-fila"; /* 2.4 · 3.5: solo toques con motivo */
+var _hapTocado = -1e9, HAP_SEL = ".teclado button, .interruptor, .seg2 button, #tabbar .mas, #rueda.fija .rueda-sec, .hap-exito, #hud .hud-btn, #hud .hud-op, #hud .hud-fila, #patio .pt-btn"; /* 2.4 · 3.5: solo toques con motivo */
 var esIOSHap = (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) && "switch" in document.createElement("input");
 function ponerHapticos() {
   if (!esIOSHap || !S || S.settings.vibracion === false) { document.querySelectorAll(".hap-sw").forEach(function (x) { x.remove(); }); return; }
@@ -825,6 +825,8 @@ VISTAS.patrimonio = function () {
   var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
     return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
+  /* 2.6 · El patio: el campo, a un toque desde Patrimonio */
+  if (!vacia && window.PatioMotor) html += '<button type="button" class="campo-btn" data-a="campo"><span class="campo-ico" aria-hidden="true">' + icono("hoja", 18) + '</span><span class="txt"><strong>Campo</strong><small>El flujo de tu dinero, como un patio que crece</small></span>' + icono("adelante", 16) + "</button>";
   html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subAnalisis })[vacia ? "resumen" : ui.sub]();
   return { cielo: cielo, html: html, plegable: true, despues: ui.sub === "movimientos" ? montarLibro : null };
 };
@@ -1190,7 +1192,8 @@ VISTAS.ajustes = function () {
   html += bloque("Dinero e impuestos", '<div class="panel lista">' +
     item("monedas", "moneda", "Monedas y cambio", esc(S.settings.monedas.join(" · "))) +
     item("perfiles", "escudo", "País y fiscalidad", esc(perfil.pais)) +
-    item("parametros", "deslizadores", "Parámetros de análisis", "") + "</div>");
+    item("parametros", "deslizadores", "Parámetros de análisis", "") +
+    item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>");
   html += bloque("Copias y mudanza", '<div class="panel lista">' +
     item("copia", "copiaArriba", "Guardar o enviar copia", S.lastBackup ? fechaCorta(fechaLocal(S.lastBackup)) : "Nunca") +
     item("mudanza", "copiaDerecha", "Mudanza a otro móvil", "") +
@@ -1210,6 +1213,7 @@ ACC_EXTRA.queEsAjustes = function () {
     ["Proveedores", "Dónde está el dinero: tu banco, tu bróker, tu exchange."], ["Fuentes de ingreso", "De dónde te entra dinero: nómina, alquiler, dividendos…"],
     ["Aportaciones rápidas", "Movimientos que repites. Se usan desde «Repetir» al apuntar."], ["Monedas y cambio", "La moneda base y el cambio de las demás."],
     ["País y fiscalidad", "Las reglas de Hacienda con las que se estiman tus impuestos."], ["Parámetros de análisis", "Inflación, gasto mensual, rentabilidades para proyectar, avisos de la foto del mes y la compra mínima del plan."],
+    ["El patio", "Qué cuenta es tu fondo de seguridad y cuándo cambia de tamaño y de aspecto cada árbol del campo."],
     ["Copias y mudanza", "La copia ligera (CSV) protege tus datos; la mudanza lleva todo, con fotos, a otro móvil."], ["Recordatorio mensual", "Un aviso en el calendario de tu móvil para hacer la foto del mes."],
     ["Cerrojo", "PIN y, si quieres, Face ID o huella. Tapa la app al salir y se cierra sola."], ["Zona delicada", "Vaciar se puede deshacer justo después; borrar todo, no."]];
   abrirHoja("¿Qué es cada ajuste?", '<div class="panel lista">' + Q.map(function (q) { return '<div class="fila"><span class="txt"><strong>' + q[0] + "</strong><small>" + q[1] + "</small></span></div>"; }).join("") + "</div>", {});

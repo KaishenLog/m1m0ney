@@ -56,10 +56,12 @@ function bioResumen() {
 function inertesCerrojo(si) {
   if (si && typeof _rueda !== "undefined" && _rueda && _rueda.st.abierta) _rueda.cerrar(true);
   if (si && typeof HUD !== "undefined" && HUD) cerrarHud(true);
-  ["app", "tabbar", "hoja", "flujo", "velo", "fondo", "rueda"].forEach(function (id) {
+  ["app", "tabbar", "hoja", "flujo", "velo", "fondo", "rueda", "patio"].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
     el.inert = !!si; if (si) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
   });
+  /* 2.6: con el campo abierto, lo de debajo sigue inerte al abrir el cerrojo */
+  if (!si && typeof PATIO !== "undefined" && PATIO && !PATIO.op.cerrojo) PATIO.inertes.forEach(function (x) { x.inert = true; });
 }
 
 /* ---------- Pantalla de cerrojo ---------- */
@@ -97,6 +99,7 @@ function cerrar(opciones) {
   var mirando = function (si) { c.classList.toggle("mirando", !!si); };
   function abrir() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); inertesCerrojo(false);
+    if (typeof patioTrasCerrojo === "function") patioTrasCerrojo(); /* 2.6: el patio de la entrada revela tus cifras */
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);

@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.5.0";
+var APP_VERSION = "2.6.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -96,7 +96,7 @@ function estadoVacio() {
     perfiles: [perfilEspana()],
     familias: [], tipos: [], proveedores: [], posiciones: [],
     cortes: [], movimientos: [], ingresos: [], fuentes: [], plantillas: [],
-    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: []
+    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}
   };
 }
 
@@ -992,6 +992,9 @@ function sanear(S) {
   });
   S.ideas.forEach(function (d) { if (!d.etapa) d.etapa = "semilla"; if (!d.fotos) d.fotos = []; if (!d.sim) d.sim = null; });
   if (!S.trazos) S.trazos = []; if (!S.lienzo) S.lienzo = [];
+  /* 2.6 · El patio: el gasto de cada mes (un número tecleado por mes, en céntimos) y los ajustes del patio */
+  var gs = {}; if (S.gastos && typeof S.gastos === "object" && !Array.isArray(S.gastos)) Object.keys(S.gastos).forEach(function (k) { var v = Math.round(Number(S.gastos[k])); if (/^\d{4}-\d{2}$/.test(k) && isFinite(v) && v >= 0) gs[k] = v; }); S.gastos = gs;
+  if (S.settings.patio && typeof S.settings.patio !== "object") delete S.settings.patio;
   S.schema = SCHEMA;
   /* Dinero parado: el aportado es siempre el valor. Es una propiedad del tipo. */
   S.cortes.forEach(function (c) {

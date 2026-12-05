@@ -9,7 +9,7 @@ function abrirHoja(titulo, cuerpo, op) {
   var h = $("#hoja"), velo = $("#velo");
   h.dataset.sucio = op.sucio ? "1" : ""; window._hojaAbiertaEn = Date.now();
   /* Una hoja abierta encima de un paso a paso (p. ej. «No hay bastante») tiene que quedar por delante de él. */
-  var sobreFlujo = !$("#flujo").hidden; h.style.zIndex = sobreFlujo ? "46" : ""; velo.style.zIndex = sobreFlujo ? "45" : "";
+  var sobreFlujo = !$("#flujo").hidden, sobrePatio = !!document.getElementById("patio"); h.style.zIndex = sobrePatio ? "52" : sobreFlujo ? "46" : ""; velo.style.zIndex = sobrePatio ? "51" : sobreFlujo ? "45" : "";
   h.innerHTML = '<div class="asa"></div><div class="hoja-cab">' + (op.volver ? '<button type="button" class="icobtn" data-h="__volver" aria-label="Volver">' + icono("atras", 18) + "</button>" : "") +
     "<h2>" + esc(titulo) + '</h2><button type="button" class="icobtn" data-h="__cerrar" aria-label="Cerrar">' + icono("cerrar", 18) + "</button></div>" +
     '<form novalidate autocomplete="off">' + cuerpo + "</form>";

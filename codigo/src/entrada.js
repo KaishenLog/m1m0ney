@@ -302,7 +302,7 @@ document.addEventListener("visibilitychange", function () {
   var msFuera = _fueraDesde ? Date.now() - _fueraDesde : 0, fuera = msFuera >= CINE_VUELTA_MIN * 60000; _fueraDesde = null;
   var conf = typeof cerrojoConf === "function" ? cerrojoConf() : null;
   if (conf && msFuera > (conf.minutos || 5) * 60000) return; /* con cerrojo vencido la app se recarga: animación y Face ID solos */
-  if (!fuera || !S || !S.onboarded || document.getElementById("cine") || document.getElementById("puerta") || !$("#flujo").hidden) return;
+  if (!fuera || !S || !S.onboarded || document.getElementById("cine") || document.getElementById("patio") || document.getElementById("puerta") || !$("#flujo").hidden) return;
   setTimeout(function () { /* deja que el cerrojo se cierre primero; se esconde hasta que acabe la animación */
     var m = motivoCinematica(); if (!m) return;
     var c = document.getElementById("cerrojo"); if (c && typeof _cerrado !== "undefined" && _cerrado) c.classList.add("tras-cine");
@@ -313,7 +313,9 @@ var _cinePendiente = false;
 function cineTrasAbrir() { if (!_cinePendiente) return; _cinePendiente = false; var m = motivoCinematica(); if (m && S && S.onboarded) entradaCine(m, function () { pintar(true); }); }
 function entradaCine(motivo, alTerminar, opciones) {
   opciones = opciones || {};
-  if (document.getElementById("cine")) return;
+  if (document.getElementById("cine") || document.getElementById("patio")) return;
+  /* 2.6 · Con fotos del mes, la entrada es «El patio»: el flujo del dinero de tu último mes. */
+  if (typeof patioDisponible === "function" && patioDisponible()) return entradaPatio(motivo, alTerminar, opciones);
   var c = document.createElement("div"); c.id = "cine"; c.className = "cn"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "M1M0NEY");
   c.innerHTML = htmlCine(opciones.privado);
   document.body.appendChild(c);
