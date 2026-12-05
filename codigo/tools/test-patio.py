@@ -12,7 +12,7 @@ def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond
 async def nueva(b, demo=DEMO, hoy_visto=True, reducir=False, cerrojo=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, reduced_motion="reduce" if reducir else "no-preference")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.6.0"
+    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.6.1"
     ini = "if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");"
     if hoy_visto: ini += "localStorage.setItem('m1m0ney2.ultimaApertura', '" + FECHA[:10] + "');"
     ini += "}"
@@ -34,35 +34,27 @@ async def main():
         b = await p.chromium.launch()
         todos_errs = []
 
-        # ---------- Entrada: primera apertura del día ----------
+        # ---------- La entrada sigue siendo la cinemática de siempre ----------
         c, pg, errs = await nueva(b, hoy_visto=False); J = pg.evaluate
         await pg.wait_for_timeout(2000)
-        r = await J("[!!document.getElementById('patio'), !!document.getElementById('cine'), PATIO&&PATIO.fase, document.querySelector('#app').inert]")
-        ok("1 · la primera apertura del día entra con El patio (no la cinemática antigua) y la app queda inerte debajo", r[0] and not r[1] and r[2] == "secuencia" and r[3], r)
-        await pg.screenshot(path=SHOT + "t-entrada.png")
-        await pg.wait_for_timeout(5800)
-        r = await J("[PATIO&&PATIO.fase, !document.querySelector('#patio .pt-cab').hidden, S.settings.entradaVista, localStorage.getItem('m1m0ney2.ultimaApertura'), document.querySelectorAll('.pt-foco').length]")
-        ok("2 · la entrada completa termina sola (≤ 7,8 s) en el campo, con cabecera, y marca el día como visto", r[0] == "fin" and r[1] and r[2] == "2.6.0" and r[3] == FECHA[:10] and r[4] > 5, r)
-        await pg.screenshot(path=SHOT + "t-reposo.png")
-        # Cifras del escenario contra los datos
+        r = await J("[!!document.getElementById('patio'), !!document.getElementById('cine')]")
+        ok("1 · la primera apertura del día entra con la cinemática de siempre, no con el patio", not r[0] and r[1], r)
+        await pg.wait_for_timeout(6000)
+        ok("2 · al acabar la entrada no se abre el campo", not await J("!!document.getElementById('patio')"))
+        await J("abrirCampo({corta:false}); 0"); await pg.wait_for_timeout(1200)
+        r = await J("[!!document.getElementById('patio'), PATIO&&PATIO.fase, document.querySelector('#app').inert]")
+        ok("3 · la animación completa del campo (↻) arranca y deja la app inerte debajo", r[0] and r[1] == "secuencia" and r[2], r)
+        await pg.mouse.click(195, 420); await pg.wait_for_timeout(500)
+        ok("4 · un toque durante la animación la salta al momento", await J("PATIO&&PATIO.fase") == "fin")
+        await pg.wait_for_timeout(500)
         r = await J("""(()=>{const e=PATIO.e, uc=ultimoCorte(S), t=totales(S,uc).val;
           const inv=S.posiciones.filter(p=>!p.practica&&!esParado(S,p)).reduce((a,p)=>a+((uc.v[p.id]||{}).val||0),0);
           const par=S.posiciones.filter(p=>!p.practica&&esParado(S,p)).reduce((a,p)=>a+((uc.v[p.id]||{}).val||0),0);
-          return [e.patrimonio, t, e.valorEn(e.N-1), inv, e.parado, par, e.pos.some(p=>S.posiciones.find(q=>q.id===p.id).practica)]})()""")
-        ok("3 · el campo dice la verdad: patrimonio, árboles (inversiones) y lago (dinero parado) cuadran al céntimo con la última foto", r[0] == r[1] and r[2] == r[3] and r[4] == r[5] and not r[6], r)
-        r = await J("(()=>{const d=PATIO.d;return [d.clave, d.entra, d.gasto, d.abono, d.pozo]})()")
-        ok("4 · sin gasto apuntado no se inventa el ahorro (gasto null, al pozo 0)", r[2] is None and r[4] == 0, r)
-        # Cerrar
+          return [e.patrimonio, t, e.valorEn(e.N-1), inv, e.parado, par, e.pos.some(p=>S.posiciones.find(q=>q.id===p.id).practica), document.querySelectorAll('.pt-foco').length, PATIO.d.gasto, PATIO.d.pozo]})()""")
+        ok("5 · el campo dice la verdad: patrimonio, árboles (inversiones) y lago (dinero parado) cuadran al céntimo; sin gasto apuntado no se inventa el ahorro", r[0] == r[1] and r[2] == r[3] and r[4] == r[5] and not r[6] and r[7] > 5 and r[8] is None and r[9] == 0, r)
         await pg.click('#patio [data-pt="cerrar"]'); await pg.wait_for_timeout(500)
         r = await J("[!!document.getElementById('patio'), document.querySelector('#app').inert, document.body.classList.contains('con-patio'), PATIO]")
-        ok("5 · × cierra el campo y devuelve la app (sin inert, sin restos)", not r[0] and not r[1] and not r[2] and r[3] is None, r)
-        todos_errs += errs; await c.close()
-
-        # ---------- Saltar ----------
-        c, pg, errs = await nueva(b, hoy_visto=False); J = pg.evaluate
-        await pg.wait_for_timeout(2300)
-        await pg.mouse.click(195, 420); await pg.wait_for_timeout(500)
-        ok("6 · un toque durante la entrada la salta al momento", await J("PATIO&&PATIO.fase") == "fin")
+        ok("6 · × cierra el campo y devuelve la app (sin inert, sin restos)", not r[0] and not r[1] and not r[2] and r[3] is None, r)
         todos_errs += errs; await c.close()
 
         # ---------- Campo desde Patrimonio, paneles, gasto ----------
@@ -172,22 +164,23 @@ async def main():
         ok("28 · con «reducir movimiento», el campo aparece ya en reposo, sin animación de entrada", await J("PATIO&&PATIO.fase") == "fin" and await J("PATIO.m.reducir"))
         todos_errs += errs; await c.close()
 
-        # ---------- Cerrojo ----------
+        # ---------- Cerrojo con el campo abierto ----------
         c, pg, errs = await nueva(b, cerrojo=True); J = pg.evaluate
-        await pg.wait_for_timeout(2300)
-        r = await J("[!!document.getElementById('patio'), PATIO&&PATIO.m.cerrojo, PATIO&&PATIO.m.u(), !!document.getElementById('cerrojo')]")
-        ok("29 · con cerrojo, la entrada es el patio sin tus cifras (proporción revelada 0) y aún sin cerrojo encima", r[0] and r[1] and r[2] == 0 and not r[3], r)
-        await pg.screenshot(path=SHOT + "t-cerrojo-1.png")
-        await pg.mouse.click(195, 420); await pg.wait_for_timeout(900)
-        r = await J("[PATIO&&PATIO.fase, document.getElementById('cerrojo')&&getComputedStyle(document.getElementById('cerrojo')).visibility, PATIO&&PATIO.m.u(), document.querySelector('#patio .pt-cab').hidden, document.getElementById('patio').inert]")
-        ok("30 · al terminar, aparece el cerrojo encima; el patio espera detrás sin cifras e inerte", r[0] == "cerrojo" and r[1] == "visible" and r[2] == 0 and r[3] and r[4], r)
-        await pg.screenshot(path=SHOT + "t-cerrojo-2.png")
+        await pg.wait_for_timeout(9000)
+        r = await J("[!!document.getElementById('patio'), !!document.getElementById('cerrojo')]")
+        ok("29 · con cerrojo, la entrada no abre el campo y el cerrojo aparece", not r[0] and r[1], r)
         for d_ in "123456":
             await J(f"(()=>{{const b=[...document.querySelectorAll('#cerrojo button')].find(x=>x.textContent.trim()==='{d_}');b&&b.click()}})()"); await pg.wait_for_timeout(120)
-        await pg.wait_for_timeout(2200)
-        r = await J("[!!document.getElementById('cerrojo'), PATIO&&PATIO.fase, PATIO&&PATIO.m.u(), !document.querySelector('#patio .pt-cab').hidden, document.querySelector('#app').inert, document.getElementById('patio').inert, document.querySelector('#patio .pt-cifra').textContent]")
-        ok("31 · al abrir el cerrojo con el PIN, el patio revela tus cifras y queda en reposo, con la app inerte debajo", not r[0] and r[1] == "fin" and r[2] == 1 and r[3] and r[4] and not r[5] and "104.641" in r[6], r)
-        await pg.screenshot(path=SHOT + "t-cerrojo-3.png")
+        await pg.wait_for_timeout(1500)
+        await J("abrirCampo({corta:true}); 0"); await pg.wait_for_timeout(2600)
+        await J("cerrar({auto:true}); 0"); await pg.wait_for_timeout(600)
+        r = await J("[document.getElementById('patio').inert, !!document.getElementById('cerrojo')]")
+        ok("30 · si el cerrojo se cierra con el campo abierto, el campo queda tapado e inerte", r[0] and r[1], r)
+        for d_ in "123456":
+            await J(f"(()=>{{const b=[...document.querySelectorAll('#cerrojo button')].find(x=>x.textContent.trim()==='{d_}');b&&b.click()}})()"); await pg.wait_for_timeout(120)
+        await pg.wait_for_timeout(1500)
+        r = await J("[!!document.getElementById('cerrojo'), document.getElementById('patio').inert, document.querySelector('#app').inert]")
+        ok("31 · al abrir el cerrojo, el campo vuelve a responder y la app sigue inerte debajo", not r[0] and not r[1] and r[2], r)
         todos_errs += errs; await c.close()
 
         # ---------- Sin fotos: la cinemática de siempre ----------

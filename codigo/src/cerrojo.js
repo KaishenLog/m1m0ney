@@ -99,7 +99,6 @@ function cerrar(opciones) {
   var mirando = function (si) { c.classList.toggle("mirando", !!si); };
   function abrir() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); inertesCerrojo(false);
-    if (typeof patioTrasCerrojo === "function") patioTrasCerrojo(); /* 2.6: el patio de la entrada revela tus cifras */
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);

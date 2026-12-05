@@ -313,9 +313,8 @@ var _cinePendiente = false;
 function cineTrasAbrir() { if (!_cinePendiente) return; _cinePendiente = false; var m = motivoCinematica(); if (m && S && S.onboarded) entradaCine(m, function () { pintar(true); }); }
 function entradaCine(motivo, alTerminar, opciones) {
   opciones = opciones || {};
-  if (document.getElementById("cine") || document.getElementById("patio")) return;
-  /* 2.6 · Con fotos del mes, la entrada es «El patio»: el flujo del dinero de tu último mes. */
-  if (typeof patioDisponible === "function" && patioDisponible()) return entradaPatio(motivo, alTerminar, opciones);
+  if (document.getElementById("cine")) return;
+  if (document.getElementById("patio")) { if (alTerminar) alTerminar(); return; } /* con el campo abierto no hay cinemática */
   var c = document.createElement("div"); c.id = "cine"; c.className = "cn"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "M1M0NEY");
   c.innerHTML = htmlCine(opciones.privado);
   document.body.appendChild(c);

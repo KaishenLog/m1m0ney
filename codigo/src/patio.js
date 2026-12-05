@@ -1,6 +1,6 @@
 /* =========================================================================
    M1M0NEY 2.6 · «El patio»: el flujo del dinero (diseño de Claude Design, 5 dic 2026)
-   Construye el escenario del motor con los datos reales, monta la vista Campo y la entrada,
+   Construye el escenario del motor con los datos reales, monta la vista Campo (Patrimonio › Campo; no es la entrada de la app),
    y añade el gasto del mes y los ajustes del patio. El dibujo nunca miente: cada cosa sale de un dato.
    ========================================================================= */
 
@@ -134,7 +134,7 @@ function patioDisponible() { return !!(S && S.onboarded && window.PatioMotor && 
 function aplicarAjustesPatio() { var c = patioConf(S); if (window.PatioMotor) PatioMotor.ajustes(c.aj || PatioMotor.ajustesPorDefecto()); }
 
 /* =========================================================================
-   Vista Campo y entrada
+   Vista Campo
    ========================================================================= */
 var PATIO = null;
 var ICO_PT = {
@@ -145,7 +145,7 @@ var ICO_PT = {
   pausa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
   semilla: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v-7"/><path d="M12 13c0-3 2-5 6-5 0 3-2 5-6 5z"/><path d="M12 15c0-2.5-1.8-4-5-4 0 2.5 1.8 4 5 4z"/><path d="M8 20h8"/></svg>'
 };
-/* op: { entrada: bool, corta: bool, cerrojo: bool, alFin: fn, alCerrar: fn, origen: el } */
+/* op: { corta: bool, alFin: fn, alCerrar: fn, origen: el } · El campo es un complemento de Patrimonio (no es la entrada de la app). */
 function abrirCampo(op) {
   op = op || {};
   if (!patioDisponible()) { if (op.alFin) op.alFin(); return null; }
@@ -158,7 +158,7 @@ function abrirCampo(op) {
     '<button type="button" class="pt-escena" aria-label="Resumen del mes: ingresos, gastos, ahorro e inversiones. Toca para saltar."></button><div class="pt-focos"></div>' +
     '<div class="pt-cab" hidden><button type="button" class="pt-btn pt-ico" data-pt="cerrar" aria-label="Cerrar el campo">' + ICO_PT.x + '</button>' +
     '<span class="pt-tit"><span class="pt-k">Campo</span><b class="pt-cifra num"></b></span>' +
-    '<button type="button" class="pt-btn pt-ico" data-pt="repetir" aria-label="Ver la entrada de nuevo">' + ICO_PT.rep + "</button>" +
+    '<button type="button" class="pt-btn pt-ico" data-pt="repetir" aria-label="Ver la animación completa">' + ICO_PT.rep + "</button>" +
     '<button type="button" class="pt-btn pt-ico" data-pt="ajustes" aria-label="Ajustes del patio">' + ICO_PT.aj + "</button></div>" +
     '<div class="pt-saltar" aria-hidden="true">Toca para saltar</div>' +
     '<div class="pt-tiempo" hidden><button type="button" class="pt-btn pt-ico pt-play" data-pt="play" aria-label="Ver crecer el campo mes a mes">' + ICO_PT.play + "</button>" +
@@ -169,16 +169,16 @@ function abrirCampo(op) {
     "</div>";
   document.body.appendChild(el);
   PATIO = { el: el, e: e, d: d, op: op, k: e.N - 1, fase: "secuencia", inertes: [] };
-  if (!op.cerrojo) Array.prototype.forEach.call(document.body.children, function (x) { if (x !== el && x.id !== "aviso" && x.id !== "hoja" && x.id !== "velo" && x.id !== "cerrojo" && !x.inert && x.tagName !== "SCRIPT") { x.inert = true; PATIO.inertes.push(x); } });
+  Array.prototype.forEach.call(document.body.children, function (x) { if (x !== el && x.id !== "aviso" && x.id !== "hoja" && x.id !== "velo" && x.id !== "cerrojo" && !x.inert && x.tagName !== "SCRIPT") { x.inert = true; PATIO.inertes.push(x); } });
   document.body.classList.add("con-patio");
   patioEscala(); window.addEventListener("resize", patioEscala);
   var caja = el.querySelector(".pt-caja"), cv = el.querySelector(".pt-cv"), fondo = el.querySelector(".pt-fondo");
   var reducir = !!(S.settings.reducirMovimiento) || matchMedia("(prefers-reduced-motion: reduce)").matches;
   PATIO.m = PatioMotor.crear(cv, {
-    fondo: fondo, cerrojo: !!op.cerrojo, reducir: reducir, corta: !!op.corta, mes: d, escenario: "real",
+    fondo: fondo, cerrojo: false, reducir: reducir, corta: !!op.corta, mes: d, escenario: "real",
     alFase: function (f) { patioFase(f); },
     alCuenta: function (c) { var b = el.querySelector(".pt-cifra"); if (b && PATIO && PATIO.fase !== "fin") b.textContent = eur(e.patrimonio); },
-    alGolpe: function (g) { if (sonidoEntradaActivo() && !op.cerrojo) try { PatioMotor.golpe(g); } catch (er) {} },
+    alGolpe: function (g) { if (sonidoEntradaActivo()) try { PatioMotor.golpe(g); } catch (er) {} },
     alMes: function (k) { patioMes(k); },
     alFinHistoria: function () { if (PATIO) { PATIO.repro = false; patioPlay(); } }
   });
@@ -200,8 +200,6 @@ function patioFase(f) {
   var P = PATIO, el = P.el;
   P.fase = f;
   var fin = P.op.alFin;
-  /* Con cerrojo, el patio se queda sin cifras detrás del cerrojo; al abrirlo, se revelan (patioTrasCerrojo). */
-  if (f === "cerrojo") { el.classList.add("en-reposo"); P.op.alFin = null; if (fin) fin(); return; }
   if (f !== "fin") return;
   el.classList.add("en-reposo");
   P.op.alFin = null;
@@ -322,30 +320,7 @@ function cerrarCampo(ya) {
   P.el.classList.add("sale"); setTimeout(function () { P.el.remove(); }, 320);
   if (P.op.alCerrar) P.op.alCerrar();
 }
-function patioTrasCerrojo() {
-  var P = PATIO; if (!P || !P.op.cerrojo) return;
-  P.op.cerrojo = false;
-  Array.prototype.forEach.call(document.body.children, function (x) { if (x !== P.el && x.id !== "aviso" && x.id !== "hoja" && x.id !== "velo" && !x.inert && x.tagName !== "SCRIPT") { x.inert = true; P.inertes.push(x); } });
-  if (P.fase === "cerrojo") P.m.desbloquear(); else if (P.fase === "secuencia") P.m.saltar();
-}
 ACC_EXTRA.campo = function (x, b) { abrirCampo({ corta: true, origen: b }); };
-
-/* La entrada: el flujo del dinero (la primera vez del día). Con cerrojo, sin cifras ni proporciones reales. */
-function entradaPatio(motivo, alTerminar, opciones) {
-  opciones = opciones || {};
-  var hecho = false;
-  var terminar = function () {
-    if (hecho) return; hecho = true;
-    S.settings.entradaVista = APP_VERSION;
-    if (motivo === "logro") try { localStorage.setItem("m1m0ney2.cineLogro", hoyISO()); } catch (e) {}
-    try { localStorage.setItem("m1m0ney2.ultimaApertura", hoyISO()); } catch (e) {}
-    guardar();
-    if (alTerminar) alTerminar();
-  };
-  var P = abrirCampo({ entrada: true, corta: false, cerrojo: !!opciones.privado, alFin: terminar });
-  if (!P) terminar();
-  return P;
-}
 
 /* ---------- Hoja del gasto del mes ---------- */
 function hojaGasto(clave, despues) {
@@ -374,28 +349,51 @@ function leerImportePatio(x) { var t = String(x).replace(/[\s€]/g, ""); if (!/
 function leerPctPatio(x) { var t = String(x).replace(/[\s%]/g, ""); if (!/^\d+(,\d+)?$/.test(t)) return NaN; return Number(t.replace(",", ".")); }
 function hojaPatio(error, borrador) {
   aplicarAjustesPatio();
-  var c = patioConf(S), a = PatioMotor.ajustes(), F = PatioMotor, e = function (x) { return centTexto(x).replace(/,00$/, ""); }, p = function (x) { return String(x).replace(".", ","); };
+  var c = patioConf(S), a = PatioMotor.ajustes(), e = function (x) { return centTexto(x).replace(/,00$/, ""); }, p = function (x) { return String(x).replace(".", ","); };
   var t = borrador || { tam: a.tam.map(e), tope: a.tope ? e(a.tope) : "", ben: a.ben.map(p), per: a.per.map(p), meses: String(c.meses).replace(".", ","), fondo: c.fondoId || "" };
   var parados = S.posiciones.filter(function (q) { return !q.practica && esParado(S, q) && q.active !== false; });
   var mal = function (g, i) { return error && error.campo === g && (error.i == null || error.i === i) ? " mal" : ""; };
-  var fila = function (g, i, k, v, u, ph) { return '<label class="pt-aj"><span>' + esc(k) + '</span><input type="text" inputmode="decimal" class="num' + mal(g, i) + '" name="' + g + (i == null ? "" : "_" + i) + '" value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' aria-label="' + esc(k) + '"><small class="num">' + u + "</small></label>"; };
-  var cuerpo = '<div class="k" style="margin:0 2px 8px">Fondo de seguridad · el tanque</div>' +
-    '<div class="panel lista">' + [{ id: "", n: "Ninguna (todo es liquidez libre)" }].concat(parados.map(function (q) { return { id: q.id, n: q.name }; })).map(function (q) {
-      return '<button type="button" class="fila" data-h="fondo:' + esc(q.id) + '"><span class="txt"><strong>' + esc(q.n) + "</strong></span>" + (t.fondo === q.id ? icono("check", 18) : "") + "</button>";
+  /* Una fila de baremo: nombre del escalón, «de X a» (se rehace al escribir), casilla y unidad */
+  var fila = function (g, i, nombre, desde, v, u, aria, ph) {
+    return '<label class="pt-aj"><span class="pt-aj-n"><strong>' + esc(nombre) + "</strong>" + (desde != null ? '<small class="num" data-desde="' + g + "_" + i + '">de ' + esc(desde) + " a</small>" : "") + "</span>" +
+      '<input type="text" inputmode="decimal" class="num' + mal(g, i) + '" name="' + g + (i == null ? "" : "_" + i) + '" value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' aria-label="' + esc(aria) + '"><small class="pt-aj-u">' + u + "</small></label>";
+  };
+  var ultima = function (nombre, id, txt) { return '<div class="pt-aj pt-aj-fin"><span class="pt-aj-n"><strong>' + esc(nombre) + '</strong></span><span class="num pt-aj-mas" data-mas="' + id + '">' + esc(txt) + "</span></div>"; };
+  var fondo = t.fondo && porId(S.posiciones, t.fondo), uc = ultimoCorte(S), saldo = fondo && uc && uc.v[fondo.id] ? uc.v[fondo.id].val : 0;
+  var gm = gastoMedio(S, uc ? mesClave(uc.date) : hoyISO().slice(0, 7));
+  var NB = ["Verde", "Primeros frutos", "Con frutos", "En flor", "En plenitud"], NP = ["Puntas amarillas", "Amarillea", "Pierde hojas", "Casi seco", "Seco"], NT = ["Brote", "Arbusto", "Árbol", "Árbol grande"];
+  var cuerpo =
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hucha", 18) + "<span><strong>Tanque de agua</strong><small>Tu fondo de seguridad: dinero apartado para imprevistos</small></span></div>" +
+    '<p class="pt-preg">¿Qué cuenta es el tanque?</p>' +
+    '<div class="panel lista">' + [{ id: "", n: "Ninguna", s: "Toda tu liquidez va al lago" }].concat(parados.map(function (q) { var v = uc && uc.v[q.id] ? uc.v[q.id].val : null; return { id: q.id, n: q.name, s: v != null ? eur(v) : "" }; })).map(function (q) {
+      return '<button type="button" class="fila" data-h="fondo:' + esc(q.id) + '" aria-pressed="' + (t.fondo === q.id) + '"><span class="txt"><strong>' + esc(q.n) + "</strong>" + (q.s ? "<small" + (q.id ? ' class="num"' : "") + ">" + esc(q.s) + "</small>" : "") + "</span>" + (t.fondo === q.id ? icono("check", 18) : "") + "</button>";
     }).join("") + "</div>" +
-    '<p class="tiny" style="margin:8px 2px 0">El saldo de esa cuenta es el tanque; el resto de tu liquidez, el lago.</p>' +
-    fila("meses", null, "Objetivo del fondo", t.meses, "meses") +
-    '<div class="k" style="margin:18px 2px 6px">Crecimiento · tamaño de cada árbol</div>' +
-    ["Brote hasta", "Arbusto hasta", "Árbol hasta"].map(function (k, i) { return fila("tam", i, k, t.tam[i], "€"); }).join("") + fila("tope", null, "Altura máxima desde", t.tope, "€", "Automática") +
-    '<p class="tiny" style="margin:6px 2px 0">Por encima del último importe, árbol grande. Vacía = automática (tu inversión más grande).</p>' +
-    '<div class="k" style="margin:18px 2px 6px">Beneficio · cuándo cambia de aspecto</div>' +
-    ["Primeros frutos desde", "Con frutos desde", "En flor desde", "En plenitud desde"].map(function (k, i) { return fila("ben", i, k, t.ben[i], "%"); }).join("") +
-    '<div class="k" style="margin:18px 2px 6px">Pérdida · cuándo cambia de aspecto</div>' +
-    ["Amarillea desde", "Pierde hojas desde", "Casi seco desde", "Seco desde"].map(function (k, i) { return fila("per", i, k, t.per[i], "%"); }).join("") +
-    '<p class="tiny" style="margin:6px 2px 0">Sobre lo que pusiste en cada inversión.</p>' +
+    '<p class="pt-preg">¿Cuántos meses de gasto quieres tener guardados?</p>' +
+    fila("meses", null, "Objetivo", null, t.meses, "meses", "Objetivo del fondo de seguridad, en meses de gasto") +
+    '<p class="tiny pt-calc" data-objetivo="1" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
+    "</section>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Tamaño de cada árbol</strong><small>Según lo que vale hoy cada inversión</small></span></div>" +
+    fila("tam", 0, NT[0], "0", t.tam[0], "€", "Brote: hasta cuántos euros") +
+    fila("tam", 1, NT[1], t.tam[0], t.tam[1], "€", "Arbusto: hasta cuántos euros") +
+    fila("tam", 2, NT[2], t.tam[1], t.tam[2], "€", "Árbol: hasta cuántos euros") +
+    ultima(NT[3], "tam_2", "más de " + t.tam[2] + " €") +
+    '<p class="pt-preg">Altura máxima <span class="pt-opc">(opcional)</span></p>' +
+    fila("tope", null, "Todos iguales desde", null, t.tope, "€", "Altura máxima: a partir de cuántos euros miden lo mismo", "Automática") +
+    '<p class="tiny" style="margin:2px 2px 0">Vacía: la altura máxima la marca tu inversión más grande.</p>' +
+    "</section>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("estrella", 18) + "<span><strong>Si gana</strong><small>Hojas, frutos y flores según lo que gana sobre lo que pusiste</small></span></div>" +
+    NB.slice(0, 4).map(function (n, i) { return fila("ben", i, n, i ? t.ben[i - 1] : "0", t.ben[i], "%", n + ": hasta qué porcentaje de ganancia"); }).join("") +
+    ultima(NB[4], "ben_3", "más de " + t.ben[3] + " %") +
+    "</section>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("aviso", 18) + "<span><strong>Si pierde</strong><small>Amarillea y se seca según lo que pierde sobre lo que pusiste</small></span></div>" +
+    NP.slice(0, 4).map(function (n, i) { return fila("per", i, n, i ? t.per[i - 1] : "0", t.per[i], "%", n + ": hasta qué porcentaje de pérdida"); }).join("") +
+    ultima(NP[4], "per_3", "más de " + t.per[3] + " %") +
+    "</section>" +
+    '<p class="tiny" style="margin:4px 2px 0">Solo cambia el dibujo: tus cifras no se tocan.</p>' +
     (error ? '<div class="nota aviso" role="alert" style="margin-top:12px">' + esc(error.txt) + "</div>" : "") +
     '<div class="botonera" style="margin-top:14px"><button type="button" class="btn" data-h="serie">Valores de serie</button><button type="submit" class="btn prim">Guardar</button></div>';
-  abrirHoja("El patio", cuerpo, {
+  abrirHoja("Ajustes del patio", cuerpo, {
+    alCambiar: function (ev, form) { rehacerBaremos(form); },
     alAccion: function (x, b, form) {
       if (x.indexOf("fondo:") === 0) { var tt = leerBorrador(form); tt.fondo = x.slice(6); return hojaPatio(error, tt); }
       if (x === "serie") { var d0 = PatioMotor.ajustesPorDefecto(); return hojaPatio(null, { tam: d0.tam.map(e), tope: "", ben: d0.ben.map(p), per: d0.per.map(p), meses: "6", fondo: t.fondo }); }
@@ -414,9 +412,24 @@ function hojaPatio(error, borrador) {
       if (PATIO) setTimeout(function () { reabrirCampo(); }, 280);
     }
   });
+  rehacerBaremos($("#hoja form"));
   function leerBorrador(form) {
     var g = function (n) { var x = form && form.elements[n]; return x ? x.value : ""; };
     return { tam: [0, 1, 2].map(function (i) { return g("tam_" + i); }), tope: g("tope"), ben: [0, 1, 2, 3].map(function (i) { return g("ben_" + i); }), per: [0, 1, 2, 3].map(function (i) { return g("per_" + i); }), meses: g("meses"), fondo: t.fondo };
   }
+}
+/* Al escribir: «de X a» del escalón siguiente, «más de X» del último y el objetivo del tanque en euros */
+function rehacerBaremos(form) {
+  if (!form) return;
+  var v = function (n) { var x = form.elements[n]; return x ? x.value.trim() : ""; };
+  form.querySelectorAll("[data-desde]").forEach(function (el) { var m = el.dataset.desde.match(/^(\w+)_(\d)$/); if (m && +m[2] > 0) el.textContent = "de " + (v(m[1] + "_" + (m[2] - 1)) || "…") + " a"; });
+  form.querySelectorAll("[data-mas]").forEach(function (el) { el.textContent = "más de " + (v(el.dataset.mas) || "…") + (/^tam/.test(el.dataset.mas) ? " €" : " %"); });
+  var o = form.querySelector("[data-objetivo]"); if (!o) return;
+  var meses = leerPctPatio(v("meses")), gm = +o.dataset.gasto, saldo = +o.dataset.saldo;
+  if (!(gm > 0)) { o.textContent = "Apunta el gasto de un mes (toca «Gastos» en el campo) y verás el objetivo en euros."; return; }
+  if (isNaN(meses) || meses <= 0) { o.textContent = "Escribe los meses, por ejemplo 6."; return; }
+  var obj = Math.round(meses * gm);
+  o.innerHTML = "Objetivo: <b class=\"num\">" + esc(eur(obj)) + "</b> (" + esc(String(meses).replace(".", ",")) + " × " + esc(eur(gm)) + " de gasto al mes)." +
+    (o.dataset.fondo === "1" ? " Hoy tiene <b class=\"num\">" + esc(eur(saldo)) + "</b>: cubre " + (saldo / gm).toFixed(1).replace(".", ",") + " meses." : "");
 }
 ACC_EXTRA.patioAjustes = function () { hojaPatio(); };

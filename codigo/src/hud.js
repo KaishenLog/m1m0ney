@@ -1269,7 +1269,7 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["hoja", "El patio", "La entrada es ahora el flujo de tu dinero: lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda. Cada inversión es un árbol que crece con lo que vale. Está en Patrimonio › Campo; toca cualquier cosa para ver sus cifras."],
+  var n = [["hoja", "El patio", "En Patrimonio › Campo: el flujo de tu dinero del último mes (lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda). Cada inversión es un árbol que crece con lo que vale; toca cualquier cosa para ver sus cifras."],
     ["billete", "El gasto del mes", "Un solo número al mes, para ver cuánto ahorras. Se apunta tocando «Gastos» en el campo. No es un control de gastos."],
     ["deslizadores", "Ajustes › El patio", "Qué cuenta es tu fondo de seguridad y cuándo cambia de tamaño y de aspecto cada árbol."],
     ["expandir", "Gráficos a pantalla completa", "Toca ⤢ en cualquier gráfico (o el minigráfico de Inicio). Arrastra para ver una foto, dos dedos para medir entre dos fechas y pellizca para acercar."],
