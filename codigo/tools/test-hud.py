@@ -3,7 +3,7 @@
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.6.1"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.6.2"
 SHOT = "/home/claude/rev/f25/"
 res = []
 import os; FECHA = os.environ.get("FECHA", "2026-11-23T10:00:00")  # fecha fija: la ventana del gráfico depende del día (un logro puede caer bajo el dedo)

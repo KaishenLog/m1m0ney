@@ -517,7 +517,17 @@
   function rs(a, b) { var x = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x27d4eb2d); return rng(((x ^ (x >>> 15)) >>> 0) || 1); }
   var ESC_T = 1;
   /* altura ∝ √valor; el tope es «automático» (el mayor valor de la historia) o el importe que se fije en ajustes */
-  function alturaArbol(v, vmax) { var t = Hs.AJ.tope > 0 ? Hs.AJ.tope : vmax; return Math.max(12, HMAX * ESC_T * Math.sqrt(Math.min(Math.max(0, v), t) / t)); }
+  /* 2.6.2: la altura sigue el baremo de Ajustes › El patio. Cada escalón ocupa su franja de altura
+     (brote hasta 32 %, arbusto hasta 55 %, árbol hasta 80 %, árbol grande hasta 100 %) y dentro de ella crece con lo que vale.
+     Techo: la altura máxima si está puesta; si no, la inversión más grande (y nunca menos de 1,5 × «Árbol hasta»). */
+  var ALT_F = [0.12, 0.32, 0.55, 0.8, 1];
+  function fraccionAltura(v, vmax) {
+    var t = Hs.AJ.tam, techo = Hs.AJ.tope > 0 ? Hs.AJ.tope : Math.max(vmax || 0, t[2] * 1.5), c = [0, t[0], t[1], t[2], Math.max(techo, t[2] + 1)];
+    v = Math.max(0, v || 0); if (v >= c[4]) return 1;
+    for (var i = 0; i < 4; i++) if (v < c[i + 1]) return ALT_F[i] + (ALT_F[i + 1] - ALT_F[i]) * Math.sqrt((v - c[i]) / (c[i + 1] - c[i]));
+    return 1;
+  }
+  function alturaArbol(v, vmax) { return Math.max(12, HMAX * ESC_T * fraccionAltura(v, vmax)); }
   /* hojas por nivel: color, densidad, parte que amarillea y su color */
   var HOJA = {
     "5": { c: [40, 120, 50], d: 1.3 }, "4": { c: [46, 126, 52], d: 1.2 }, "3": { c: [54, 134, 54], d: 1.1 }, "2": { c: [68, 144, 58], d: 1 }, "1": { c: [96, 158, 66], d: 0.9 },
@@ -1497,7 +1507,7 @@
     op = op || {};
     var self = this, k = this.k, L = LUZ[this.franja], noche = this.franja === "noche", solx = (L.sol || [0, -1])[0];
     var lista = this.pos.filter(function (p) { var st = Hs.estado(p, k); return p.fam === fam && st.fase !== "nada" && st.fase !== "tocon"; }).sort(function (a, b) { return (b.v[k] || 0) - (a.v[k] || 0); });
-    var Hc = op.alto || 360, G = Hc - 78, izq = 54, dpr = op.dpr || 2, et0 = ESC_T; ESC_T = 1;
+    var Hc = op.alto || 360, G = Hc - 78, izq = 64, dpr = op.dpr || 2, et0 = ESC_T; ESC_T = 1;
     var vF = lista.reduce(function (a, p) { return Math.max(a, p.v[k] || 0); }, 1), alto = function (v) { return alturaArbol(v, self.vmax); };
     var geo = lista.map(function (p) { return geomArbol(p, k, self.vmax, 1, 1, 1); });
     var arrMax = geo.reduce(function (a, A) { return Math.max(a, A.arriba || A.H); }, 20);
@@ -1523,10 +1533,14 @@
     /* escala de altura: lo que vale cada altura */
     g.font = "600 8px 'Geist Mono', ui-monospace, monospace"; g.textAlign = "left";
     var ultimaY = 1e9;
-    VALORES_ESCALA.forEach(function (v) {
-      if (v > vF * 1.08) return; var y = G - alto(v) * f * rA; if (ultimaY - y < 20 || y < 24) return; ultimaY = y;
+    /* 2.6.2: las líneas son los escalones del baremo (Ajustes › El patio) */
+    Hs.AJ.tam.map(function (v, i) { return [v, Hs.TAM[i].toUpperCase() + " HASTA"]; }).forEach(function (m) {
+      var v = m[0], y = G - alto(v) * f * rA; if (ultimaY - y < 26 || y < 30) return; ultimaY = y;
       g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 0.8; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(izq - 4, y); g.lineTo(Wc - 6, y); g.stroke(); g.setLineDash([]);
-      var t = eur(v).replace(",00 €", " €"); g.fillStyle = "rgba(14,18,24,.55)"; var tw = g.measureText(t).width + 8; g.beginPath(); g.roundRect(4, y - 7, tw, 13, 6); g.fill(); g.fillStyle = "#ffffff"; g.fillText(t, 8, y + 2.6);
+      var t = eur(v).replace(",00 €", " €"); g.font = "600 8px 'Geist Mono', ui-monospace, monospace"; var tw = Math.max(g.measureText(t).width, 40) + 8;
+      g.fillStyle = "rgba(14,18,24,.62)"; g.beginPath(); g.roundRect(4, y - 17, tw, 23, 6); g.fill();
+      g.fillStyle = "rgba(255,255,255,.72)"; g.font = "600 5.6px 'Geist Mono', ui-monospace, monospace"; g.fillText(m[1], 8, y - 8.5);
+      g.fillStyle = "#ffffff"; g.font = "600 8px 'Geist Mono', ui-monospace, monospace"; g.fillText(t, 8, y + 2.6);
     });
     /* suelo: bancal con surcos y seto con las flores de la familia */
     var FM = this.E.familias.filter(function (q) { return q.id === fam; })[0], fc = FM ? hex(FM.col) : [200, 200, 200];

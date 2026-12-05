@@ -12,7 +12,7 @@ def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond
 async def nueva(b, demo=DEMO, hoy_visto=True, reducir=False, cerrojo=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, reduced_motion="reduce" if reducir else "no-preference")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.6.1"
+    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.6.2"
     ini = "if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");"
     if hoy_visto: ini += "localStorage.setItem('m1m0ney2.ultimaApertura', '" + FECHA[:10] + "');"
     ini += "}"
@@ -144,6 +144,24 @@ async def main():
         ok("26 · al cargar datos raros, el gasto se sanea (solo meses válidos e importes ≥ 0)", r == '{"2026-10":12}', r)
         todos_errs += errs; await c.close()
 
+        # ---------- La altura sigue el baremo ----------
+        c, pg, errs = await nueva(b); J = pg.evaluate
+        await pg.wait_for_timeout(800)
+        async def alturas(aj):
+            await J("S.settings.patio=" + json.dumps({"fondoId": None, "meses": 6, "aj": aj}) + "; abrirCampo({corta:true}); 0"); await pg.wait_for_timeout(2700)
+            r = await J("Object.fromEntries(PATIO.m.cajas.map(b=>[PATIO.e.pos.find(q=>q.id===b.id).et, Math.round(b.h)]))"); await J("cerrarCampo(true); 0"); return r
+        base_aj = {"ben": [5, 15, 30, 60], "per": [5, 15, 30, 50], "tope": 0}
+        serie_h = await alturas(dict(base_aj, tam=[150000, 600000, 1800000]))
+        grandes = await alturas(dict(base_aj, tam=[5000000, 10000000, 20000000]))
+        pequenos = await alturas(dict(base_aj, tam=[10000, 20000, 30000]))
+        sin_tope = await alturas(dict(base_aj, tam=[150000, 600000, 1000000]))
+        tope = await alturas(dict(base_aj, tam=[150000, 600000, 1000000], tope=2000000))
+        ok("32 · el tamaño de los árboles sigue el baremo: con escalones altos todos encogen, con escalones bajos todos crecen",
+           all(grandes[k] < serie_h[k] for k in ("Plan de pensiones", "S&P 500", "Bitcoin")) and all(pequenos[k] > serie_h[k] for k in ("Plan de pensiones", "S&P 500", "Bitcoin")), [serie_h, grandes, pequenos])
+        ok("33 · la altura máxima: con tope en 20.000 €, el plan (13.936 €) y el ETF (11.980 €) crecen hacia el techo y el MSCI (36.620 €) no pasa de él",
+           tope["Plan de pensiones"] > sin_tope["Plan de pensiones"] and tope["ETF S&P 500 (dólares)"] > sin_tope["ETF S&P 500 (dólares)"] and tope["MSCI World"] == sin_tope["MSCI World"], [sin_tope, tope])
+        todos_errs += errs; await c.close()
+
         # ---------- Intereses: cuentan como ingreso ----------
         d = json.loads(json.dumps(DEMO))
         fa = next((f for f in d["fuentes"] if f.get("ahorro")), None)
@@ -188,10 +206,10 @@ async def main():
         c, pg, errs = await nueva(b, demo=d, hoy_visto=False); J = pg.evaluate
         await pg.wait_for_timeout(2300)
         r = await J("[!!document.getElementById('patio'), !!document.getElementById('cine')]")
-        ok("32 · sin ninguna foto del mes no hay campo que enseñar: entra la cinemática de siempre", not r[0] and r[1], r)
+        ok("34 · sin ninguna foto del mes no hay campo que enseñar: entra la cinemática de siempre", not r[0] and r[1], r)
         todos_errs += errs; await c.close()
 
-        ok("33 · sin errores en la consola", not todos_errs, todos_errs[:5])
+        ok("35 · sin errores en la consola", not todos_errs, todos_errs[:5])
         await b.close()
     bien = sum(1 for x in res if x[1]); print("\n%d de %d bien" % (bien, len(res)))
 
