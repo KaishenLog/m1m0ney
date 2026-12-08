@@ -1505,3 +1505,10 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .pt-aj-fin { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .pt-aj-mas { font-size: 13px; color: var(--ink-2, rgba(255,255,255,.75)); padding-right: 6px; }
 .pt-calc { margin: 6px 2px 0; }
+/* 2.7 · «¿Ha pasado algo?» en la foto del mes */
+.fm-evento { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 0; padding: 10px 12px; border-radius: 16px; text-align: left; color: var(--ink);
+  background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.22); }
+.fm-evento > svg:first-child { flex: none; color: var(--accent); }
+.fm-evento .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fm-evento strong { font-size: 14px; }
+.fm-evento small { font-size: 12px; color: var(--ink-2, rgba(255,255,255,.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

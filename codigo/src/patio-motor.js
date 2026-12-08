@@ -781,7 +781,7 @@
     F.push(d.gasto == null ? { id: "rojo", tr: rojo, a: null, col: ROJO, t0: T.rojo, w: 10, vacio: true } : { id: "rojo", tr: rojo, a: d.gasto, col: ROJO, t0: T.rojo, w: ancho(d.gasto) });
     if (!rojoMes) F.push({ id: "queda", tr: new Trazo([[196, 430], [195, 446], [E0.x, E0.y], [195, HZ], [195, (HZ + NEAR_Y) / 2], [195, NEAR_Y], [J2.x, J2.y]]), a: d.queda == null ? d.abono + d.pozo : d.queda, col: VERDE, t0: T.queda, w: ancho(d.queda == null ? d.abono + d.pozo : d.queda) });
     /* el ahorro va primero al fondo de seguridad; si está lleno, a la liquidez libre (el estanque) */
-    var E_ = this.E, objF = E_.gastoMedio * E_.mesesObjetivo, lleno = E_.destino ? E_.destino === "lago" : objF > 0 && E_.deposito[Hs.N - 2] >= objF;
+    var E_ = this.E, objF = E_.objetivoFijo > 0 ? E_.objetivoFijo : E_.gastoMedio * E_.mesesObjetivo, lleno = E_.destino ? E_.destino === "lago" : objF > 0 && E_.deposito[Hs.N - 2] >= objF;
     this.depLleno = lleno;
     if (d.pozo > 0) F.push({ id: "pozo", tr: lleno ? new Trazo([[J2.x, J2.y], [186, 736], [POZO_E.x + POZO_E.rx - 6, POZO_E.y]]) : new Trazo([[J2.x, J2.y], [214, 762], [270, 772], [DEP.x + 2, DEP.y + DEP.h - 8]]), a: d.pozo, col: POZO, t0: T.pozo, w: ancho(d.pozo) });
     if (d.pozo < 0) F.push({ id: "desdePozo", tr: new Trazo([[POZO_E.x - POZO_E.rx + 6, POZO_E.y - 4], [8, 700], [6, 560], [14, 470], [120, 440], [198, 428]]), a: -d.pozo, col: POZO, t0: T.pozo, w: ancho(-d.pozo) });
@@ -1030,7 +1030,7 @@
   }
   /* el fondo de seguridad: un depósito que se llena hasta 6 meses de gasto */
   P.dibujarDeposito = function (ctx, L, u, a) {
-    var E_ = this.E, k = this.k, obj = E_.gastoMedio * E_.mesesObjetivo, actual = this.enMesActual(), fp = this.flujo("pozo");
+    var E_ = this.E, k = this.k, obj = E_.objetivoFijo > 0 ? E_.objetivoFijo : E_.gastoMedio * E_.mesesObjetivo, actual = this.enMesActual(), fp = this.flujo("pozo");
     var v1 = E_.deposito[k], v0 = k > 0 ? E_.deposito[k - 1] : v1, f = actual && fp && !this.depLleno && !this.reducir ? E.inOut(prog(this.t, fp.t0 + fp.dur, this.T.corta ? 350 : 900)) : 1;
     if (this.animMes && !this.reducir) f = E.inOut(prog(this.t, this.tMes, 500));
     var conObj = obj > 0, val = lerp(v0, v1, f), nivel = conObj ? cl(val / obj) : (val > 0 ? 0.5 : 0), d = DEP, tv = this.tv, MO = E_.mesesObjetivo || 6;
@@ -1061,7 +1061,7 @@
     var E_ = this.E, d = DEP, val = q.val, nivel = q.nivel, u = q.u;
     ctx.save(); ctx.globalAlpha = q.a;
     if (u > 0.5) {
-      var cy = d.y + 4, txt1 = "FONDO DE SEGURIDAD", txt2 = eur(val), txt3 = E_.sinFondo ? "elige tu cuenta" : E_.gastoMedio > 0 ? (val / E_.gastoMedio).toFixed(1).replace(".", ",") + " de " + (E_.mesesObjetivo || 6) + " meses" : "apunta tu gasto";
+      var cy = d.y + 4, txt1 = "FONDO DE SEGURIDAD", txt2 = eur(val), txt3 = E_.sinFondo ? "elige tu cuenta" : E_.objetivoFijo > 0 ? Math.round(val / E_.objetivoFijo * 100) + " % de " + eur(E_.objetivoFijo).replace(",00 €", " €") : E_.gastoMedio > 0 ? (val / E_.gastoMedio).toFixed(1).replace(".", ",") + " de " + (E_.mesesObjetivo || 6) + " meses" : "apunta tu gasto";
       ctx.font = "600 6.8px 'Geist Mono', ui-monospace, monospace"; if ("letterSpacing" in ctx) ctx.letterSpacing = "0.8px"; var w1 = ctx.measureText(txt1).width; if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       ctx.font = "600 11px 'Geist Mono', ui-monospace, monospace"; var w = Math.max(w1, ctx.measureText(txt2).width) + 14, cx = d.x - 6 - w;
       ctx.fillStyle = "rgba(12,16,22,.6)"; ctx.beginPath(); ctx.roundRect(cx, cy, w, 44, 9); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.stroke();
@@ -1455,7 +1455,7 @@
   function panel(hit, mes, escenario, k, plantas) {
     if (!hit) return null;
     var d = datosMes(mes || "normal"), E_ = Hs.escenario(escenario || "normal"), N = Hs.N; k = k == null ? N - 1 : k;
-    var M = Hs.mes(k), MO = E_.mesesObjetivo || 6, obj = E_.gastoMedio * MO, conObj = obj > 0, dep = E_.deposito[k], lleno = E_.destino ? E_.destino === "lago" : conObj && E_.deposito[N - 2] >= obj, mesAnt = Hs.mes(N - 2).n.replace(/^./, function (c) { return c.toUpperCase(); });
+    var M = Hs.mes(k), MO = E_.mesesObjetivo || 6, fijo = E_.objetivoFijo > 0, obj = fijo ? E_.objetivoFijo : E_.gastoMedio * MO, conObj = obj > 0, dep = E_.deposito[k], lleno = E_.destino ? E_.destino === "lago" : conObj && E_.deposito[N - 2] >= obj, mesAnt = Hs.mes(N - 2).n.replace(/^./, function (c) { return c.toUpperCase(); });
     if (!E_.pos.some(function (p) { return (p.ap[N - 1] || 0) > 0; })) { d.pozo += d.abono; d.abono = 0; }
     if (hit.tipo === "verde") return { k: "Ingresos del mes", t: eur(d.entra), filas: d.ingresos.map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Lo que apuntaste en Ingresos." };
     if (hit.tipo === "rojo") return d.gasto == null ? { k: "Gastos del mes", t: "Sin apuntar", filas: [{ k: mesAnt, v: eur(d.gastoAnterior) }], nota: "Mientras no lo apuntes, no se calcula el ahorro del mes." }
@@ -1466,7 +1466,7 @@
       return sum === d.abono ? rec.map(function (p) { return { k: p.n, v: eur(p.ap[N - 1]) }; }) : [{ k: "Aportaciones del mes", v: eur(d.abono) }]; })() : [{ k: "Este mes", v: "nada" }], nota: "Aportaciones del mes a tus inversiones." };
     if (hit.tipo === "agua") return { k: "Intereses del mes", t: eur(d.agua), filas: (d.intereses || []).map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Los dividendos se ven en la inversión que los paga." };
     if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes → El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
-    if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: "Objetivo: " + MO + " meses de gasto", v: eur(obj) }, { k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses" }, { k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }] : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + MO + " meses de gasto, lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
+    if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: fijo ? "Objetivo (a mano)" : "Objetivo: " + MO + " meses de gasto", v: eur(obj) }].concat(E_.gastoMedio > 0 ? [{ k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses de gasto" }] : []).concat([{ k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }]) : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + (fijo ? eur(obj) : MO + " meses de gasto") + ", lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
     if (hit.tipo === "pozo") return { k: "Liquidez · dinero parado", t: eur(E_.parado), filas: [{ k: "Libre", v: eur(E_.parado - dep) }, { k: "Fondo de seguridad", v: eur(dep) }].concat(E_.cuentas.map(function (c) { return { k: c[0], v: eur(c[1]) }; })), nota: "Saldo de tu última foto." };
     if (hit.tipo === "rincon") return { k: "Aparte · no cuentan", t: "Práctica y candidatas", filas: E_.rincon.map(function (r) { return { k: r[0], v: r[1] }; }), nota: "Una candidata pasa a inversión con la primera aportación." };
     if (hit.tipo === "zona") {

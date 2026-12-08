@@ -599,7 +599,7 @@ function hojaPlantilla(pl) {
 
 /* ---------- Ingresos ---------- */
 
-function hojaIngreso(i, borrador) {
+function hojaIngreso(i, borrador, despues) {
   var nuevo = !i, d = borrador || (i ? clone(i) : { date: hoyISO(), sourceId: (S.fuentes[0] || {}).id || null, net: null, gross: null, ret: null, currency: base(), note: "" });
   var ahorro = esFuenteAhorro(S, d.sourceId);
   var cuerpo = campo("De dónde viene", selector("sourceId", S.fuentes.map(function (f) { return { v: f.id, t: f.nombre, ic: icono(f.icono, 16) }; }), d.sourceId,
@@ -621,8 +621,8 @@ function hojaIngreso(i, borrador) {
   abrirHoja(nuevo ? "Apuntar ingreso" : "Editar ingreso", cuerpo, {
     foco: nuevo ? '[name="net"]' : null,
     alAccion: function (a, el, form) {
-      if (a.indexOf("sel:sourceId:") === 0) { var y0 = Object.assign(d, leerForm(form)); y0.sourceId = a.slice(13); y0.net = y0.net ? aCent(y0.net) : null; y0.gross = y0.gross ? aCent(y0.gross) : null; y0.ret = y0.ret ? parseNum(y0.ret) : null; return hojaIngreso(i, y0); }
-      if (a === "nuevaFuente") { var x = Object.assign(d, leerForm(form)); x.net = aCent(x.net); x.gross = x.gross ? aCent(x.gross) : null; return hojaFuente(null, function (f) { if (f) x.sourceId = f.id; hojaIngreso(i, x); }); }
+      if (a.indexOf("sel:sourceId:") === 0) { var y0 = Object.assign(d, leerForm(form)); y0.sourceId = a.slice(13); y0.net = y0.net ? aCent(y0.net) : null; y0.gross = y0.gross ? aCent(y0.gross) : null; y0.ret = y0.ret ? parseNum(y0.ret) : null; return hojaIngreso(i, y0, despues); }
+      if (a === "nuevaFuente") { var x = Object.assign(d, leerForm(form)); x.net = aCent(x.net); x.gross = x.gross ? aCent(x.gross) : null; return hojaFuente(null, function (f) { if (f) x.sourceId = f.id; hojaIngreso(i, x, despues); }); }
       if (a === "borrar") { cerrarHoja(); cambiar(function () { S.ingresos = S.ingresos.filter(function (y) { return y.id !== i.id; }); }, "Ingreso borrado"); }
     },
     alEnviar: function (f, form) {
@@ -640,7 +640,7 @@ function hojaIngreso(i, borrador) {
       if (ah && f.posId) x.posId = f.posId; else delete x.posId;
       if (nuevo) { x.id = uid("i"); S.ingresos.push(x); } else S.ingresos[S.ingresos.findIndex(function (y) { return y.id === i.id; })] = x;
       guardar(); pintar();
-      if (!nuevo || ah) { cerrarHoja(); return avisar(ah ? "Apuntado · cuenta en tu declaración de " + x.date.slice(0, 4) : "Guardado"); }
+      if (!nuevo || ah || despues) { cerrarHoja(); avisar(ah ? "Apuntado · cuenta en tu declaración de " + x.date.slice(0, 4) : nuevo ? "Ingreso apuntado" : "Guardado"); if (despues) despues(x); return; }
       abrirHoja("¿Inviertes parte?", '<p class="quiet">Apuntado: ' + eur(x.net, 2) + ". Si metes parte en tus inversiones, apúntalo ahora y sumará a tu aportado.</p>" +
         '<div class="botonera"><button type="button" class="btn" data-h="__cerrar">Ahora no</button><button type="button" class="btn prim" data-h="si">Sí, meto dinero</button></div>', {
         alAccion: function (a) { if (a === "si") hojaMovimiento("in", null, { date: x.date }); }

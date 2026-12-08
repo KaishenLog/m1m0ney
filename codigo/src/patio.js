@@ -23,7 +23,7 @@ function gastoMedio(S, hasta) {
 }
 function patioConf(S) {
   var p = S.settings.patio || {};
-  return { fondoId: p.fondoId || null, meses: p.meses > 0 ? p.meses : 6, aj: p.aj || null };
+  return { fondoId: p.fondoId || null, meses: p.meses > 0 ? p.meses : 6, modo: p.modo === "importe" && p.objetivo > 0 ? "importe" : "meses", objetivo: p.objetivo > 0 ? p.objetivo : 0, aj: p.aj || null };
 }
 
 /* Siglas de una familia para la leyenda: «Renta variable» → RV, «Liquidez» → LIQ */
@@ -105,7 +105,7 @@ function escenarioPatio(S) {
   for (var kd = 0; kd < N; kd++) { var cd = corteEn(kd), ed = fondo && cd && cd.v[fondo.id]; deposito.push(ed ? ed.val : 0); }
   var gm = gastoMedio(S, ultimo);
   var e = { nombre: "real", N: N, claves: claves, mes: function (k) { return mesInfo(claves[Math.max(0, Math.min(N - 1, k))]); }, sinFoto: sinFoto, familias: familias, pos: pos, parado: parado,
-    deposito: deposito, gastoMedio: gm, mesesObjetivo: conf.meses, sinFondo: !fondo,
+    deposito: deposito, gastoMedio: gm, mesesObjetivo: conf.meses, objetivoFijo: conf.modo === "importe" ? conf.objetivo : 0, sinFondo: !fondo,
     destino: !fondo ? "lago" : N > 1 && deposito[N - 1] > deposito[N - 2] ? "tanque" : "lago",
     cuentas: parados.map(function (p) { var e2 = uc.v[p.id]; return [p.name, e2 ? e2.val : 0]; }).filter(function (x) { return x[1] > 0; }),
     rincon: S.posiciones.filter(function (p) { return p.practica || (p.candidata && p.active !== false); }).map(function (p) { return [p.name, p.practica ? "práctica" : "candidata"]; }) };
@@ -350,7 +350,7 @@ function leerPctPatio(x) { var t = String(x).replace(/[\s%]/g, ""); if (!/^\d+(,
 function hojaPatio(error, borrador) {
   aplicarAjustesPatio();
   var c = patioConf(S), a = PatioMotor.ajustes(), e = function (x) { return centTexto(x).replace(/,00$/, ""); }, p = function (x) { return String(x).replace(".", ","); };
-  var t = borrador || { tam: a.tam.map(e), tope: a.tope ? e(a.tope) : "", ben: a.ben.map(p), per: a.per.map(p), meses: String(c.meses).replace(".", ","), fondo: c.fondoId || "" };
+  var t = borrador || { tam: a.tam.map(e), tope: a.tope ? e(a.tope) : "", ben: a.ben.map(p), per: a.per.map(p), meses: String(c.meses).replace(".", ","), fondo: c.fondoId || "", modo: c.modo, objetivo: c.objetivo ? e(c.objetivo) : "" };
   var parados = S.posiciones.filter(function (q) { return !q.practica && esParado(S, q) && q.active !== false; });
   var mal = function (g, i) { return error && error.campo === g && (error.i == null || error.i === i) ? " mal" : ""; };
   /* Una fila de baremo: nombre del escalón, «de X a» (se rehace al escribir), casilla y unidad */
@@ -368,9 +368,15 @@ function hojaPatio(error, borrador) {
     '<div class="panel lista">' + [{ id: "", n: "Ninguna", s: "Toda tu liquidez va al lago" }].concat(parados.map(function (q) { var v = uc && uc.v[q.id] ? uc.v[q.id].val : null; return { id: q.id, n: q.name, s: v != null ? eur(v) : "" }; })).map(function (q) {
       return '<button type="button" class="fila" data-h="fondo:' + esc(q.id) + '" aria-pressed="' + (t.fondo === q.id) + '"><span class="txt"><strong>' + esc(q.n) + "</strong>" + (q.s ? "<small" + (q.id ? ' class="num"' : "") + ">" + esc(q.s) + "</small>" : "") + "</span>" + (t.fondo === q.id ? icono("check", 18) : "") + "</button>";
     }).join("") + "</div>" +
-    '<p class="pt-preg">¿Cuántos meses de gasto quieres tener guardados?</p>' +
-    fila("meses", null, "Objetivo", null, t.meses, "meses", "Objetivo del fondo de seguridad, en meses de gasto") +
-    '<p class="tiny pt-calc" data-objetivo="1" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
+    '<p class="pt-preg">¿Cómo pones el objetivo?</p>' +
+    '<div class="seg2 pt-modo" role="radiogroup" aria-label="Cómo pones el objetivo del tanque">' + [["meses", "Meses de gasto"], ["importe", "Un importe a mano"]].map(function (m) {
+      return '<button type="button" role="radio" aria-checked="' + (t.modo === m[0]) + '" class="' + (t.modo === m[0] ? "on" : "") + '" data-h="modo:' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>" +
+    (t.modo === "importe" ? fila("objetivo", null, "Objetivo", null, t.objetivo, "€", "Objetivo del fondo de seguridad, en euros", "10.000") +
+      '<input type="hidden" name="meses" value="' + esc(t.meses) + '">' +
+      '<p class="tiny" style="margin:2px 2px 0">Útil si tu gasto de ahora no es el normal: pones la cifra que quieres tener guardada.</p>'
+      : fila("meses", null, "Objetivo", null, t.meses, "meses", "Objetivo del fondo de seguridad, en meses de gasto") +
+      '<input type="hidden" name="objetivo" value="' + esc(t.objetivo) + '">') +
+    '<p class="tiny pt-calc" data-objetivo="1" data-modo="' + t.modo + '" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
     "</section>" +
     '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Tamaño de cada árbol</strong><small>Según lo que vale hoy cada inversión</small></span></div>" +
     fila("tam", 0, NT[0], "0", t.tam[0], "€", "Brote: hasta cuántos euros") +
@@ -396,7 +402,8 @@ function hojaPatio(error, borrador) {
     alCambiar: function (ev, form) { rehacerBaremos(form); },
     alAccion: function (x, b, form) {
       if (x.indexOf("fondo:") === 0) { var tt = leerBorrador(form); tt.fondo = x.slice(6); return hojaPatio(error, tt); }
-      if (x === "serie") { var d0 = PatioMotor.ajustesPorDefecto(); return hojaPatio(null, { tam: d0.tam.map(e), tope: "", ben: d0.ben.map(p), per: d0.per.map(p), meses: "6", fondo: t.fondo }); }
+      if (x.indexOf("modo:") === 0) { var tm = leerBorrador(form); tm.modo = x.slice(5); return hojaPatio(null, tm); }
+      if (x === "serie") { var d0 = PatioMotor.ajustesPorDefecto(); return hojaPatio(null, { tam: d0.tam.map(e), tope: "", ben: d0.ben.map(p), per: d0.per.map(p), meses: "6", fondo: t.fondo, modo: "meses", objetivo: "" }); }
     },
     alEnviar: function (f, form) {
       var tt = leerBorrador(form), L = leerImportePatio, Pc = leerPctPatio, malo = function (g, i, txt) { return hojaPatio({ campo: g, i: i, txt: txt }, tt); };
@@ -404,10 +411,14 @@ function hojaPatio(error, borrador) {
       var tope = String(tt.tope).trim() === "" ? 0 : L(tt.tope); if (isNaN(tope)) return malo("tope", null, "Escribe la altura máxima como 50.000 o déjala vacía.");
       var ben = tt.ben.map(Pc), ib = ben.findIndex(isNaN); if (ib >= 0) return malo("ben", ib, "Escribe el porcentaje como 15 o 15,5.");
       var per = tt.per.map(Pc), ip = per.findIndex(isNaN); if (ip >= 0) return malo("per", ip, "Escribe el porcentaje como 15 o 15,5.");
-      var meses = Pc(tt.meses); if (isNaN(meses) || meses <= 0 || meses > 60) return malo("meses", null, "El objetivo del fondo va de 1 a 60 meses.");
+      var meses = Pc(tt.meses); if (tt.modo !== "importe" && (isNaN(meses) || meses <= 0 || meses > 60)) return malo("meses", null, "El objetivo del fondo va de 1 a 60 meses.");
+      if (isNaN(meses) || meses <= 0 || meses > 60) meses = c.meses;
+      var objetivo = String(tt.objetivo || "").trim() ? L(tt.objetivo) : 0;
+      if (tt.modo === "importe" && (isNaN(objetivo) || !(objetivo > 0) || objetivo > 1000000000)) return malo("objetivo", null, "Escribe el objetivo como 10.000 o 10.000,50 (hasta 10.000.000 €).");
+      if (isNaN(objetivo)) objetivo = 0;
       var val = { tam: tam, tope: tope, ben: ben, per: per }, r = PatioMotor.revisarAjustes(val); if (r) return malo(r.campo, null, r.txt);
       cerrarHoja();
-      cambiar(function () { S.settings.patio = { fondoId: tt.fondo || null, meses: meses, aj: val }; }, "Ajustes del patio guardados", true);
+      cambiar(function () { S.settings.patio = { fondoId: tt.fondo || null, meses: meses, modo: tt.modo === "importe" ? "importe" : "meses", objetivo: objetivo, aj: val }; }, "Ajustes del patio guardados", true);
       aplicarAjustesPatio();
       if (PATIO) setTimeout(function () { reabrirCampo(); }, 280);
     }
@@ -415,7 +426,7 @@ function hojaPatio(error, borrador) {
   rehacerBaremos($("#hoja form"));
   function leerBorrador(form) {
     var g = function (n) { var x = form && form.elements[n]; return x ? x.value : ""; };
-    return { tam: [0, 1, 2].map(function (i) { return g("tam_" + i); }), tope: g("tope"), ben: [0, 1, 2, 3].map(function (i) { return g("ben_" + i); }), per: [0, 1, 2, 3].map(function (i) { return g("per_" + i); }), meses: g("meses"), fondo: t.fondo };
+    return { tam: [0, 1, 2].map(function (i) { return g("tam_" + i); }), tope: g("tope"), ben: [0, 1, 2, 3].map(function (i) { return g("ben_" + i); }), per: [0, 1, 2, 3].map(function (i) { return g("per_" + i); }), meses: g("meses"), fondo: t.fondo, modo: t.modo, objetivo: g("objetivo") };
   }
 }
 /* Al escribir: «de X a» del escalón siguiente, «más de X» del último y el objetivo del tanque en euros */
@@ -426,6 +437,13 @@ function rehacerBaremos(form) {
   form.querySelectorAll("[data-mas]").forEach(function (el) { el.textContent = "más de " + (v(el.dataset.mas) || "…") + (/^tam/.test(el.dataset.mas) ? " €" : " %"); });
   var o = form.querySelector("[data-objetivo]"); if (!o) return;
   var meses = leerPctPatio(v("meses")), gm = +o.dataset.gasto, saldo = +o.dataset.saldo;
+  if (o.dataset.modo === "importe") {
+    var ob = leerImportePatio(v("objetivo"));
+    if (isNaN(ob) || !(ob > 0)) { o.textContent = "Escribe la cifra que quieres tener guardada, por ejemplo 10.000."; return; }
+    o.innerHTML = "Objetivo: <b class=\"num\">" + esc(eur(ob)) + "</b>" + (gm > 0 ? " (con tu gasto de " + esc(eur(gm)) + " al mes, " + (ob / gm).toFixed(1).replace(".", ",") + " meses)." : ".") +
+      (o.dataset.fondo === "1" ? " Hoy tiene <b class=\"num\">" + esc(eur(saldo)) + "</b>: " + Math.round(saldo / ob * 100) + " % del objetivo." : "");
+    return;
+  }
   if (!(gm > 0)) { o.textContent = "Apunta el gasto de un mes (toca «Gastos» en el campo) y verás el objetivo en euros."; return; }
   if (isNaN(meses) || meses <= 0) { o.textContent = "Escribe los meses, por ejemplo 6."; return; }
   var obj = Math.round(meses * gm);

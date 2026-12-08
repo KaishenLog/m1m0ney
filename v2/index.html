@@ -1523,6 +1523,13 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .pt-aj-fin { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .pt-aj-mas { font-size: 13px; color: var(--ink-2, rgba(255,255,255,.75)); padding-right: 6px; }
 .pt-calc { margin: 6px 2px 0; }
+/* 2.7 · «¿Ha pasado algo?» en la foto del mes */
+.fm-evento { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 0; padding: 10px 12px; border-radius: 16px; text-align: left; color: var(--ink);
+  background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.22); }
+.fm-evento > svg:first-child { flex: none; color: var(--accent); }
+.fm-evento .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fm-evento strong { font-size: 14px; }
+.fm-evento small { font-size: 12px; color: var(--ink-2, rgba(255,255,255,.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 </style>
 </head>
@@ -1551,7 +1558,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.6.2";
+var APP_VERSION = "2.7.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -5573,7 +5580,7 @@ function hojaPlantilla(pl) {
 
 /* ---------- Ingresos ---------- */
 
-function hojaIngreso(i, borrador) {
+function hojaIngreso(i, borrador, despues) {
   var nuevo = !i, d = borrador || (i ? clone(i) : { date: hoyISO(), sourceId: (S.fuentes[0] || {}).id || null, net: null, gross: null, ret: null, currency: base(), note: "" });
   var ahorro = esFuenteAhorro(S, d.sourceId);
   var cuerpo = campo("De dónde viene", selector("sourceId", S.fuentes.map(function (f) { return { v: f.id, t: f.nombre, ic: icono(f.icono, 16) }; }), d.sourceId,
@@ -5595,8 +5602,8 @@ function hojaIngreso(i, borrador) {
   abrirHoja(nuevo ? "Apuntar ingreso" : "Editar ingreso", cuerpo, {
     foco: nuevo ? '[name="net"]' : null,
     alAccion: function (a, el, form) {
-      if (a.indexOf("sel:sourceId:") === 0) { var y0 = Object.assign(d, leerForm(form)); y0.sourceId = a.slice(13); y0.net = y0.net ? aCent(y0.net) : null; y0.gross = y0.gross ? aCent(y0.gross) : null; y0.ret = y0.ret ? parseNum(y0.ret) : null; return hojaIngreso(i, y0); }
-      if (a === "nuevaFuente") { var x = Object.assign(d, leerForm(form)); x.net = aCent(x.net); x.gross = x.gross ? aCent(x.gross) : null; return hojaFuente(null, function (f) { if (f) x.sourceId = f.id; hojaIngreso(i, x); }); }
+      if (a.indexOf("sel:sourceId:") === 0) { var y0 = Object.assign(d, leerForm(form)); y0.sourceId = a.slice(13); y0.net = y0.net ? aCent(y0.net) : null; y0.gross = y0.gross ? aCent(y0.gross) : null; y0.ret = y0.ret ? parseNum(y0.ret) : null; return hojaIngreso(i, y0, despues); }
+      if (a === "nuevaFuente") { var x = Object.assign(d, leerForm(form)); x.net = aCent(x.net); x.gross = x.gross ? aCent(x.gross) : null; return hojaFuente(null, function (f) { if (f) x.sourceId = f.id; hojaIngreso(i, x, despues); }); }
       if (a === "borrar") { cerrarHoja(); cambiar(function () { S.ingresos = S.ingresos.filter(function (y) { return y.id !== i.id; }); }, "Ingreso borrado"); }
     },
     alEnviar: function (f, form) {
@@ -5614,7 +5621,7 @@ function hojaIngreso(i, borrador) {
       if (ah && f.posId) x.posId = f.posId; else delete x.posId;
       if (nuevo) { x.id = uid("i"); S.ingresos.push(x); } else S.ingresos[S.ingresos.findIndex(function (y) { return y.id === i.id; })] = x;
       guardar(); pintar();
-      if (!nuevo || ah) { cerrarHoja(); return avisar(ah ? "Apuntado · cuenta en tu declaración de " + x.date.slice(0, 4) : "Guardado"); }
+      if (!nuevo || ah || despues) { cerrarHoja(); avisar(ah ? "Apuntado · cuenta en tu declaración de " + x.date.slice(0, 4) : nuevo ? "Ingreso apuntado" : "Guardado"); if (despues) despues(x); return; }
       abrirHoja("¿Inviertes parte?", '<p class="quiet">Apuntado: ' + eur(x.net, 2) + ". Si metes parte en tus inversiones, apúntalo ahora y sumará a tu aportado.</p>" +
         '<div class="botonera"><button type="button" class="btn" data-h="__cerrar">Ahora no</button><button type="button" class="btn prim" data-h="si">Sí, meto dinero</button></div>', {
         alAccion: function (a) { if (a === "si") hojaMovimiento("in", null, { date: x.date }); }
@@ -8385,7 +8392,10 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["hoja", "El patio", "En Patrimonio › Campo: el flujo de tu dinero del último mes (lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda). Cada inversión es un árbol que crece con lo que vale; toca cualquier cosa para ver sus cifras."],
+  var n = [["rayo", "¿Ha pasado algo?", "En la foto del mes, cada posición tiene «¿Ha pasado algo?»: metí o saqué dinero, compré, vendí o cobré un dividendo o intereses. Se apunta de verdad, con la fecha de la foto, y la foto lo cuenta al momento."],
+    ["moneda", "Precio por participación", "Al apuntar una compra, una entrada o una venta, «+ Participaciones y precio»: con dos de los tres datos calculo el tercero."],
+    ["hucha", "Objetivo del tanque a mano", "En Ajustes › El patio, el objetivo del fondo de seguridad puede ser una cifra fija, por si tu gasto de ahora no es el normal."],
+    ["hoja", "El patio", "En Patrimonio › Campo: el flujo de tu dinero del último mes (lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda). Cada inversión es un árbol que crece con lo que vale; toca cualquier cosa para ver sus cifras."],
     ["billete", "El gasto del mes", "Un solo número al mes, para ver cuánto ahorras. Se apunta tocando «Gastos» en el campo. No es un control de gastos."],
     ["deslizadores", "Ajustes › El patio", "Qué cuenta es tu fondo de seguridad y cuándo cambia de tamaño y de aspecto cada árbol."],
     ["expandir", "Gráficos a pantalla completa", "Toca ⤢ en cualquier gráfico (o el minigráfico de Inicio). Arrastra para ver una foto, dos dedos para medir entre dos fechas y pellizca para acercar."],
@@ -9748,7 +9758,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     F.push(d.gasto == null ? { id: "rojo", tr: rojo, a: null, col: ROJO, t0: T.rojo, w: 10, vacio: true } : { id: "rojo", tr: rojo, a: d.gasto, col: ROJO, t0: T.rojo, w: ancho(d.gasto) });
     if (!rojoMes) F.push({ id: "queda", tr: new Trazo([[196, 430], [195, 446], [E0.x, E0.y], [195, HZ], [195, (HZ + NEAR_Y) / 2], [195, NEAR_Y], [J2.x, J2.y]]), a: d.queda == null ? d.abono + d.pozo : d.queda, col: VERDE, t0: T.queda, w: ancho(d.queda == null ? d.abono + d.pozo : d.queda) });
     /* el ahorro va primero al fondo de seguridad; si está lleno, a la liquidez libre (el estanque) */
-    var E_ = this.E, objF = E_.gastoMedio * E_.mesesObjetivo, lleno = E_.destino ? E_.destino === "lago" : objF > 0 && E_.deposito[Hs.N - 2] >= objF;
+    var E_ = this.E, objF = E_.objetivoFijo > 0 ? E_.objetivoFijo : E_.gastoMedio * E_.mesesObjetivo, lleno = E_.destino ? E_.destino === "lago" : objF > 0 && E_.deposito[Hs.N - 2] >= objF;
     this.depLleno = lleno;
     if (d.pozo > 0) F.push({ id: "pozo", tr: lleno ? new Trazo([[J2.x, J2.y], [186, 736], [POZO_E.x + POZO_E.rx - 6, POZO_E.y]]) : new Trazo([[J2.x, J2.y], [214, 762], [270, 772], [DEP.x + 2, DEP.y + DEP.h - 8]]), a: d.pozo, col: POZO, t0: T.pozo, w: ancho(d.pozo) });
     if (d.pozo < 0) F.push({ id: "desdePozo", tr: new Trazo([[POZO_E.x - POZO_E.rx + 6, POZO_E.y - 4], [8, 700], [6, 560], [14, 470], [120, 440], [198, 428]]), a: -d.pozo, col: POZO, t0: T.pozo, w: ancho(-d.pozo) });
@@ -9997,7 +10007,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
   }
   /* el fondo de seguridad: un depósito que se llena hasta 6 meses de gasto */
   P.dibujarDeposito = function (ctx, L, u, a) {
-    var E_ = this.E, k = this.k, obj = E_.gastoMedio * E_.mesesObjetivo, actual = this.enMesActual(), fp = this.flujo("pozo");
+    var E_ = this.E, k = this.k, obj = E_.objetivoFijo > 0 ? E_.objetivoFijo : E_.gastoMedio * E_.mesesObjetivo, actual = this.enMesActual(), fp = this.flujo("pozo");
     var v1 = E_.deposito[k], v0 = k > 0 ? E_.deposito[k - 1] : v1, f = actual && fp && !this.depLleno && !this.reducir ? E.inOut(prog(this.t, fp.t0 + fp.dur, this.T.corta ? 350 : 900)) : 1;
     if (this.animMes && !this.reducir) f = E.inOut(prog(this.t, this.tMes, 500));
     var conObj = obj > 0, val = lerp(v0, v1, f), nivel = conObj ? cl(val / obj) : (val > 0 ? 0.5 : 0), d = DEP, tv = this.tv, MO = E_.mesesObjetivo || 6;
@@ -10028,7 +10038,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     var E_ = this.E, d = DEP, val = q.val, nivel = q.nivel, u = q.u;
     ctx.save(); ctx.globalAlpha = q.a;
     if (u > 0.5) {
-      var cy = d.y + 4, txt1 = "FONDO DE SEGURIDAD", txt2 = eur(val), txt3 = E_.sinFondo ? "elige tu cuenta" : E_.gastoMedio > 0 ? (val / E_.gastoMedio).toFixed(1).replace(".", ",") + " de " + (E_.mesesObjetivo || 6) + " meses" : "apunta tu gasto";
+      var cy = d.y + 4, txt1 = "FONDO DE SEGURIDAD", txt2 = eur(val), txt3 = E_.sinFondo ? "elige tu cuenta" : E_.objetivoFijo > 0 ? Math.round(val / E_.objetivoFijo * 100) + " % de " + eur(E_.objetivoFijo).replace(",00 €", " €") : E_.gastoMedio > 0 ? (val / E_.gastoMedio).toFixed(1).replace(".", ",") + " de " + (E_.mesesObjetivo || 6) + " meses" : "apunta tu gasto";
       ctx.font = "600 6.8px 'Geist Mono', ui-monospace, monospace"; if ("letterSpacing" in ctx) ctx.letterSpacing = "0.8px"; var w1 = ctx.measureText(txt1).width; if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       ctx.font = "600 11px 'Geist Mono', ui-monospace, monospace"; var w = Math.max(w1, ctx.measureText(txt2).width) + 14, cx = d.x - 6 - w;
       ctx.fillStyle = "rgba(12,16,22,.6)"; ctx.beginPath(); ctx.roundRect(cx, cy, w, 44, 9); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.stroke();
@@ -10422,7 +10432,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
   function panel(hit, mes, escenario, k, plantas) {
     if (!hit) return null;
     var d = datosMes(mes || "normal"), E_ = Hs.escenario(escenario || "normal"), N = Hs.N; k = k == null ? N - 1 : k;
-    var M = Hs.mes(k), MO = E_.mesesObjetivo || 6, obj = E_.gastoMedio * MO, conObj = obj > 0, dep = E_.deposito[k], lleno = E_.destino ? E_.destino === "lago" : conObj && E_.deposito[N - 2] >= obj, mesAnt = Hs.mes(N - 2).n.replace(/^./, function (c) { return c.toUpperCase(); });
+    var M = Hs.mes(k), MO = E_.mesesObjetivo || 6, fijo = E_.objetivoFijo > 0, obj = fijo ? E_.objetivoFijo : E_.gastoMedio * MO, conObj = obj > 0, dep = E_.deposito[k], lleno = E_.destino ? E_.destino === "lago" : conObj && E_.deposito[N - 2] >= obj, mesAnt = Hs.mes(N - 2).n.replace(/^./, function (c) { return c.toUpperCase(); });
     if (!E_.pos.some(function (p) { return (p.ap[N - 1] || 0) > 0; })) { d.pozo += d.abono; d.abono = 0; }
     if (hit.tipo === "verde") return { k: "Ingresos del mes", t: eur(d.entra), filas: d.ingresos.map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Lo que apuntaste en Ingresos." };
     if (hit.tipo === "rojo") return d.gasto == null ? { k: "Gastos del mes", t: "Sin apuntar", filas: [{ k: mesAnt, v: eur(d.gastoAnterior) }], nota: "Mientras no lo apuntes, no se calcula el ahorro del mes." }
@@ -10433,7 +10443,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
       return sum === d.abono ? rec.map(function (p) { return { k: p.n, v: eur(p.ap[N - 1]) }; }) : [{ k: "Aportaciones del mes", v: eur(d.abono) }]; })() : [{ k: "Este mes", v: "nada" }], nota: "Aportaciones del mes a tus inversiones." };
     if (hit.tipo === "agua") return { k: "Intereses del mes", t: eur(d.agua), filas: (d.intereses || []).map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Los dividendos se ven en la inversión que los paga." };
     if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes → El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
-    if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: "Objetivo: " + MO + " meses de gasto", v: eur(obj) }, { k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses" }, { k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }] : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + MO + " meses de gasto, lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
+    if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: fijo ? "Objetivo (a mano)" : "Objetivo: " + MO + " meses de gasto", v: eur(obj) }].concat(E_.gastoMedio > 0 ? [{ k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses de gasto" }] : []).concat([{ k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }]) : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + (fijo ? eur(obj) : MO + " meses de gasto") + ", lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
     if (hit.tipo === "pozo") return { k: "Liquidez · dinero parado", t: eur(E_.parado), filas: [{ k: "Libre", v: eur(E_.parado - dep) }, { k: "Fondo de seguridad", v: eur(dep) }].concat(E_.cuentas.map(function (c) { return { k: c[0], v: eur(c[1]) }; })), nota: "Saldo de tu última foto." };
     if (hit.tipo === "rincon") return { k: "Aparte · no cuentan", t: "Práctica y candidatas", filas: E_.rincon.map(function (r) { return { k: r[0], v: r[1] }; }), nota: "Una candidata pasa a inversión con la primera aportación." };
     if (hit.tipo === "zona") {
@@ -10596,7 +10606,7 @@ function gastoMedio(S, hasta) {
 }
 function patioConf(S) {
   var p = S.settings.patio || {};
-  return { fondoId: p.fondoId || null, meses: p.meses > 0 ? p.meses : 6, aj: p.aj || null };
+  return { fondoId: p.fondoId || null, meses: p.meses > 0 ? p.meses : 6, modo: p.modo === "importe" && p.objetivo > 0 ? "importe" : "meses", objetivo: p.objetivo > 0 ? p.objetivo : 0, aj: p.aj || null };
 }
 
 /* Siglas de una familia para la leyenda: «Renta variable» → RV, «Liquidez» → LIQ */
@@ -10678,7 +10688,7 @@ function escenarioPatio(S) {
   for (var kd = 0; kd < N; kd++) { var cd = corteEn(kd), ed = fondo && cd && cd.v[fondo.id]; deposito.push(ed ? ed.val : 0); }
   var gm = gastoMedio(S, ultimo);
   var e = { nombre: "real", N: N, claves: claves, mes: function (k) { return mesInfo(claves[Math.max(0, Math.min(N - 1, k))]); }, sinFoto: sinFoto, familias: familias, pos: pos, parado: parado,
-    deposito: deposito, gastoMedio: gm, mesesObjetivo: conf.meses, sinFondo: !fondo,
+    deposito: deposito, gastoMedio: gm, mesesObjetivo: conf.meses, objetivoFijo: conf.modo === "importe" ? conf.objetivo : 0, sinFondo: !fondo,
     destino: !fondo ? "lago" : N > 1 && deposito[N - 1] > deposito[N - 2] ? "tanque" : "lago",
     cuentas: parados.map(function (p) { var e2 = uc.v[p.id]; return [p.name, e2 ? e2.val : 0]; }).filter(function (x) { return x[1] > 0; }),
     rincon: S.posiciones.filter(function (p) { return p.practica || (p.candidata && p.active !== false); }).map(function (p) { return [p.name, p.practica ? "práctica" : "candidata"]; }) };
@@ -10923,7 +10933,7 @@ function leerPctPatio(x) { var t = String(x).replace(/[\s%]/g, ""); if (!/^\d+(,
 function hojaPatio(error, borrador) {
   aplicarAjustesPatio();
   var c = patioConf(S), a = PatioMotor.ajustes(), e = function (x) { return centTexto(x).replace(/,00$/, ""); }, p = function (x) { return String(x).replace(".", ","); };
-  var t = borrador || { tam: a.tam.map(e), tope: a.tope ? e(a.tope) : "", ben: a.ben.map(p), per: a.per.map(p), meses: String(c.meses).replace(".", ","), fondo: c.fondoId || "" };
+  var t = borrador || { tam: a.tam.map(e), tope: a.tope ? e(a.tope) : "", ben: a.ben.map(p), per: a.per.map(p), meses: String(c.meses).replace(".", ","), fondo: c.fondoId || "", modo: c.modo, objetivo: c.objetivo ? e(c.objetivo) : "" };
   var parados = S.posiciones.filter(function (q) { return !q.practica && esParado(S, q) && q.active !== false; });
   var mal = function (g, i) { return error && error.campo === g && (error.i == null || error.i === i) ? " mal" : ""; };
   /* Una fila de baremo: nombre del escalón, «de X a» (se rehace al escribir), casilla y unidad */
@@ -10941,9 +10951,15 @@ function hojaPatio(error, borrador) {
     '<div class="panel lista">' + [{ id: "", n: "Ninguna", s: "Toda tu liquidez va al lago" }].concat(parados.map(function (q) { var v = uc && uc.v[q.id] ? uc.v[q.id].val : null; return { id: q.id, n: q.name, s: v != null ? eur(v) : "" }; })).map(function (q) {
       return '<button type="button" class="fila" data-h="fondo:' + esc(q.id) + '" aria-pressed="' + (t.fondo === q.id) + '"><span class="txt"><strong>' + esc(q.n) + "</strong>" + (q.s ? "<small" + (q.id ? ' class="num"' : "") + ">" + esc(q.s) + "</small>" : "") + "</span>" + (t.fondo === q.id ? icono("check", 18) : "") + "</button>";
     }).join("") + "</div>" +
-    '<p class="pt-preg">¿Cuántos meses de gasto quieres tener guardados?</p>' +
-    fila("meses", null, "Objetivo", null, t.meses, "meses", "Objetivo del fondo de seguridad, en meses de gasto") +
-    '<p class="tiny pt-calc" data-objetivo="1" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
+    '<p class="pt-preg">¿Cómo pones el objetivo?</p>' +
+    '<div class="seg2 pt-modo" role="radiogroup" aria-label="Cómo pones el objetivo del tanque">' + [["meses", "Meses de gasto"], ["importe", "Un importe a mano"]].map(function (m) {
+      return '<button type="button" role="radio" aria-checked="' + (t.modo === m[0]) + '" class="' + (t.modo === m[0] ? "on" : "") + '" data-h="modo:' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>" +
+    (t.modo === "importe" ? fila("objetivo", null, "Objetivo", null, t.objetivo, "€", "Objetivo del fondo de seguridad, en euros", "10.000") +
+      '<input type="hidden" name="meses" value="' + esc(t.meses) + '">' +
+      '<p class="tiny" style="margin:2px 2px 0">Útil si tu gasto de ahora no es el normal: pones la cifra que quieres tener guardada.</p>'
+      : fila("meses", null, "Objetivo", null, t.meses, "meses", "Objetivo del fondo de seguridad, en meses de gasto") +
+      '<input type="hidden" name="objetivo" value="' + esc(t.objetivo) + '">') +
+    '<p class="tiny pt-calc" data-objetivo="1" data-modo="' + t.modo + '" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
     "</section>" +
     '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Tamaño de cada árbol</strong><small>Según lo que vale hoy cada inversión</small></span></div>" +
     fila("tam", 0, NT[0], "0", t.tam[0], "€", "Brote: hasta cuántos euros") +
@@ -10969,7 +10985,8 @@ function hojaPatio(error, borrador) {
     alCambiar: function (ev, form) { rehacerBaremos(form); },
     alAccion: function (x, b, form) {
       if (x.indexOf("fondo:") === 0) { var tt = leerBorrador(form); tt.fondo = x.slice(6); return hojaPatio(error, tt); }
-      if (x === "serie") { var d0 = PatioMotor.ajustesPorDefecto(); return hojaPatio(null, { tam: d0.tam.map(e), tope: "", ben: d0.ben.map(p), per: d0.per.map(p), meses: "6", fondo: t.fondo }); }
+      if (x.indexOf("modo:") === 0) { var tm = leerBorrador(form); tm.modo = x.slice(5); return hojaPatio(null, tm); }
+      if (x === "serie") { var d0 = PatioMotor.ajustesPorDefecto(); return hojaPatio(null, { tam: d0.tam.map(e), tope: "", ben: d0.ben.map(p), per: d0.per.map(p), meses: "6", fondo: t.fondo, modo: "meses", objetivo: "" }); }
     },
     alEnviar: function (f, form) {
       var tt = leerBorrador(form), L = leerImportePatio, Pc = leerPctPatio, malo = function (g, i, txt) { return hojaPatio({ campo: g, i: i, txt: txt }, tt); };
@@ -10977,10 +10994,14 @@ function hojaPatio(error, borrador) {
       var tope = String(tt.tope).trim() === "" ? 0 : L(tt.tope); if (isNaN(tope)) return malo("tope", null, "Escribe la altura máxima como 50.000 o déjala vacía.");
       var ben = tt.ben.map(Pc), ib = ben.findIndex(isNaN); if (ib >= 0) return malo("ben", ib, "Escribe el porcentaje como 15 o 15,5.");
       var per = tt.per.map(Pc), ip = per.findIndex(isNaN); if (ip >= 0) return malo("per", ip, "Escribe el porcentaje como 15 o 15,5.");
-      var meses = Pc(tt.meses); if (isNaN(meses) || meses <= 0 || meses > 60) return malo("meses", null, "El objetivo del fondo va de 1 a 60 meses.");
+      var meses = Pc(tt.meses); if (tt.modo !== "importe" && (isNaN(meses) || meses <= 0 || meses > 60)) return malo("meses", null, "El objetivo del fondo va de 1 a 60 meses.");
+      if (isNaN(meses) || meses <= 0 || meses > 60) meses = c.meses;
+      var objetivo = String(tt.objetivo || "").trim() ? L(tt.objetivo) : 0;
+      if (tt.modo === "importe" && (isNaN(objetivo) || !(objetivo > 0) || objetivo > 1000000000)) return malo("objetivo", null, "Escribe el objetivo como 10.000 o 10.000,50 (hasta 10.000.000 €).");
+      if (isNaN(objetivo)) objetivo = 0;
       var val = { tam: tam, tope: tope, ben: ben, per: per }, r = PatioMotor.revisarAjustes(val); if (r) return malo(r.campo, null, r.txt);
       cerrarHoja();
-      cambiar(function () { S.settings.patio = { fondoId: tt.fondo || null, meses: meses, aj: val }; }, "Ajustes del patio guardados", true);
+      cambiar(function () { S.settings.patio = { fondoId: tt.fondo || null, meses: meses, modo: tt.modo === "importe" ? "importe" : "meses", objetivo: objetivo, aj: val }; }, "Ajustes del patio guardados", true);
       aplicarAjustesPatio();
       if (PATIO) setTimeout(function () { reabrirCampo(); }, 280);
     }
@@ -10988,7 +11009,7 @@ function hojaPatio(error, borrador) {
   rehacerBaremos($("#hoja form"));
   function leerBorrador(form) {
     var g = function (n) { var x = form && form.elements[n]; return x ? x.value : ""; };
-    return { tam: [0, 1, 2].map(function (i) { return g("tam_" + i); }), tope: g("tope"), ben: [0, 1, 2, 3].map(function (i) { return g("ben_" + i); }), per: [0, 1, 2, 3].map(function (i) { return g("per_" + i); }), meses: g("meses"), fondo: t.fondo };
+    return { tam: [0, 1, 2].map(function (i) { return g("tam_" + i); }), tope: g("tope"), ben: [0, 1, 2, 3].map(function (i) { return g("ben_" + i); }), per: [0, 1, 2, 3].map(function (i) { return g("per_" + i); }), meses: g("meses"), fondo: t.fondo, modo: t.modo, objetivo: g("objetivo") };
   }
 }
 /* Al escribir: «de X a» del escalón siguiente, «más de X» del último y el objetivo del tanque en euros */
@@ -10999,6 +11020,13 @@ function rehacerBaremos(form) {
   form.querySelectorAll("[data-mas]").forEach(function (el) { el.textContent = "más de " + (v(el.dataset.mas) || "…") + (/^tam/.test(el.dataset.mas) ? " €" : " %"); });
   var o = form.querySelector("[data-objetivo]"); if (!o) return;
   var meses = leerPctPatio(v("meses")), gm = +o.dataset.gasto, saldo = +o.dataset.saldo;
+  if (o.dataset.modo === "importe") {
+    var ob = leerImportePatio(v("objetivo"));
+    if (isNaN(ob) || !(ob > 0)) { o.textContent = "Escribe la cifra que quieres tener guardada, por ejemplo 10.000."; return; }
+    o.innerHTML = "Objetivo: <b class=\"num\">" + esc(eur(ob)) + "</b>" + (gm > 0 ? " (con tu gasto de " + esc(eur(gm)) + " al mes, " + (ob / gm).toFixed(1).replace(".", ",") + " meses)." : ".") +
+      (o.dataset.fondo === "1" ? " Hoy tiene <b class=\"num\">" + esc(eur(saldo)) + "</b>: " + Math.round(saldo / ob * 100) + " % del objetivo." : "");
+    return;
+  }
   if (!(gm > 0)) { o.textContent = "Apunta el gasto de un mes (toca «Gastos» en el campo) y verás el objetivo en euros."; return; }
   if (isNaN(meses) || meses <= 0) { o.textContent = "Escribe los meses, por ejemplo 6."; return; }
   var obj = Math.round(meses * gm);
@@ -11287,8 +11315,60 @@ function flujoCorte(soloIds) {
       '<div class="fm-dif" id="fmDif">' + esc(difTxt(r)) + "</div>" +
       '<div class="fm-cuenta" id="conv">' + cuentaUds(r) + "</div>" +
       '<div id="fmAviso">' + avisoTxt(r) + "</div>" + ref + lineaUds +
-      (chips ? '<div class="fm-chips">' + chips + "</div>" : "") + "</div></div>" +
+      (chips ? '<div class="fm-chips">' + chips + "</div>" : "") + (!aport && !fUds && !esPractica(S, p) ? lineaEventos(r) : "") + "</div></div>" +
       '<div class="fm-pie">' + teclado() + abajo + "</div>";
+  }
+  /* 2.7 · «¿Ha pasado algo?»: lo que entró o salió de esta posición desde la foto anterior, y el botón para apuntar más */
+  function eventosDe(posId) {
+    var prev = cortePrevioA(S, F.fecha), desde = prev ? prev.date : "";
+    var movs = S.movimientos.filter(function (m) { return m.date > desde && m.date <= F.fecha && (m.posId === posId || m.counterId === posId); });
+    var ings = (S.ingresos || []).filter(function (i) { return i.posId === posId && i.date > desde && i.date <= F.fecha; });
+    return { movs: movs, ings: ings, desde: desde };
+  }
+  function lineaEventos(r) {
+    var ev = eventosDe(r.pos.id), n = ev.movs.length + ev.ings.length;
+    var resumen = ev.movs.map(function (m) {
+      var entra = m.posId === r.pos.id ? !(m.kind === "sell" || m.kind === "out") : (m.kind === "sell" || m.kind === "out");
+      return (entra ? "+" : "−") + eur(m.amount) + " " + MOV[m.kind].corto.toLowerCase();
+    }).concat(ev.ings.map(function (i) { return "+" + eur(i.net) + " " + (r.parado ? "intereses" : "dividendo"); }));
+    return '<button type="button" class="fm-evento" data-f="evento">' + icono("rayo", 16) + '<span class="txt"><strong>¿Ha pasado algo?</strong><small>' +
+      (n ? esc("Ya apuntado: " + resumen.slice(0, 2).join(" · ") + (n > 2 ? " · y " + (n - 2) + " más" : "")) : r.parado ? "Metiste o sacaste dinero, o cobraste intereses" : "Compraste, vendiste, metiste o sacaste dinero, o cobraste un dividendo") +
+      "</small></span>" + icono("adelante", 16) + "</button>";
+  }
+  function hojaEvento(r) {
+    var p = r.pos, inv = !r.parado, ev = eventosDe(p.id);
+    var cuentas = S.posiciones.filter(function (q) { return q.active && esParado(S, q) && !q.practica && q.id !== p.id; });
+    var op = function (id, ic, t, s) { return '<button type="button" class="fila" data-h="ev:' + id + '">' + insignia(ic, "circulo", 0, 36) + '<span class="txt"><strong>' + t + "</strong><small>" + s + "</small></span>" + icono("adelante", 16) + "</button>"; };
+    var lista = op("entro", "entro", inv ? "Metí dinero nuevo" : "Me entró dinero", "De fuera · tu aportado sube") +
+      (inv && cuentas.length ? op("compre", "comprar", "Compré desde una cuenta", "Tu aportado no cambia") : "") +
+      (inv && cuentas.length ? op("vendi", "vender", "Vendí", "A una cuenta · con su ganancia") : "") +
+      op("salio", "salio", "Saqué dinero", "Fuera de tus cosas · tu aportado baja") +
+      op("ingreso", "ingreso", inv ? "Cobré un dividendo" : "Cobré intereses", "Rendimiento del ahorro · Hacienda");
+    var ya = ev.movs.length + ev.ings.length ? '<div class="k" style="margin:16px 2px 8px">Ya apuntado desde la foto anterior</div><div class="panel lista">' +
+      ev.movs.map(function (m) { return '<div class="fila"><span class="txt"><strong>' + esc(MOV[m.kind].corto) + '</strong><small>' + esc(fechaCorta(m.date)) + "</small></span><span class=\"der num\">" + eur(m.amount, 2) + "</span></div>"; }).join("") +
+      ev.ings.map(function (i) { return '<div class="fila"><span class="txt"><strong>' + (r.parado ? "Intereses" : "Dividendo") + '</strong><small>' + esc(fechaCorta(i.date)) + "</small></span><span class=\"der num\">" + eur(i.net, 2) + "</span></div>"; }).join("") + "</div>" : "";
+    abrirHoja(p.name, '<p class="flujo-sub" style="margin-top:0">Además de subir o bajar, ¿qué pasó desde la foto anterior?</p><div class="panel lista">' + lista + "</div>" + ya +
+      '<p class="tiny" style="margin:12px 2px 0">Se apunta como un movimiento de verdad, con fecha del día de la foto (se puede cambiar). Al volver, la foto ya lo tiene en cuenta.</p>', {
+      alAccion: function (a) {
+        if (a.indexOf("ev:") !== 0) return;
+        var k = a.slice(3), prev = cortePrevioA(S, F.fecha);
+        var base0 = { fecha: F.fecha, fechaMax: F.fecha, fechaMin: prev ? prev.date : null, volver: volverDeEvento };
+        cerrarHoja();
+        if (k === "entro") return flujoMovimiento("in", Object.assign(base0, { verbo: "entro", hacia: p.id }));
+        if (k === "salio") return flujoMovimiento("out", Object.assign(base0, { verbo: "salio", desde: p.id }));
+        if (k === "compre") return flujoMovimiento(null, Object.assign(base0, { verbo: "movi", hacia: p.id, desde: (cuentas[0] || {}).id }));
+        if (k === "vendi") return flujoMovimiento(null, Object.assign(base0, { verbo: "movi", desde: p.id, hacia: (cuentas[0] || {}).id }));
+        if (k === "ingreso") {
+          var fu = (S.fuentes || []).filter(function (f) { return f.ahorro; })[0] || (S.fuentes || [])[0];
+          return setTimeout(function () { hojaIngreso(null, { date: F.fecha, sourceId: fu ? fu.id : null, posId: p.id, net: null, gross: null, ret: null, currency: p.currency || base(), note: "" }, function () { volverDeEvento(true); }); }, 280);
+        }
+      }
+    });
+  }
+  /* Vuelta a la foto: se recalcula lo propuesto con lo nuevo y se sigue en la misma posición */
+  function volverDeEvento(guardado) {
+    if (guardado) { F.corte = null; cargarFilas(); var r = filaActual(); if (r && F.entradas[r.pos.id] && !F.buf) delete F.entradas[r.pos.id]; }
+    F.fase = "valor"; pintarF(); document.onkeydown = teclasCorte; montarGestosCorte();
   }
   function pantallaFx() {
     var m = paso().m, ult = S.settings.fx[m];
@@ -11560,6 +11640,7 @@ function flujoCorte(soloIds) {
     if (F.fase === "fx") { if (a === "sig") return confirmarFx(); return; }
     var r = filaActual(); if (!r) return;
     var mon = monDe(r), antNat = natDe(r.anterior);
+    if (a === "evento") return hojaEvento(r);
     if (a === "chip:antes") { F.buf = centTexto(antNat).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:mov") { F.buf = centTexto(r.natSugerido).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:precio") { F.buf = centTexto(r.anterior.unitPrice).replace(/\./g, ""); return refrescar(); }
@@ -11604,7 +11685,7 @@ function flujoCorte(soloIds) {
     refrescar();
   }
   /* Teclado físico */
-  document.onkeydown = function (e) {
+  function teclasCorte(e) {
     if ($("#flujo").hidden || !$("#hoja").hidden) return;
     if (paso() && !F.post) {
       if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
@@ -11613,10 +11694,13 @@ function flujoCorte(soloIds) {
       else if (e.key === "Enter") { accion("sig"); e.preventDefault(); }
     }
     if (e.key === "Escape") accion("salir");
-  };
+  }
+  document.onkeydown = teclasCorte;
   /* Gestos: deslizar a la derecha = atrás; a la izquierda = botón principal, solo si hay cifra tecleada (fuera del teclado).
      Mantener ⌫ borra todo; mantener la cifra enseña «Pegar». */
-  var fl = $("#flujo"), x0 = null, yIni = 0, tIni = 0, largo = null;
+  var x0 = null, yIni = 0, tIni = 0, largo = null;
+  function montarGestosCorte() {
+  var fl = $("#flujo");
   fl.ontouchstart = function (e) {
     if (!fl.classList.contains("fm")) { x0 = null; return; }
     if (e.touches.length > 1 || e.target.closest(".teclado, input, .fm-acciones, .fm-cab")) { x0 = null; return; }
@@ -11643,6 +11727,8 @@ function flujoCorte(soloIds) {
     }, 500);
   };
   fl.onpointerup = fl.onpointercancel = fl.onpointerleave = function () { clearTimeout(largo); };
+  }
+  montarGestosCorte();
   prefijar();
   pintarF();
 }
@@ -11906,7 +11992,7 @@ function flujoMovimiento(kind, pre) {
   pre = pre || {};
   var parado = function (p) { return esParado(S, p); };
   var verbo = pre.verbo || (kind === "in" ? "entro" : kind === "out" ? "salio" : kind ? "movi" : "movi");
-  var M = { verbo: verbo, desde: null, hacia: null, buf: "", campo: "imp", units: "", unitsSrc: "", tax: "", fecha: hoyISO(), nota: "",
+  var M = { verbo: verbo, desde: null, hacia: null, buf: "", campo: "imp", units: "", unitsSrc: "", tax: "", precio: "", impAuto: false, udsAuto: false, fecha: pre.fecha || hoyISO(), nota: "",
     conUds: false, conTax: false, traspaso: undefined, tributa: undefined, objetivoId: "", objetivoSale: "", ingreso: false, fuenteId: null, paso: "main", total: null, cerrar: false };
   var ult = (S.settings.ultimoPar || {})[verbo] || {};
   var vale = function (id) { var p = id && porId(S.posiciones, id); return p && p.active ? id : null; };
@@ -11923,6 +12009,8 @@ function flujoMovimiento(kind, pre) {
     if (pre.buf) M.buf = pre.buf; if (pre.total) { M.total = pre.total; M.cerrar = true; }
     if (pre.units > 0) { M.units = String(pre.units).replace(".", ","); M.unitsSrc = M.units; }
   }
+  if (pre.desde !== undefined) M.desde = vale(pre.desde);
+  if (pre.hacia !== undefined) M.hacia = vale(pre.hacia);
   if (M.desde && M.desde === M.hacia) M.hacia = null;
   var hoy = estadoAlDia(S);
   var disponible = function (id) { var e = hoy && hoy.v[id]; return e ? e.val : 0; };
@@ -12001,6 +12089,7 @@ function flujoMovimiento(kind, pre) {
   function bajoCifra() {
     var mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
     if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+    if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
     if (origen && parado(origen)) lineas.push("Quedan " + eur(disponible(origen.id) - enBase, 2) + " en " + origen.name);
     return lineas.map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
@@ -12009,10 +12098,26 @@ function flujoMovimiento(kind, pre) {
     return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">Opcional</span>') + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
       (ayuda ? "<small>" + ayuda + "</small>" : "") + "</button>";
   }
+  /* Precio por participación (opcional): con dos de los tres datos (importe, participaciones, precio) se calcula el tercero. */
+  function campoPrecio() {
+    var u = M.units ? parseUnidades(M.units) : 0, nat = aCent(M.buf || "0"), mon = monP();
+    var pista = !M.precio && u > 0 && nat > 0 ? "≈ " + dinero(Math.round(nat / u), mon, 2) + " cada una, con el importe y las participaciones" : M.paso === "venta" ? "Opcional. Con el precio, calculo las participaciones." : "Opcional. Con dos de los tres datos (importe, participaciones y precio) calculo el tercero.";
+    return campoTecla("precio", "Precio por participación", M.precio ? M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon) : "", pista);
+  }
+  function udsTexto(u) { return String(+u.toFixed(6)).replace(".", ","); }
+  function recalcular(nombre) {
+    var u = M.units ? parseUnidades(M.units) : 0, pr = M.precio ? parseNum(M.precio) : 0, nat = aCent(M.buf || "0");
+    if (nombre === "imp") M.impAuto = false;
+    if (nombre === "uds") M.udsAuto = false;
+    if (!(pr > 0)) { if (M.impAuto && nombre !== "imp") { M.buf = ""; M.impAuto = false; } if (M.udsAuto && nombre !== "uds") { M.units = ""; M.udsAuto = false; } return; }
+    var udsPuestas = u > 0 && !M.udsAuto, impPuesto = nat > 0 && !M.impAuto;
+    if (nombre !== "imp" && udsPuestas && (!impPuesto || nombre === "precio" && M.impAuto) && M.paso !== "venta") { M.buf = centTexto(Math.round(pr * u * 100)).replace(/\./g, ""); M.impAuto = true; return; }
+    if (nat > 0 && (!udsPuestas || nombre === "imp" && M.udsAuto)) { M.units = udsTexto(nat / 100 / pr); M.udsAuto = true; }
+  }
   function camposUdsMain() {
     var q = posP(), c = M.counterId && porId(S.posiciones, M.counterId), inf = infoHacienda(), h = "";
     if (!q) return "";
-    if ((M.kind === "in" || M.kind === "buy") && !parado(q)) h += campoTecla("uds", "Participaciones que compras", M.units, "Apúntalas y tus ventas saldrán exactas.");
+    if ((M.kind === "in" || M.kind === "buy") && !parado(q)) h += campoTecla("uds", "Participaciones que compras", M.units, M.udsAuto ? "Calculadas con el importe y el precio." : "Apúntalas y tus ventas saldrán exactas.") + campoPrecio();
     if (M.kind === "move") {
       if (c && !parado(c) && !inf.conGanancia) h += campoTecla("udsSrc", "Participaciones que salen de " + esc(c.name), M.unitsSrc);
       if (!parado(q)) h += campoTecla("uds", "Participaciones que entran en " + esc(q.name), M.units, inf.esTr ? "En un traspaso, conservan la fecha y el coste de las que salen." : "");
@@ -12073,7 +12178,7 @@ function flujoMovimiento(kind, pre) {
     var opciones = '<div class="ap-chips ap-opciones">' +
       '<button type="button" class="chip" data-f="fecha">' + icono("reloj", 14) + esc(fechaChip()) + " ▾</button>" +
       '<button type="button" class="chip' + (M.nota ? " on" : "") + '" data-f="nota">' + icono("editar", 14) + (M.nota ? esc(M.nota.slice(0, 18)) + (M.nota.length > 18 ? "…" : "") : "Nota") + "</button>" +
-      (camposUdsMain() && !M.conUds ? '<button type="button" class="chip" data-f="conUds">+ Participaciones</button>' : "") +
+      (camposUdsMain() && !M.conUds ? '<button type="button" class="chip" data-f="conUds">+ Participaciones y precio</button>' : "") +
       (ob.para.length || ob.sale.length ? '<button type="button" class="chip' + (M.objetivoId || M.objetivoSale ? " on" : "") + '" data-f="objetivo">' + icono("diana", 14) + (M.objetivoId || M.objetivoSale ? esc((porId(S.objetivos, M.objetivoId || M.objetivoSale) || {}).titulo || "Objetivo") : "¿Para un objetivo?") + "</button>" : "") + "</div>" +
       (M.verbo === "entro" ? '<button type="button" class="ajuste ap-ingreso" data-f="ingreso"><span class="txt"><strong>Es un ingreso</strong><small>Nómina, alquiler…</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.ingreso + '"><span class="pista"></span></span></button>' +
         (M.ingreso ? '<div class="ap-chips">' + fuentes.map(function (f) { return '<button type="button" class="chip' + (M.fuenteId === f.id ? " on" : "") + '" data-f="fuente:' + f.id + '">' + icono(f.icono || "ingreso", 14) + esc(f.nombre) + "</button>"; }).join("") + "</div>" : "") : "") +
@@ -12107,6 +12212,7 @@ function flujoMovimiento(kind, pre) {
     var h = cab("Revisa la venta") + '<div class="fm-cuerpo arriba ap-cuerpo"><div class="paso ap-venta">' +
       '<p class="quiet ap-de">' + esc(resumen) + '</p><div class="cifra-grande">' + cifraPartida(nat).replace(/€/g, esc((MONEDAS[mon] || {}).simbolo || mon)) + '</div><span class="chip-tipo">' + esc(chipTipo(inf)) + "</span>" +
       (!parado(src) ? '<div class="ap-card"><div class="k">Participaciones que vendes</div>' + campoTecla(udsCampo, "Cuántas", udsVal, tiene > 0 ? "de " + numTexto(tiene) + " que tienes" : "") +
+        (!inf.moveInv ? campoPrecio() : "") +
         '<p class="tiny">Con ellas la ganancia sale exacta: salen primero las más antiguas, como lo calcula Hacienda.</p></div>' : "") +
       '<div class="ap-card"><div class="barra-l"><b>Ganancia y Hacienda</b><button type="button" class="interruptor" role="switch" aria-checked="' + !!M.tributa + '" data-f="tributa"><span>Tributa</span><span class="pista"></span></button></div>' +
       '<div class="hac-filas"><div><span>Te costaron</span><b class="num">' + eur(coste, 2) + '</b></div><div><span>Ganancia · ' + (inf.exacta ? "exacta" : "estimada") + '</span><b class="num ' + sgn(inf.g) + '">' + eurS(inf.g, 2) + "</b></div>" +
@@ -12137,11 +12243,11 @@ function flujoMovimiento(kind, pre) {
   }
   function tecla(k) {
     vibrar("ligero");
-    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : 2;
+    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : nombre === "precio" ? 4 : 2;
     if (k === "⌫") v = v.slice(0, -1);
     else if (k === ",") { if (v.indexOf(",") < 0) v = (v || "0") + ","; }
     else { var dec = v.split(",")[1]; if (dec && dec.length >= maxDec) return; if (v.replace(",", "").length >= 12) return; v = (v === "0" ? "" : v) + k; }
-    M[clave] = v; refrescar();
+    M[clave] = v; if (nombre === "imp" || nombre === "uds" || nombre === "precio") recalcular(nombre); refrescar();
   }
   function elegirPos(rol) {
     var otroId = rol === "desde" ? M.hacia : M.desde, otro = otroId && porId(S.posiciones, otroId);
@@ -12183,6 +12289,17 @@ function flujoMovimiento(kind, pre) {
     });
   }
   function hojaFechaMov() {
+    if (pre.fechaMax) {
+      var dMin = pre.fechaMin ? hoyISO(new Date(fechaDe(pre.fechaMin).getTime() + 864e5)) : "";
+      var dentro = function (v) { return v && v <= pre.fechaMax && (!pre.fechaMin || v > pre.fechaMin); };
+      abrirHoja("¿Cuándo fue?", '<div class="panel lista"><button type="button" class="fila" data-h="f:' + pre.fechaMax + '"><span class="txt"><strong>El día de la foto</strong><small>' + esc(fechaLarga(pre.fechaMax)) + "</small></span></button></div>" +
+        campo("Otro día", '<input type="date" name="otro" value="' + M.fecha + '" max="' + pre.fechaMax + '"' + (dMin ? ' min="' + dMin + '"' : "") + ">",
+          pre.fechaMin ? "Entre el día después de la foto anterior (" + esc(fechaCorta(pre.fechaMin)) + ") y el de esta. Lo de antes ya está en la foto anterior." : "Hasta el día de la foto."), {
+        alAccion: function (a) { if (a.indexOf("f:") === 0) { M.fecha = a.slice(2); cerrarHoja(); pintarM._mantener = true; pintarM(); } },
+        alCambiar: function (e) { if (e.target.name !== "otro" || !e.target.value) return; if (!dentro(e.target.value)) return avisar("Esa fecha cae fuera de esta foto"); M.fecha = e.target.value; cerrarHoja(); pintarM._mantener = true; pintarM(); }
+      });
+      return;
+    }
     var ayer = hoyISO(new Date(Date.now() - 864e5));
     abrirHoja("¿Cuándo fue?", '<div class="panel lista">' + [["hoy", "Hoy", hoyISO()], ["ayer", "Ayer", ayer]].map(function (x) { return '<button type="button" class="fila" data-h="f:' + x[2] + '"><span class="txt"><strong>' + x[1] + "</strong><small>" + fecha(x[2]) + "</small></span>" + (M.fecha === x[2] ? icono("check", 18) : "") + "</button>"; }).join("") + "</div>" +
       campo("Otro día", '<input type="date" name="otro" value="' + M.fecha + '" max="' + hoyISO() + '">'), {
@@ -12223,24 +12340,26 @@ function flujoMovimiento(kind, pre) {
     if (M.ingreso && M.kind === "in") ing = { id: uid("i"), sourceId: M.fuenteId, net: x.amount, natNet: x.nat, currency: x.currency, date: x.date, gross: null, ret: null, note: x.note || "" };
     var par = M.verbo === "entro" ? { hacia: M.hacia } : M.verbo === "salio" ? { desde: M.desde } : { desde: M.desde, hacia: M.hacia };
     var guardarlo = function (xx, entrada) {
-      cerrarFlujo(); vibrar("exito");
+      if (!pre.volver) cerrarFlujo(); vibrar("exito");
       if (xx.traspaso != null) recordarTraspaso(porId(S.posiciones, xx.counterId), xx.traspaso);
       cambiar(function () {
         if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); aplicarMovObjetivo(S, xx, 1);
         if (ing) S.ingresos.push(ing);
         if (cerrarla) p.active = false;
         S.settings.ultimoPar = S.settings.ultimoPar || {}; S.settings.ultimoPar[M.verbo] = par;
-      }, (entrada ? "Entrada y " + MOV[xx.kind].apuntado.toLowerCase() : MOV[xx.kind].apuntado) + (ing ? " · y el ingreso" : "") + (cerrarla ? " · posición cerrada: " + p.name : ""));
-      var nuevos = revisarLogros(S); if (nuevos.length) { guardar(); celebrarLogro(nuevos[0]); }
+      }, (entrada ? "Entrada y " + MOV[xx.kind].apuntado.toLowerCase() : MOV[xx.kind].apuntado) + (ing ? " · y el ingreso" : "") + (cerrarla ? " · posición cerrada: " + p.name : ""), !!pre.volver);
+      var nuevos = revisarLogros(S); if (nuevos.length) guardar();
+      if (pre.volver) return pre.volver(true);
+      if (nuevos.length) celebrarLogro(nuevos[0]);
     };
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
-    if (prob) return hojaSaldo(prob, x, guardarlo);
+    if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);
     guardarlo(x);
   }
   function cambio(e) { if (e.target.name === "cerrarPos") M.cerrar = e.target.checked; }
   function accion(a, el) {
-    if (a === "salir") { cerrarFlujo(); return pintar(); }
+    if (a === "salir") { if (pre.volver) return pre.volver(false); cerrarFlujo(); return pintar(); }
     if (a === "pegar") { var bp = $("#flujo .fm-pegar"); if (bp) bp.remove(); return pegarImporte(); }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     if (a.indexOf("campo:") === 0) { M.campo = a.slice(6); pintarM._mantener = true; return pintarM(); }
@@ -12294,7 +12413,7 @@ function flujoMovimiento(kind, pre) {
     var borrar = e.target.closest('[data-f="k:⌫"]'), cifra = e.target.closest("#pantalla");
     if (!borrar && !cifra) return;
     largo = setTimeout(function () {
-      if (borrar) { var clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax" }[M.campo || "imp"]; M[clave] = ""; return refrescar(); }
+      if (borrar) { var clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio" }[M.campo || "imp"]; M[clave] = ""; if (clave !== "unitsSrc" && clave !== "tax") recalcular(M.campo || "imp"); return refrescar(); }
       var vieja = fl.querySelector(".fm-pegar"); if (vieja) vieja.remove();
       var b = document.createElement("button"); b.type = "button"; b.className = "fm-pegar"; b.dataset.f = "pegar"; b.textContent = "Pegar";
       cifra.parentNode.insertBefore(b, cifra); setTimeout(function () { if (b.parentNode) b.remove(); }, 4000);
@@ -12367,7 +12486,7 @@ function guardaBarras() {
 }
 /* No hay bastante: ni el banco puede quedar en negativo ni se puede vender más de lo que hay.
    Opciones: apuntar solo lo que hay, decir que entró dinero (en una cuenta) o actualizar su valor (en una inversión). */
-function hojaSaldo(prob, x, guardarlo) {
+function hojaSaldo(prob, x, guardarlo, enFoto) {
   var n = prob.pos.name, partes = prob.tipo === "participaciones";
   var txtDisp = partes ? numTexto(prob.disponible) + " participaciones" : eur(prob.disponible, 2);
   var cuerpo = '<p>' + (prob.tipo === "dinero" ? "En <b>" + esc(n) + "</b> solo hay <b class=\"num\">" + txtDisp + "</b> y quieres sacar <b class=\"num\">" + eur(prob.pide, 2) + "</b>. Una cuenta no puede quedar en negativo." :
@@ -12377,7 +12496,8 @@ function hojaSaldo(prob, x, guardarlo) {
     /* 2.4 · 5.4 [C3]: el principal es siempre «Cambiar el importe»; lo demás, secundario. */
     '<button type="button" class="btn prim ancho" data-h="__cerrar">Cambiar el importe</button>' +
     (prob.disponible > 0 ? '<button type="button" class="btn ancho" data-h="ajustar">Apuntar solo ' + (partes ? numTexto(prob.disponible) + " participaciones" : eur(prob.disponible, 2)) + "</button>" : "") +
-    (prob.tipo !== "dinero" ? '<button type="button" class="btn ancho" data-h="actualizar">' + (partes ? "Corregir sus participaciones" : "Ha subido: actualizar lo que vale") + "</button>" : "") +
+    (prob.tipo === "valor" && enFoto ? '<button type="button" class="btn ancho" data-h="igualFoto">Ha subido: apuntarlo y poner lo que vale en la foto</button>' :
+      prob.tipo !== "dinero" && !enFoto ? '<button type="button" class="btn ancho" data-h="actualizar">' + (partes ? "Corregir sus participaciones" : "Ha subido: actualizar lo que vale") + "</button>" : "") +
     (prob.tipo === "dinero" ? '<button type="button" class="textlink" data-h="entroConf" style="margin-top:6px">Me entró dinero: apuntar la entrada…</button>' : "") + "</div>";
   abrirHoja("No hay bastante", cuerpo, {
     alAccion: function (a) {
@@ -12388,13 +12508,14 @@ function hojaSaldo(prob, x, guardarlo) {
         return guardarlo(x);
       }
       if (a === "entroConf") return abrirHoja("¿Apuntar la entrada?", '<p>Se apuntará una entrada de <b class="num">' + eur(prob.falta, 2) + "</b> en <b>" + esc(n) + "</b>.</p>" +
-        '<div class="botonera"><button type="button" class="btn" data-h="cancelar">Cancelar</button><button type="button" class="btn prim" data-h="entro">Apuntar entrada</button></div>', { alAccion: function (a2) { if (a2 === "cancelar") return hojaSaldo(prob, x, guardarlo); if (a2 === "entro") { cerrarHoja(); var ent2 = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null, amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) }; return guardarlo(x, ent2); } } });
+        '<div class="botonera"><button type="button" class="btn" data-h="cancelar">Cancelar</button><button type="button" class="btn prim" data-h="entro">Apuntar entrada</button></div>', { alAccion: function (a2) { if (a2 === "cancelar") return hojaSaldo(prob, x, guardarlo, enFoto); if (a2 === "entro") { cerrarHoja(); var ent2 = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null, amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) }; return guardarlo(x, ent2); } } });
       if (a === "entro") {
         cerrarHoja();
         var ent = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null,
           amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) };
         return guardarlo(x, ent);
       }
+      if (a === "igualFoto") { cerrarHoja(); return guardarlo(x); }
       if (a === "actualizar") { cerrarHoja(); cerrarFlujo(); avisar("Actualiza " + n + " y vuelve a apuntar el movimiento"); return flujoCorte([prob.posId]); }
     }
   });

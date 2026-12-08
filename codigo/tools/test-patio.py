@@ -12,7 +12,7 @@ def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond
 async def nueva(b, demo=DEMO, hoy_visto=True, reducir=False, cerrojo=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, reduced_motion="reduce" if reducir else "no-preference")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.6.2"
+    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.7.0"
     ini = "if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");"
     if hoy_visto: ini += "localStorage.setItem('m1m0ney2.ultimaApertura', '" + FECHA[:10] + "');"
     ini += "}"

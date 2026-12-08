@@ -278,8 +278,60 @@ function flujoCorte(soloIds) {
       '<div class="fm-dif" id="fmDif">' + esc(difTxt(r)) + "</div>" +
       '<div class="fm-cuenta" id="conv">' + cuentaUds(r) + "</div>" +
       '<div id="fmAviso">' + avisoTxt(r) + "</div>" + ref + lineaUds +
-      (chips ? '<div class="fm-chips">' + chips + "</div>" : "") + "</div></div>" +
+      (chips ? '<div class="fm-chips">' + chips + "</div>" : "") + (!aport && !fUds && !esPractica(S, p) ? lineaEventos(r) : "") + "</div></div>" +
       '<div class="fm-pie">' + teclado() + abajo + "</div>";
+  }
+  /* 2.7 · «¿Ha pasado algo?»: lo que entró o salió de esta posición desde la foto anterior, y el botón para apuntar más */
+  function eventosDe(posId) {
+    var prev = cortePrevioA(S, F.fecha), desde = prev ? prev.date : "";
+    var movs = S.movimientos.filter(function (m) { return m.date > desde && m.date <= F.fecha && (m.posId === posId || m.counterId === posId); });
+    var ings = (S.ingresos || []).filter(function (i) { return i.posId === posId && i.date > desde && i.date <= F.fecha; });
+    return { movs: movs, ings: ings, desde: desde };
+  }
+  function lineaEventos(r) {
+    var ev = eventosDe(r.pos.id), n = ev.movs.length + ev.ings.length;
+    var resumen = ev.movs.map(function (m) {
+      var entra = m.posId === r.pos.id ? !(m.kind === "sell" || m.kind === "out") : (m.kind === "sell" || m.kind === "out");
+      return (entra ? "+" : "−") + eur(m.amount) + " " + MOV[m.kind].corto.toLowerCase();
+    }).concat(ev.ings.map(function (i) { return "+" + eur(i.net) + " " + (r.parado ? "intereses" : "dividendo"); }));
+    return '<button type="button" class="fm-evento" data-f="evento">' + icono("rayo", 16) + '<span class="txt"><strong>¿Ha pasado algo?</strong><small>' +
+      (n ? esc("Ya apuntado: " + resumen.slice(0, 2).join(" · ") + (n > 2 ? " · y " + (n - 2) + " más" : "")) : r.parado ? "Metiste o sacaste dinero, o cobraste intereses" : "Compraste, vendiste, metiste o sacaste dinero, o cobraste un dividendo") +
+      "</small></span>" + icono("adelante", 16) + "</button>";
+  }
+  function hojaEvento(r) {
+    var p = r.pos, inv = !r.parado, ev = eventosDe(p.id);
+    var cuentas = S.posiciones.filter(function (q) { return q.active && esParado(S, q) && !q.practica && q.id !== p.id; });
+    var op = function (id, ic, t, s) { return '<button type="button" class="fila" data-h="ev:' + id + '">' + insignia(ic, "circulo", 0, 36) + '<span class="txt"><strong>' + t + "</strong><small>" + s + "</small></span>" + icono("adelante", 16) + "</button>"; };
+    var lista = op("entro", "entro", inv ? "Metí dinero nuevo" : "Me entró dinero", "De fuera · tu aportado sube") +
+      (inv && cuentas.length ? op("compre", "comprar", "Compré desde una cuenta", "Tu aportado no cambia") : "") +
+      (inv && cuentas.length ? op("vendi", "vender", "Vendí", "A una cuenta · con su ganancia") : "") +
+      op("salio", "salio", "Saqué dinero", "Fuera de tus cosas · tu aportado baja") +
+      op("ingreso", "ingreso", inv ? "Cobré un dividendo" : "Cobré intereses", "Rendimiento del ahorro · Hacienda");
+    var ya = ev.movs.length + ev.ings.length ? '<div class="k" style="margin:16px 2px 8px">Ya apuntado desde la foto anterior</div><div class="panel lista">' +
+      ev.movs.map(function (m) { return '<div class="fila"><span class="txt"><strong>' + esc(MOV[m.kind].corto) + '</strong><small>' + esc(fechaCorta(m.date)) + "</small></span><span class=\"der num\">" + eur(m.amount, 2) + "</span></div>"; }).join("") +
+      ev.ings.map(function (i) { return '<div class="fila"><span class="txt"><strong>' + (r.parado ? "Intereses" : "Dividendo") + '</strong><small>' + esc(fechaCorta(i.date)) + "</small></span><span class=\"der num\">" + eur(i.net, 2) + "</span></div>"; }).join("") + "</div>" : "";
+    abrirHoja(p.name, '<p class="flujo-sub" style="margin-top:0">Además de subir o bajar, ¿qué pasó desde la foto anterior?</p><div class="panel lista">' + lista + "</div>" + ya +
+      '<p class="tiny" style="margin:12px 2px 0">Se apunta como un movimiento de verdad, con fecha del día de la foto (se puede cambiar). Al volver, la foto ya lo tiene en cuenta.</p>', {
+      alAccion: function (a) {
+        if (a.indexOf("ev:") !== 0) return;
+        var k = a.slice(3), prev = cortePrevioA(S, F.fecha);
+        var base0 = { fecha: F.fecha, fechaMax: F.fecha, fechaMin: prev ? prev.date : null, volver: volverDeEvento };
+        cerrarHoja();
+        if (k === "entro") return flujoMovimiento("in", Object.assign(base0, { verbo: "entro", hacia: p.id }));
+        if (k === "salio") return flujoMovimiento("out", Object.assign(base0, { verbo: "salio", desde: p.id }));
+        if (k === "compre") return flujoMovimiento(null, Object.assign(base0, { verbo: "movi", hacia: p.id, desde: (cuentas[0] || {}).id }));
+        if (k === "vendi") return flujoMovimiento(null, Object.assign(base0, { verbo: "movi", desde: p.id, hacia: (cuentas[0] || {}).id }));
+        if (k === "ingreso") {
+          var fu = (S.fuentes || []).filter(function (f) { return f.ahorro; })[0] || (S.fuentes || [])[0];
+          return setTimeout(function () { hojaIngreso(null, { date: F.fecha, sourceId: fu ? fu.id : null, posId: p.id, net: null, gross: null, ret: null, currency: p.currency || base(), note: "" }, function () { volverDeEvento(true); }); }, 280);
+        }
+      }
+    });
+  }
+  /* Vuelta a la foto: se recalcula lo propuesto con lo nuevo y se sigue en la misma posición */
+  function volverDeEvento(guardado) {
+    if (guardado) { F.corte = null; cargarFilas(); var r = filaActual(); if (r && F.entradas[r.pos.id] && !F.buf) delete F.entradas[r.pos.id]; }
+    F.fase = "valor"; pintarF(); document.onkeydown = teclasCorte; montarGestosCorte();
   }
   function pantallaFx() {
     var m = paso().m, ult = S.settings.fx[m];
@@ -551,6 +603,7 @@ function flujoCorte(soloIds) {
     if (F.fase === "fx") { if (a === "sig") return confirmarFx(); return; }
     var r = filaActual(); if (!r) return;
     var mon = monDe(r), antNat = natDe(r.anterior);
+    if (a === "evento") return hojaEvento(r);
     if (a === "chip:antes") { F.buf = centTexto(antNat).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:mov") { F.buf = centTexto(r.natSugerido).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:precio") { F.buf = centTexto(r.anterior.unitPrice).replace(/\./g, ""); return refrescar(); }
@@ -595,7 +648,7 @@ function flujoCorte(soloIds) {
     refrescar();
   }
   /* Teclado físico */
-  document.onkeydown = function (e) {
+  function teclasCorte(e) {
     if ($("#flujo").hidden || !$("#hoja").hidden) return;
     if (paso() && !F.post) {
       if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
@@ -604,10 +657,13 @@ function flujoCorte(soloIds) {
       else if (e.key === "Enter") { accion("sig"); e.preventDefault(); }
     }
     if (e.key === "Escape") accion("salir");
-  };
+  }
+  document.onkeydown = teclasCorte;
   /* Gestos: deslizar a la derecha = atrás; a la izquierda = botón principal, solo si hay cifra tecleada (fuera del teclado).
      Mantener ⌫ borra todo; mantener la cifra enseña «Pegar». */
-  var fl = $("#flujo"), x0 = null, yIni = 0, tIni = 0, largo = null;
+  var x0 = null, yIni = 0, tIni = 0, largo = null;
+  function montarGestosCorte() {
+  var fl = $("#flujo");
   fl.ontouchstart = function (e) {
     if (!fl.classList.contains("fm")) { x0 = null; return; }
     if (e.touches.length > 1 || e.target.closest(".teclado, input, .fm-acciones, .fm-cab")) { x0 = null; return; }
@@ -634,6 +690,8 @@ function flujoCorte(soloIds) {
     }, 500);
   };
   fl.onpointerup = fl.onpointercancel = fl.onpointerleave = function () { clearTimeout(largo); };
+  }
+  montarGestosCorte();
   prefijar();
   pintarF();
 }
@@ -897,7 +955,7 @@ function flujoMovimiento(kind, pre) {
   pre = pre || {};
   var parado = function (p) { return esParado(S, p); };
   var verbo = pre.verbo || (kind === "in" ? "entro" : kind === "out" ? "salio" : kind ? "movi" : "movi");
-  var M = { verbo: verbo, desde: null, hacia: null, buf: "", campo: "imp", units: "", unitsSrc: "", tax: "", fecha: hoyISO(), nota: "",
+  var M = { verbo: verbo, desde: null, hacia: null, buf: "", campo: "imp", units: "", unitsSrc: "", tax: "", precio: "", impAuto: false, udsAuto: false, fecha: pre.fecha || hoyISO(), nota: "",
     conUds: false, conTax: false, traspaso: undefined, tributa: undefined, objetivoId: "", objetivoSale: "", ingreso: false, fuenteId: null, paso: "main", total: null, cerrar: false };
   var ult = (S.settings.ultimoPar || {})[verbo] || {};
   var vale = function (id) { var p = id && porId(S.posiciones, id); return p && p.active ? id : null; };
@@ -914,6 +972,8 @@ function flujoMovimiento(kind, pre) {
     if (pre.buf) M.buf = pre.buf; if (pre.total) { M.total = pre.total; M.cerrar = true; }
     if (pre.units > 0) { M.units = String(pre.units).replace(".", ","); M.unitsSrc = M.units; }
   }
+  if (pre.desde !== undefined) M.desde = vale(pre.desde);
+  if (pre.hacia !== undefined) M.hacia = vale(pre.hacia);
   if (M.desde && M.desde === M.hacia) M.hacia = null;
   var hoy = estadoAlDia(S);
   var disponible = function (id) { var e = hoy && hoy.v[id]; return e ? e.val : 0; };
@@ -992,6 +1052,7 @@ function flujoMovimiento(kind, pre) {
   function bajoCifra() {
     var mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
     if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+    if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
     if (origen && parado(origen)) lineas.push("Quedan " + eur(disponible(origen.id) - enBase, 2) + " en " + origen.name);
     return lineas.map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
@@ -1000,10 +1061,26 @@ function flujoMovimiento(kind, pre) {
     return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">Opcional</span>') + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
       (ayuda ? "<small>" + ayuda + "</small>" : "") + "</button>";
   }
+  /* Precio por participación (opcional): con dos de los tres datos (importe, participaciones, precio) se calcula el tercero. */
+  function campoPrecio() {
+    var u = M.units ? parseUnidades(M.units) : 0, nat = aCent(M.buf || "0"), mon = monP();
+    var pista = !M.precio && u > 0 && nat > 0 ? "≈ " + dinero(Math.round(nat / u), mon, 2) + " cada una, con el importe y las participaciones" : M.paso === "venta" ? "Opcional. Con el precio, calculo las participaciones." : "Opcional. Con dos de los tres datos (importe, participaciones y precio) calculo el tercero.";
+    return campoTecla("precio", "Precio por participación", M.precio ? M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon) : "", pista);
+  }
+  function udsTexto(u) { return String(+u.toFixed(6)).replace(".", ","); }
+  function recalcular(nombre) {
+    var u = M.units ? parseUnidades(M.units) : 0, pr = M.precio ? parseNum(M.precio) : 0, nat = aCent(M.buf || "0");
+    if (nombre === "imp") M.impAuto = false;
+    if (nombre === "uds") M.udsAuto = false;
+    if (!(pr > 0)) { if (M.impAuto && nombre !== "imp") { M.buf = ""; M.impAuto = false; } if (M.udsAuto && nombre !== "uds") { M.units = ""; M.udsAuto = false; } return; }
+    var udsPuestas = u > 0 && !M.udsAuto, impPuesto = nat > 0 && !M.impAuto;
+    if (nombre !== "imp" && udsPuestas && (!impPuesto || nombre === "precio" && M.impAuto) && M.paso !== "venta") { M.buf = centTexto(Math.round(pr * u * 100)).replace(/\./g, ""); M.impAuto = true; return; }
+    if (nat > 0 && (!udsPuestas || nombre === "imp" && M.udsAuto)) { M.units = udsTexto(nat / 100 / pr); M.udsAuto = true; }
+  }
   function camposUdsMain() {
     var q = posP(), c = M.counterId && porId(S.posiciones, M.counterId), inf = infoHacienda(), h = "";
     if (!q) return "";
-    if ((M.kind === "in" || M.kind === "buy") && !parado(q)) h += campoTecla("uds", "Participaciones que compras", M.units, "Apúntalas y tus ventas saldrán exactas.");
+    if ((M.kind === "in" || M.kind === "buy") && !parado(q)) h += campoTecla("uds", "Participaciones que compras", M.units, M.udsAuto ? "Calculadas con el importe y el precio." : "Apúntalas y tus ventas saldrán exactas.") + campoPrecio();
     if (M.kind === "move") {
       if (c && !parado(c) && !inf.conGanancia) h += campoTecla("udsSrc", "Participaciones que salen de " + esc(c.name), M.unitsSrc);
       if (!parado(q)) h += campoTecla("uds", "Participaciones que entran en " + esc(q.name), M.units, inf.esTr ? "En un traspaso, conservan la fecha y el coste de las que salen." : "");
@@ -1064,7 +1141,7 @@ function flujoMovimiento(kind, pre) {
     var opciones = '<div class="ap-chips ap-opciones">' +
       '<button type="button" class="chip" data-f="fecha">' + icono("reloj", 14) + esc(fechaChip()) + " ▾</button>" +
       '<button type="button" class="chip' + (M.nota ? " on" : "") + '" data-f="nota">' + icono("editar", 14) + (M.nota ? esc(M.nota.slice(0, 18)) + (M.nota.length > 18 ? "…" : "") : "Nota") + "</button>" +
-      (camposUdsMain() && !M.conUds ? '<button type="button" class="chip" data-f="conUds">+ Participaciones</button>' : "") +
+      (camposUdsMain() && !M.conUds ? '<button type="button" class="chip" data-f="conUds">+ Participaciones y precio</button>' : "") +
       (ob.para.length || ob.sale.length ? '<button type="button" class="chip' + (M.objetivoId || M.objetivoSale ? " on" : "") + '" data-f="objetivo">' + icono("diana", 14) + (M.objetivoId || M.objetivoSale ? esc((porId(S.objetivos, M.objetivoId || M.objetivoSale) || {}).titulo || "Objetivo") : "¿Para un objetivo?") + "</button>" : "") + "</div>" +
       (M.verbo === "entro" ? '<button type="button" class="ajuste ap-ingreso" data-f="ingreso"><span class="txt"><strong>Es un ingreso</strong><small>Nómina, alquiler…</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.ingreso + '"><span class="pista"></span></span></button>' +
         (M.ingreso ? '<div class="ap-chips">' + fuentes.map(function (f) { return '<button type="button" class="chip' + (M.fuenteId === f.id ? " on" : "") + '" data-f="fuente:' + f.id + '">' + icono(f.icono || "ingreso", 14) + esc(f.nombre) + "</button>"; }).join("") + "</div>" : "") : "") +
@@ -1098,6 +1175,7 @@ function flujoMovimiento(kind, pre) {
     var h = cab("Revisa la venta") + '<div class="fm-cuerpo arriba ap-cuerpo"><div class="paso ap-venta">' +
       '<p class="quiet ap-de">' + esc(resumen) + '</p><div class="cifra-grande">' + cifraPartida(nat).replace(/€/g, esc((MONEDAS[mon] || {}).simbolo || mon)) + '</div><span class="chip-tipo">' + esc(chipTipo(inf)) + "</span>" +
       (!parado(src) ? '<div class="ap-card"><div class="k">Participaciones que vendes</div>' + campoTecla(udsCampo, "Cuántas", udsVal, tiene > 0 ? "de " + numTexto(tiene) + " que tienes" : "") +
+        (!inf.moveInv ? campoPrecio() : "") +
         '<p class="tiny">Con ellas la ganancia sale exacta: salen primero las más antiguas, como lo calcula Hacienda.</p></div>' : "") +
       '<div class="ap-card"><div class="barra-l"><b>Ganancia y Hacienda</b><button type="button" class="interruptor" role="switch" aria-checked="' + !!M.tributa + '" data-f="tributa"><span>Tributa</span><span class="pista"></span></button></div>' +
       '<div class="hac-filas"><div><span>Te costaron</span><b class="num">' + eur(coste, 2) + '</b></div><div><span>Ganancia · ' + (inf.exacta ? "exacta" : "estimada") + '</span><b class="num ' + sgn(inf.g) + '">' + eurS(inf.g, 2) + "</b></div>" +
@@ -1128,11 +1206,11 @@ function flujoMovimiento(kind, pre) {
   }
   function tecla(k) {
     vibrar("ligero");
-    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : 2;
+    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : nombre === "precio" ? 4 : 2;
     if (k === "⌫") v = v.slice(0, -1);
     else if (k === ",") { if (v.indexOf(",") < 0) v = (v || "0") + ","; }
     else { var dec = v.split(",")[1]; if (dec && dec.length >= maxDec) return; if (v.replace(",", "").length >= 12) return; v = (v === "0" ? "" : v) + k; }
-    M[clave] = v; refrescar();
+    M[clave] = v; if (nombre === "imp" || nombre === "uds" || nombre === "precio") recalcular(nombre); refrescar();
   }
   function elegirPos(rol) {
     var otroId = rol === "desde" ? M.hacia : M.desde, otro = otroId && porId(S.posiciones, otroId);
@@ -1174,6 +1252,17 @@ function flujoMovimiento(kind, pre) {
     });
   }
   function hojaFechaMov() {
+    if (pre.fechaMax) {
+      var dMin = pre.fechaMin ? hoyISO(new Date(fechaDe(pre.fechaMin).getTime() + 864e5)) : "";
+      var dentro = function (v) { return v && v <= pre.fechaMax && (!pre.fechaMin || v > pre.fechaMin); };
+      abrirHoja("¿Cuándo fue?", '<div class="panel lista"><button type="button" class="fila" data-h="f:' + pre.fechaMax + '"><span class="txt"><strong>El día de la foto</strong><small>' + esc(fechaLarga(pre.fechaMax)) + "</small></span></button></div>" +
+        campo("Otro día", '<input type="date" name="otro" value="' + M.fecha + '" max="' + pre.fechaMax + '"' + (dMin ? ' min="' + dMin + '"' : "") + ">",
+          pre.fechaMin ? "Entre el día después de la foto anterior (" + esc(fechaCorta(pre.fechaMin)) + ") y el de esta. Lo de antes ya está en la foto anterior." : "Hasta el día de la foto."), {
+        alAccion: function (a) { if (a.indexOf("f:") === 0) { M.fecha = a.slice(2); cerrarHoja(); pintarM._mantener = true; pintarM(); } },
+        alCambiar: function (e) { if (e.target.name !== "otro" || !e.target.value) return; if (!dentro(e.target.value)) return avisar("Esa fecha cae fuera de esta foto"); M.fecha = e.target.value; cerrarHoja(); pintarM._mantener = true; pintarM(); }
+      });
+      return;
+    }
     var ayer = hoyISO(new Date(Date.now() - 864e5));
     abrirHoja("¿Cuándo fue?", '<div class="panel lista">' + [["hoy", "Hoy", hoyISO()], ["ayer", "Ayer", ayer]].map(function (x) { return '<button type="button" class="fila" data-h="f:' + x[2] + '"><span class="txt"><strong>' + x[1] + "</strong><small>" + fecha(x[2]) + "</small></span>" + (M.fecha === x[2] ? icono("check", 18) : "") + "</button>"; }).join("") + "</div>" +
       campo("Otro día", '<input type="date" name="otro" value="' + M.fecha + '" max="' + hoyISO() + '">'), {
@@ -1214,24 +1303,26 @@ function flujoMovimiento(kind, pre) {
     if (M.ingreso && M.kind === "in") ing = { id: uid("i"), sourceId: M.fuenteId, net: x.amount, natNet: x.nat, currency: x.currency, date: x.date, gross: null, ret: null, note: x.note || "" };
     var par = M.verbo === "entro" ? { hacia: M.hacia } : M.verbo === "salio" ? { desde: M.desde } : { desde: M.desde, hacia: M.hacia };
     var guardarlo = function (xx, entrada) {
-      cerrarFlujo(); vibrar("exito");
+      if (!pre.volver) cerrarFlujo(); vibrar("exito");
       if (xx.traspaso != null) recordarTraspaso(porId(S.posiciones, xx.counterId), xx.traspaso);
       cambiar(function () {
         if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); aplicarMovObjetivo(S, xx, 1);
         if (ing) S.ingresos.push(ing);
         if (cerrarla) p.active = false;
         S.settings.ultimoPar = S.settings.ultimoPar || {}; S.settings.ultimoPar[M.verbo] = par;
-      }, (entrada ? "Entrada y " + MOV[xx.kind].apuntado.toLowerCase() : MOV[xx.kind].apuntado) + (ing ? " · y el ingreso" : "") + (cerrarla ? " · posición cerrada: " + p.name : ""));
-      var nuevos = revisarLogros(S); if (nuevos.length) { guardar(); celebrarLogro(nuevos[0]); }
+      }, (entrada ? "Entrada y " + MOV[xx.kind].apuntado.toLowerCase() : MOV[xx.kind].apuntado) + (ing ? " · y el ingreso" : "") + (cerrarla ? " · posición cerrada: " + p.name : ""), !!pre.volver);
+      var nuevos = revisarLogros(S); if (nuevos.length) guardar();
+      if (pre.volver) return pre.volver(true);
+      if (nuevos.length) celebrarLogro(nuevos[0]);
     };
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
-    if (prob) return hojaSaldo(prob, x, guardarlo);
+    if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);
     guardarlo(x);
   }
   function cambio(e) { if (e.target.name === "cerrarPos") M.cerrar = e.target.checked; }
   function accion(a, el) {
-    if (a === "salir") { cerrarFlujo(); return pintar(); }
+    if (a === "salir") { if (pre.volver) return pre.volver(false); cerrarFlujo(); return pintar(); }
     if (a === "pegar") { var bp = $("#flujo .fm-pegar"); if (bp) bp.remove(); return pegarImporte(); }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     if (a.indexOf("campo:") === 0) { M.campo = a.slice(6); pintarM._mantener = true; return pintarM(); }
@@ -1285,7 +1376,7 @@ function flujoMovimiento(kind, pre) {
     var borrar = e.target.closest('[data-f="k:⌫"]'), cifra = e.target.closest("#pantalla");
     if (!borrar && !cifra) return;
     largo = setTimeout(function () {
-      if (borrar) { var clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax" }[M.campo || "imp"]; M[clave] = ""; return refrescar(); }
+      if (borrar) { var clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio" }[M.campo || "imp"]; M[clave] = ""; if (clave !== "unitsSrc" && clave !== "tax") recalcular(M.campo || "imp"); return refrescar(); }
       var vieja = fl.querySelector(".fm-pegar"); if (vieja) vieja.remove();
       var b = document.createElement("button"); b.type = "button"; b.className = "fm-pegar"; b.dataset.f = "pegar"; b.textContent = "Pegar";
       cifra.parentNode.insertBefore(b, cifra); setTimeout(function () { if (b.parentNode) b.remove(); }, 4000);
@@ -1358,7 +1449,7 @@ function guardaBarras() {
 }
 /* No hay bastante: ni el banco puede quedar en negativo ni se puede vender más de lo que hay.
    Opciones: apuntar solo lo que hay, decir que entró dinero (en una cuenta) o actualizar su valor (en una inversión). */
-function hojaSaldo(prob, x, guardarlo) {
+function hojaSaldo(prob, x, guardarlo, enFoto) {
   var n = prob.pos.name, partes = prob.tipo === "participaciones";
   var txtDisp = partes ? numTexto(prob.disponible) + " participaciones" : eur(prob.disponible, 2);
   var cuerpo = '<p>' + (prob.tipo === "dinero" ? "En <b>" + esc(n) + "</b> solo hay <b class=\"num\">" + txtDisp + "</b> y quieres sacar <b class=\"num\">" + eur(prob.pide, 2) + "</b>. Una cuenta no puede quedar en negativo." :
@@ -1368,7 +1459,8 @@ function hojaSaldo(prob, x, guardarlo) {
     /* 2.4 · 5.4 [C3]: el principal es siempre «Cambiar el importe»; lo demás, secundario. */
     '<button type="button" class="btn prim ancho" data-h="__cerrar">Cambiar el importe</button>' +
     (prob.disponible > 0 ? '<button type="button" class="btn ancho" data-h="ajustar">Apuntar solo ' + (partes ? numTexto(prob.disponible) + " participaciones" : eur(prob.disponible, 2)) + "</button>" : "") +
-    (prob.tipo !== "dinero" ? '<button type="button" class="btn ancho" data-h="actualizar">' + (partes ? "Corregir sus participaciones" : "Ha subido: actualizar lo que vale") + "</button>" : "") +
+    (prob.tipo === "valor" && enFoto ? '<button type="button" class="btn ancho" data-h="igualFoto">Ha subido: apuntarlo y poner lo que vale en la foto</button>' :
+      prob.tipo !== "dinero" && !enFoto ? '<button type="button" class="btn ancho" data-h="actualizar">' + (partes ? "Corregir sus participaciones" : "Ha subido: actualizar lo que vale") + "</button>" : "") +
     (prob.tipo === "dinero" ? '<button type="button" class="textlink" data-h="entroConf" style="margin-top:6px">Me entró dinero: apuntar la entrada…</button>' : "") + "</div>";
   abrirHoja("No hay bastante", cuerpo, {
     alAccion: function (a) {
@@ -1379,13 +1471,14 @@ function hojaSaldo(prob, x, guardarlo) {
         return guardarlo(x);
       }
       if (a === "entroConf") return abrirHoja("¿Apuntar la entrada?", '<p>Se apuntará una entrada de <b class="num">' + eur(prob.falta, 2) + "</b> en <b>" + esc(n) + "</b>.</p>" +
-        '<div class="botonera"><button type="button" class="btn" data-h="cancelar">Cancelar</button><button type="button" class="btn prim" data-h="entro">Apuntar entrada</button></div>', { alAccion: function (a2) { if (a2 === "cancelar") return hojaSaldo(prob, x, guardarlo); if (a2 === "entro") { cerrarHoja(); var ent2 = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null, amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) }; return guardarlo(x, ent2); } } });
+        '<div class="botonera"><button type="button" class="btn" data-h="cancelar">Cancelar</button><button type="button" class="btn prim" data-h="entro">Apuntar entrada</button></div>', { alAccion: function (a2) { if (a2 === "cancelar") return hojaSaldo(prob, x, guardarlo, enFoto); if (a2 === "entro") { cerrarHoja(); var ent2 = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null, amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) }; return guardarlo(x, ent2); } } });
       if (a === "entro") {
         cerrarHoja();
         var ent = { id: uid("m"), createdAt: new Date(Date.parse(x.createdAt || new Date().toISOString()) - 1).toISOString(), date: x.date, kind: "in", posId: prob.posId, counterId: null,
           amount: prob.falta, currency: base(), nat: null, units: null, gain: null, note: "Entrada para cubrir: " + (x.note || MOV[x.kind].corto.toLowerCase()) };
         return guardarlo(x, ent);
       }
+      if (a === "igualFoto") { cerrarHoja(); return guardarlo(x); }
       if (a === "actualizar") { cerrarHoja(); cerrarFlujo(); avisar("Actualiza " + n + " y vuelve a apuntar el movimiento"); return flujoCorte([prob.posId]); }
     }
   });
