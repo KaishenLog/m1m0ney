@@ -4,7 +4,7 @@ Servir /home/claude/site en :8765."""
 import asyncio, json, os
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.7.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.8.0"
 FECHA = os.environ.get("FECHA", "2026-12-08T10:00:00")
 SHOT = "/home/claude/rev/f27/"
 res = []

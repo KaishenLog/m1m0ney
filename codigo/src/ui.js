@@ -811,7 +811,7 @@ function contarCifra() {
 
 /* ---------- Patrimonio ---------- */
 
-var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Movimientos"], ["analisis", "Análisis"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
+var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Historial"], ["analisis", "Laboratorio"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
   /* 2.4 · 6.2 [A5, M11, M12, C4] */
@@ -826,9 +826,9 @@ VISTAS.patrimonio = function () {
     return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
   /* 2.6 · El patio: el campo, a un toque desde Patrimonio */
-  if (!vacia && window.PatioMotor) html += '<button type="button" class="campo-btn" data-a="campo"><span class="campo-ico" aria-hidden="true">' + icono("hoja", 18) + '</span><span class="txt"><strong>Campo</strong><small>El flujo de tu dinero, como un patio que crece</small></span>' + icono("adelante", 16) + "</button>";
-  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subAnalisis })[vacia ? "resumen" : ui.sub]();
-  return { cielo: cielo, html: html, plegable: true, despues: ui.sub === "movimientos" ? montarLibro : null };
+  if (!vacia && window.PatioMotor && ui.sub === "resumen") html += '<button type="button" class="campo-btn" data-a="campo"><span class="campo-ico" aria-hidden="true">' + icono("hoja", 18) + '</span><span class="txt"><strong>Campo</strong><small>El flujo de tu dinero, como un patio que crece</small></span>' + icono("adelante", 16) + "</button>";
+  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[vacia ? "resumen" : ui.sub]();
+  return { cielo: cielo, html: html, plegable: true, despues: vacia ? null : ui.sub === "movimientos" ? montarLibro : ui.sub === "analisis" ? montarLaboratorio : null };
 };
 
 function subResumen() {
@@ -1042,33 +1042,6 @@ function subIngresos() {
   return html;
 }
 
-function subAnalisis() {
-  var uc = estadoAlDia(S);
-  if (!uc) return vacio("grafica", "Necesito una foto", "Los análisis salen de tus fotos del mes. Con la primera ya verás el reparto y los impuestos; con varias, la evolución.", "");
-  var t = totales(S, uc), lat = impuestoLatente(S, uc), perfil = perfilActivo(S);
-  /* El planificador vive aquí y en el reparto; sale de Ajustes [M16] */
-  var html = '<div class="panel lista" style="margin-bottom:16px"><button type="button" class="fila" data-a="plan">' + insignia("planificar", "cuadrado", 3, 40) + '<span class="txt"><strong>Planificador</strong><small>Tu reparto objetivo y el plan de aportaciones</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
-  html += bloque("Impuesto si vendieras hoy", '<div class="panel"><table class="tabla"><tr><th>Regla</th><th class="num">Ganancia</th><th class="num">Impuesto</th></tr>' +
-    Object.keys(lat.porRegla).map(function (k) {
-      var g = lat.porRegla[k];
-      return "<tr><td>" + esc(g.regla.nombre) + '</td><td class="num">' + eurS(g.ganancia) + '</td><td class="num">' + eur(g.impuesto) + "</td></tr>";
-    }).join("") + '<tr><td><b>Total</b></td><td></td><td class="num"><b>' + eur(lat.total) + "</b></td></tr></table></div>" +
-    '<p class="tiny" style="margin:8px 2px 0">Estimación con el perfil «' + esc(perfil.pais) + '». Suma lo que ya vendiste este año y resta pérdidas pendientes; no conoce tus otras rentas.</p>' +
-    (lat.sinRegla.length ? '<div class="nota aviso">' + lat.sinRegla.length + " posiciones no tienen regla en este perfil y no cuentan.</div>" : ""));
-  html += bloqueDeclaracion();
-  var ra = aniosConResumen();
-  if (ra.length) html += bloque("Tu año en M1M0NEY", '<div class="chips">' + ra.map(function (y) { return '<button class="chip" data-a="tuAnio:' + y + '">' + icono("estrella", 14) + " " + y + "</button>"; }).join("") + "</div>");
-  html += bloqueEvolucion(140, "rangoAnalisis");
-  if (cortesOrdenados(S).length > 1) html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-hudcmp="mejor">' + insignia("grafica", "rombo", 1, 40) + '<span class="txt"><strong>¿Qué te ha ido mejor?</strong><small>Tus posiciones una al lado de otra, sin contar lo que metiste</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
-  html += analisisExtra(uc);
-  var porTipo = agrupar(S, uc, "tipo");
-  html += bloque("Por tipo", '<div class="panel"><table class="tabla"><tr><th>Tipo</th><th class="num">Peso</th><th class="num">Beneficio</th><th class="num">Rent.</th></tr>' +
-    porTipo.map(function (g) {
-      return "<tr><td>" + esc(g.grupo.nombre) + '</td><td class="num">' + pct(g.peso) + '</td><td class="num ' + sgn(g.ben) + '">' + eurS(g.ben) + '</td><td class="num ' + sgn(g.ben) + '">' + (g.inv ? pctSigno(g.ben / g.inv * 100) : "—") + "</td></tr>";
-    }).join("") + "</table></div>");
-  return html;
-}
-
 /* ---------- De dónde sale cada cifra ---------- */
 var DESGLOSES = { patrimonio: 1, aportado: 1, beneficio: 1, rentabilidad: 1, hacienda: 1, cambio: 1, rango: 1, tir: 1 };
 function hojaDesglose(clave, extra) {
@@ -1095,7 +1068,7 @@ function hojaDesglose(clave, extra) {
   } else if (clave === "rentabilidad") {
     titulo = "Ganancia sobre lo puesto";
     cuerpo = tabla([["Beneficio", eurS(t.ben)], ["Aportado", eur(t.inv)]], ["Beneficio ÷ aportado", pctSigno(t.rate)]);
-    pie = "Desde que empezaste, sin tener en cuenta cuándo entró cada euro. La rentabilidad anual (en Análisis) sí lo tiene en cuenta.";
+    pie = "Desde que empezaste, sin tener en cuenta cuándo entró cada euro. La rentabilidad anual (en Laboratorio › Rendimiento) sí lo tiene en cuenta.";
   } else if (clave === "hacienda") {
     var lat = impuestoLatente(S, uc);
     titulo = "Si vendieras hoy";

@@ -1269,7 +1269,10 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["rayo", "¿Ha pasado algo?", "En la foto del mes, cada posición tiene «¿Ha pasado algo?»: metí o saqué dinero, compré, vendí o cobré un dividendo o intereses. Se apunta de verdad, con la fecha de la foto, y la foto lo cuenta al momento."],
+  var n = [["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],
+    ["capas", "Reparto", "Por familia, tipo, proveedor, moneda o riesgo; cuánto te desvías de tu objetivo en puntos y en euros; cómo volver solo con aportaciones; y cómo ha cambiado mes a mes."],
+    ["planificar", "Calculadora de interés compuesto", "Cuánto tendrás, cuánto tiempo te falta, cuánto meter al mes o qué rentabilidad necesitas. Con inflación, aportación que sube, Hacienda al rescatar y tus datos de partida."],
+    ["rayo", "¿Ha pasado algo?", "En la foto del mes, cada posición tiene «¿Ha pasado algo?»: metí o saqué dinero, compré, vendí o cobré un dividendo o intereses. Se apunta de verdad, con la fecha de la foto, y la foto lo cuenta al momento."],
     ["moneda", "Precio por participación", "Al apuntar una compra, una entrada o una venta, «+ Participaciones y precio»: con dos de los tres datos calculo el tercero."],
     ["hucha", "Objetivo del tanque a mano", "En Ajustes › El patio, el objetivo del fondo de seguridad puede ser una cifra fija, por si tu gasto de ahora no es el normal."],
     ["hoja", "El patio", "En Patrimonio › Campo: el flujo de tu dinero del último mes (lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda). Cada inversión es un árbol que crece con lo que vale; toca cualquier cosa para ver sus cifras."],

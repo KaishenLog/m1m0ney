@@ -3,7 +3,8 @@
    El planificador solo reparte entre lo que Joan ha creado. No propone productos ni opina.
    ========================================================================= */
 
-function analisisExtra(uc) {
+function analisisExtra(uc, op) {
+  op = op || {};
   var t = totales(S, uc), html = "", st = S.settings;
   var tir = tirAnual(S), infl = st.inflacion || 0;
   var figs = "";
@@ -29,7 +30,7 @@ function analisisExtra(uc) {
     '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Proyección">' + esc3.map(function (e) { return '<path d="' + linea(e.s) + '" fill="none" stroke="' + e.c + '" stroke-width="2" vector-effect="non-scaling-stroke"/>'; }).join("") + "</svg>" +
     '<div class="partes tres">' + esc3.map(function (e) { return '<div><span class="k" style="color:' + e.c + '">' + e.n + " · " + numTexto(st.rentab[e.n]) + ' %</span><b class="num">' + eur(e.s[e.s.length - 1]) + "</b></div>"; }).join("") + "</div>" +
     '<p class="tiny">Si sigues metiendo ' + eur(Math.max(0, aport)) + " al mes (tu media del último año) y el conjunto rinde cada porcentaje. No tiene en cuenta impuestos ni inflación: es una orientación, no una previsión.</p></div>", hudBoton("proy", "la proyección"));
-  html += bloque("Planificador", '<button type="button" class="panel fila plan-entrada" data-a="plan">' + insignia("grafica", "hexagono", 7, 44) + '<span class="txt"><strong>' + (S.planes.length ? "Tu plan de reparto" : "Dibuja el reparto al que quieres llegar") + "</strong><small>" +
+  if (!op.sinPlan) html += bloque("Planificador", '<button type="button" class="panel fila plan-entrada" data-a="plan">' + insignia("grafica", "hexagono", 7, 44) + '<span class="txt"><strong>' + (S.planes.length ? "Tu plan de reparto" : "Dibuja el reparto al que quieres llegar") + "</strong><small>" +
     (S.planes.length ? esc(resumenPlan()) : "La app calcula cuánto meter cada mes y en qué") + "</small></span>" + icono("adelante", 18, "chev") + "</button>");
   return html;
 }

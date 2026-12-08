@@ -3,7 +3,7 @@
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.7.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.8.0"
 SHOT = "/home/claude/rev/f25/"
 res = []
 import os; FECHA = os.environ.get("FECHA", "2026-11-23T10:00:00")  # fecha fija: la ventana del gráfico depende del día (un logro puede caer bajo el dedo)
@@ -22,7 +22,7 @@ async def main():
         b = await p.chromium.launch()
         c, pg, errs = await nueva(b); J = lambda s: pg.evaluate(s); cdp = await c.new_cdp_session(pg)
         # Abrir desde Análisis con el botón ⤢
-        await J("irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(400)
+        await J("ui.lab='rendimiento'; irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(400)
         await pg.click('[data-hudabre="total"]'); await pg.wait_for_timeout(1000)
         r = await J("(()=>{const h=document.querySelector('#hud');return [!!h, h.getAttribute('role'), h.getAttribute('aria-modal'), document.querySelector('#app').inert, getComputedStyle(h).backdropFilter||'none', [...h.querySelectorAll('*')].some(e=>{const b=getComputedStyle(e).backdropFilter;return b&&b!=='none'})]})()")
         ok("Abrir · ⤢ abre el HUD (dialog modal, la app debajo inerte, sin backdrop-filter)", r[0] and r[1] == "dialog" and r[2] == "true" and r[3] and not r[5], r)
@@ -167,7 +167,7 @@ async def main():
         ok("13 · arrastrar sobre 600 fotos: ninguna tarea larga de más de 50 ms y ~60 fps", r[0] <= 50 and r[1] >= 55 and r[2] == 600, r)
         await J("cerrarHud(true); S.cortes=window._cortesReales; 0")
         # ---------- Comparar (fase 5) ----------
-        await J("irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(400)
+        await J("ui.lab='rendimiento'; irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(400)
         await pg.click('[data-hudcmp="mejor"]'); await pg.wait_for_timeout(700)
         r = await J("[HUD.cmp.modo, HUD.cmp.series.map(f=>f.id), HUD.cmp.refs, HUD.cmp.series.every(f=>!esParado(S,porId(S.posiciones,f.id)))]")
         ok("Análisis · «¿Qué te ha ido mejor?» abre Rendimiento con las 4 mayores posiciones que no son dinero parado, más la inflación", r[0] == "rendimiento" and len(r[1]) == 4 and r[2] == ["infl"] and r[3], r)
@@ -222,7 +222,7 @@ async def main():
         await c.close()
         # 12 · Reducir movimiento: sin arranque y sin anillo que gira
         c, pg, errs = await nueva(b, reducir=True); J = lambda s: pg.evaluate(s)
-        await J("irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(300)
+        await J("ui.lab='rendimiento'; irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(300)
         await pg.click('[data-hudabre="total"]'); await pg.wait_for_timeout(100)
         r = await J("[document.getAnimations().filter(a=>a.effect&&a.effect.target&&a.effect.target.closest&&a.effect.target.closest('#hud')).length, getComputedStyle(document.querySelector('.r-anillo')).animationName]")
         ok("12 · con «reducir movimiento» no hay arranque ni anillo que gira", r[0] == 0 and r[1] == "none", r)
