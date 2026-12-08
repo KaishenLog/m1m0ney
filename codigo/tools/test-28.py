@@ -4,7 +4,7 @@ Servir /home/claude/site en :8765."""
 import asyncio, json, os
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.8.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.9.0"
 FECHA = os.environ.get("FECHA", "2026-12-08T10:00:00")
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:220] if det != "" else ""))
@@ -30,11 +30,11 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(1200)
         antes = await J("(()=>{const t=totales(S,ultimoCorte(S));return [t.val,t.inv]})()")
         await J("irA('patrimonio','resumen'); 0"); await pg.wait_for_timeout(400)
-        r = await J("[[...document.querySelectorAll('.seg-pat button')].map(b=>b.textContent), !!document.querySelector('[data-a=campo]')]")
-        ok("1 · Patrimonio: Resumen, Posiciones, Historial y Laboratorio; el Campo, en Resumen", r[0] == ["Resumen", "Posiciones", "Historial", "Laboratorio"] and r[1], r)
+        r = await J("[[...document.querySelectorAll('.seg-pat button')].map(b=>b.textContent), !!document.querySelector('#cielo .campo-rueda[data-a=campo]')]")
+        ok("1 · Patrimonio: Resumen, Posiciones, Historial y Laboratorio; el Campo, en la rueda de la cabecera", r[0] == ["Resumen", "Posiciones", "Historial", "Laboratorio"] and r[1], r)
         await J("ui.lab=null; irA('patrimonio','analisis'); 0"); await pg.wait_for_timeout(500)
-        r = await J("[[...document.querySelectorAll('.lab-chips .chip')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')), !!document.querySelector('[data-a=campo]')]")
-        ok("2 · Laboratorio: Reparto (de entrada), Rendimiento, Calculadora y Hacienda; el Campo no se repite aquí", r[0] == ["Reparto*", "Rendimiento", "Calculadora", "Hacienda"] and not r[1], r)
+        r = await J("[[...document.querySelectorAll('.lab-chips .chip')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')), document.querySelectorAll('[data-a=campo]').length]")
+        ok("2 · Laboratorio: Reparto (de entrada), Rendimiento, Calculadora y Hacienda; el Campo solo está en la rueda", r[0] == ["Reparto*", "Rendimiento", "Calculadora", "Hacienda"] and r[1] == 1, r)
         # Desvío: faltan/sobran = objetivo × patrimonio − lo que vale
         r = await J("""(()=>{const uc=estadoAlDia(S), t=totales(S,uc).val, o=S.planes[0].objetivo, g=agrupar(S,uc,'familia');
           return g.map(x=>[x.grupo.nombre, Math.round((o[x.grupo.id]||0)/100*t)-x.val]).concat([[...document.querySelectorAll('.lab-desvio .fila')].map(f=>f.innerText.replace(/\\n/g,' | '))])})()""")

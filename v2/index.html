@@ -1567,6 +1567,46 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .calc-puesto-ley { background: var(--ink-3, rgba(255,255,255,.35)); }
 .calc-int-ley { background: var(--accent); }
 .calc-tabla summary { cursor: pointer; padding: 14px 2px 8px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+/* 2.9 · Dibujar en el gráfico */
+.hud-fila2-d { display: flex; gap: 8px; align-items: center; }
+.dib-btn[aria-pressed="true"] { background: rgba(255,214,140,.16); border-color: rgba(255,214,140,.75); color: #FFE7B8; }
+.dib-dock { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding: 2px 1px; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.dib-dock::-webkit-scrollbar { display: none; }
+.dib-h { flex-direction: column; gap: 2px; min-width: 54px; height: 54px; padding: 4px 6px; border-radius: 14px; }
+.dib-h small { font-size: 8.5px; letter-spacing: .06em; }
+.dib-h.on, .dib-h[aria-pressed="true"] { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); color: #fff; box-shadow: 0 0 14px rgba(143,227,255,.25); }
+.dib-h.on small { color: #fff; }
+.dib-sep { flex: none; width: 1px; margin: 6px 2px; background: rgba(143,227,255,.25); }
+.hud.girado .dib-dock, .hud.girado-neg .dib-dock { flex-wrap: wrap; overflow: visible; }
+.hud.girado .dib-h, .hud.girado-neg .dib-h { min-width: 48px; height: 50px; }
+.hud-dib text { font: 600 11px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.dib-chip text { fill: #071017; }
+.dib-nota-g text, .dib-zona-t { font: 600 11.5px var(--f-texto); }
+.dib-asa { fill: rgba(8,13,20,.9); stroke-width: 2.5; }
+.dib-asa.pend { animation: dib-latido 1s ease-in-out infinite; }
+@keyframes dib-latido { 50% { stroke-opacity: .35; } }
+.dib-sel { position: absolute; z-index: 4; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; white-space: nowrap; }
+.dib-sel .hud-et { margin: 0 4px 0 2px; }
+.dib-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: var(--c); cursor: pointer; padding: 0; position: relative; }
+.dib-color::after { content: ""; position: absolute; inset: -7px; }
+.dib-color.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(8,13,20,.9), 0 0 12px var(--c); }
+.dib-mini { height: 36px; min-width: 36px; padding: 0 10px; font-size: 12px; }
+.dib-texto { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86%); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.dib-texto input { height: 44px; border-radius: 10px; border: 1px solid var(--hud-borde-btn); background: rgba(8,13,20,.7); color: var(--hud-texto); padding: 0 12px; font: 15px var(--f-texto); }
+.dib-texto-b { display: flex; justify-content: flex-end; gap: 8px; }
+.dib-ok { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); }
+@media (prefers-reduced-motion: reduce) { .dib-asa.pend { animation: none; } }
+/* 2.9 · El Campo: rueda con planta en la cabecera de Patrimonio */
+.campo-rueda { position: absolute; z-index: 2; right: 0; top: 22px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; background: none; border: 0; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.campo-rueda svg { display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(93,255,160,.25)); transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.campo-rueda span { font: 600 9.5px var(--f-texto, system-ui); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.82); }
+.campo-rueda:active svg { transform: scale(.92); }
+.campo-rueda:focus-visible { outline: 2px solid #5dffa0; outline-offset: 4px; border-radius: 50%; }
+.campo-rueda .rc-planta { transform-origin: 28px 39px; animation: rc-mece 5s ease-in-out infinite; }
+@keyframes rc-mece { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@media (prefers-reduced-motion: reduce) { .campo-rueda .rc-planta { animation: none; } }
+html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
+.cielo .cifra-grande { max-width: calc(100% - 64px); }
 
 </style>
 </head>
@@ -1595,7 +1635,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.8.0";
+var APP_VERSION = "2.9.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1684,7 +1724,7 @@ function estadoVacio() {
     perfiles: [perfilEspana()],
     familias: [], tipos: [], proveedores: [], posiciones: [],
     cortes: [], movimientos: [], ingresos: [], fuentes: [], plantillas: [],
-    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}
+    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}, dibujos: {}
   };
 }
 
@@ -2583,6 +2623,20 @@ function sanear(S) {
   /* 2.6 · El patio: el gasto de cada mes (un número tecleado por mes, en céntimos) y los ajustes del patio */
   var gs = {}; if (S.gastos && typeof S.gastos === "object" && !Array.isArray(S.gastos)) Object.keys(S.gastos).forEach(function (k) { var v = Math.round(Number(S.gastos[k])); if (/^\d{4}-\d{2}$/.test(k) && isFinite(v) && v >= 0) gs[k] = v; }); S.gastos = gs;
   if (S.settings.patio && typeof S.settings.patio !== "object") delete S.settings.patio;
+  /* 2.9 · Dibujos del gráfico: { "serie|modo": [ { id, tipo, a:{t,v}, b?:{t,v}, c, txt? } ] } */
+  var TIPOS_DIB = { tendencia: 2, rayo: 2, zona: 2, medida: 2, horizontal: 1, vertical: 1, nota: 1 }, dib = {};
+  var ptoOk = function (q) { return q && typeof q === "object" && isFinite(q.t) && isFinite(q.v); };
+  if (S.dibujos && typeof S.dibujos === "object" && !Array.isArray(S.dibujos)) Object.keys(S.dibujos).forEach(function (k) {
+    if (!/^[\w.:\-]{1,90}\|(valor|precio)$/.test(k) || !Array.isArray(S.dibujos[k])) return;
+    var l = S.dibujos[k].filter(function (o) { return o && TIPOS_DIB[o.tipo] && ptoOk(o.a) && (TIPOS_DIB[o.tipo] === 1 || ptoOk(o.b)); }).slice(0, 200).map(function (o) {
+      var x = { id: String(o.id || uid("d")).replace(/[^\w\-]/g, "").slice(0, 40), tipo: o.tipo, a: { t: Math.round(o.a.t), v: Math.round(o.a.v) }, c: Math.max(0, Math.min(4, Math.round(o.c) || 0)) };
+      if (TIPOS_DIB[o.tipo] === 2) x.b = { t: Math.round(o.b.t), v: Math.round(o.b.v) };
+      if (o.txt) x.txt = String(o.txt).slice(0, 60);
+      return x;
+    });
+    if (l.length) dib[k] = l;
+  });
+  S.dibujos = dib;
   S.schema = SCHEMA;
   /* Dinero parado: el aportado es siempre el valor. Es una propiedad del tipo. */
   S.cortes.forEach(function (c) {
@@ -3249,6 +3303,7 @@ function exportarCSVs(S) {
   ["planes", "areas", "lienzo", "trazos"].forEach(function (k) { if ((S[k] || []).length) filasAj.push(["datos:" + k, JSON.stringify(S[k])]); });
   if (S.gastos && Object.keys(S.gastos).length) filasAj.push(["datos:gastos", JSON.stringify(S.gastos)]);
   if (st.patio) filasAj.push(["datos:patio", JSON.stringify(st.patio)]);
+  if (S.dibujos && Object.keys(S.dibujos).length) filasAj.push(["datos:dibujos", JSON.stringify(S.dibujos)]);
   archivos.push({ nombre: "12 ajustes.csv", texto: csvTexto(["Ajuste", "Valor"], filasAj) });
 
   var fuenteTxt = function (o) {
@@ -4543,6 +4598,13 @@ function contarCifra() {
 
 /* ---------- Patrimonio ---------- */
 
+var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><defs><radialGradient id="rcFondo" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#5dffa0" stop-opacity=".28"/><stop offset="1" stop-color="#0b2a1c" stop-opacity=".55"/></radialGradient></defs>' +
+  '<circle cx="28" cy="28" r="26" fill="url(#rcFondo)" stroke="#5dffa0" stroke-opacity=".55" stroke-width="1.2"/>' +
+  '<g class="rc-marcas" stroke="#a8ffcf" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round">' + [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(function (a) { var r = a * Math.PI / 180; return '<line x1="' + (28 + 21.5 * Math.sin(r)).toFixed(2) + '" y1="' + (28 - 21.5 * Math.cos(r)).toFixed(2) + '" x2="' + (28 + 24 * Math.sin(r)).toFixed(2) + '" y2="' + (28 - 24 * Math.cos(r)).toFixed(2) + '"/>'; }).join("") + "</g>" +
+  '<path d="M18 39.5q10 -3.4 20 0" fill="none" stroke="#8a6a48" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<g class="rc-planta"><path d="M28 39V24.5" stroke="#3fd07f" stroke-width="2" stroke-linecap="round"/>' +
+  '<path d="M28 31.5c-6.4 0-10.2-3.6-10.4-9 5.6-.2 9.8 3 10.4 9z" fill="#5dffa0"/><path d="M28 27c.2-6.6 4.4-10.8 10.6-11-.1 6-4.2 10.6-10.6 11z" fill="#3fd07f"/>' +
+  '<path d="M28 31.5c-3.2-1.6-6-4.6-7.6-7.8M28 27c2.4-2.4 4.8-5.4 6.6-8.4" fill="none" stroke="#0b5a33" stroke-width=".9" stroke-linecap="round" opacity=".7"/></g></svg>';
 var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Historial"], ["analisis", "Laboratorio"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
@@ -4552,13 +4614,13 @@ VISTAS.patrimonio = function () {
   var neto = t.val - lat.total, mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
   var cielo = '<div class="k">Patrimonio · hoy</div>' +
     '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" +
-    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>");
+    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
+    /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
+    (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
   /* Sin controles que aún no sirven: con Patrimonio vacío, ni chip ni segmentado [6.8] */
   var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
     return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
-  /* 2.6 · El patio: el campo, a un toque desde Patrimonio */
-  if (!vacia && window.PatioMotor && ui.sub === "resumen") html += '<button type="button" class="campo-btn" data-a="campo"><span class="campo-ico" aria-hidden="true">' + icono("hoja", 18) + '</span><span class="txt"><strong>Campo</strong><small>El flujo de tu dinero, como un patio que crece</small></span>' + icono("adelante", 16) + "</button>";
   html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[vacia ? "resumen" : ui.sub]();
   return { cielo: cielo, html: html, plegable: true, despues: vacia ? null : ui.sub === "movimientos" ? montarLibro : ui.sub === "analisis" ? montarLaboratorio : null };
 };
@@ -7299,6 +7361,7 @@ function cerrarHud(ya) {
 }
 function hudTeclas(e) {
   if (!HUD) return;
+  if (typeof dibTeclas === "function" && dibTeclas(e)) { e.stopImmediatePropagation(); return; }
   if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); if (HUD.hoja) { HUD.hoja = null; hudPintar(); } else cerrarHud(); }
 }
 function hudResize() { if (HUD) hudPintar(); }
@@ -7334,9 +7397,10 @@ function hudCabecera() {
   var vista = '<div class="hud-seg" role="tablist" aria-label="Vista">' + [["grafico", "Gráfico"], ["tabla", "Tabla"]].map(function (x) { return '<button type="button" role="tab" class="hud-btn" data-hud="vista:' + x[0] + '" aria-selected="' + (HUD.vista === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
   var capas = hudBtn("capas", "Capas · " + hudNCapas(), { aria: 'aria-pressed="' + (HUD.hoja === "capas") + '"' });
   var rangos = hudRangos();
-  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2">' + vista + capas + "</div>" + hudSegPos() + "</header>";
+  var dibOn = !!(HUD.dib && HUD.dib.on), dibujar = HUD.vista === "grafico" ? hudBtn("dibujar", ICO_LAPIZ + (g ? "" : "<span>Dibujar</span>"), { cls: "dib-btn" + (g ? " hud-ico" : ""), aria: 'aria-pressed="' + dibOn + '" aria-label="Dibujar en el gráfico (D)"' }) : "";
+  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2">' + vista + '<div class="hud-fila2-d">' + dibujar + capas + "</div></div>" + hudSegPos() + "</header>";
   var tabla = hudBtn("vista:" + (HUD.vista === "tabla" ? "grafico" : "tabla"), HUD.vista === "tabla" ? "Gráfico" : "Tabla", { aria: 'aria-pressed="' + (HUD.vista === "tabla") + '"' });
-  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + capas + tabla + girar + "</header>";
+  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + dibujar + capas + tabla + girar + "</header>";
 }
 function hudRangos() {
   var proy = HUD.capas.proyeccion && HUD.d.proy;
@@ -7374,8 +7438,13 @@ function hudPintar() {
     (HUD.hoja ? hudHoja() : "") +
     '<div class="hud-vivo" aria-live="polite"></div>';
   if (g && HUD.fuente.tipo === "posicion") { var lado = el.querySelector(".hud-lado"); if (lado) lado.insertAdjacentHTML("afterbegin", hudSegPos()); }
+  /* 2.9 · Dibujar: barra de herramientas debajo del gráfico (en vertical) o arriba del lateral (girado) */
+  if (HUD.vista === "grafico" && HUD.dib && HUD.dib.on) {
+    if (g) { var lado2 = el.querySelector(".hud-lado"); if (lado2) lado2.insertAdjacentHTML("afterbegin", dibDockHtml()); }
+    else { var mp = el.querySelector(".hud-mapa"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
+  }
   if (HUD.vista === "grafico") {
-    hudDibujar(); hudGestos(); hudLectura();
+    hudDibujar(); hudGestos(); hudLectura(); if (typeof dibAyuda === "function" && HUD.dib && HUD.dib.on) dibAyuda();
     /* Si el panel de lectura cambia de alto, el gráfico se redibuja a su nuevo tamaño (nunca pisa el mini-mapa) */
     if (HUD.ro) HUD.ro.disconnect();
     if (typeof ResizeObserver !== "undefined") {
@@ -7410,6 +7479,7 @@ function hudGeo() {
   if (!pr && lo < 0 && vis.every(function (k) { return hudA(k) >= 0; })) lo = Math.min(0, lo);
   G.lo = lo; G.hi = hi;
   G.y = function (v) { return G.pt + (1 - (v - lo) / (hi - lo)) * (H - G.pt - G.pb); };
+  G.vDeY = function (y) { return lo + (1 - (y - G.pt) / (H - G.pt - G.pb)) * (hi - lo); };
   G.vis = vis;
   return G;
 }
@@ -7443,7 +7513,7 @@ function hudDibujar() {
   var G = hudGeo(); if (!G) return; HUD.G = G;
   var d = HUD.d, svg = HUD.el.querySelector(".hud-svg"), pr = HUD.modo === "precio", c = HUD.capas, out = [];
   svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H); svg.setAttribute("width", G.W); svg.setAttribute("height", G.H);
-  out.push('<defs><clipPath id="hudClip"><rect x="' + G.pl + '" y="0" width="' + (G.W - G.pl - G.pr) + '" height="' + G.H + '"/></clipPath></defs>');
+  out.push('<defs><clipPath id="hudClip"><rect x="' + G.pl + '" y="0" width="' + (G.W - G.pl - G.pr) + '" height="' + G.H + '"/></clipPath><clipPath id="hudClipDib"><rect x="0" y="0" width="' + G.W + '" height="' + G.H + '"/></clipPath></defs>');
   /* Ejes: valores a la derecha; fechas debajo (enero y julio, o cada trimestre si hay sitio) */
   var paso = hudPaso((G.hi - G.lo) / 4), ej = "";
   for (var v = Math.ceil(G.lo / paso) * paso; v <= G.hi; v += paso) {
@@ -7495,12 +7565,13 @@ function hudDibujar() {
     if (cpr.t < HUD.win.t0 || cpr.t > HUD.win.t1) return; var vv = hudValorEn(cpr.t); if (vv == null) return;
     enc += '<g class="hud-compra" data-tip="compra:' + i + '"><circle cx="' + G.x(cpr.t).toFixed(1) + '" cy="' + G.y(vv).toFixed(1) + '" r="14" fill="transparent"/><circle class="pt" cx="' + G.x(cpr.t).toFixed(1) + '" cy="' + G.y(vv).toFixed(1) + '" r="' + cpr.r + '"/></g>';
   });
-  out.push(g, enc);
+  out.push(g, enc, typeof dibSvg === "function" ? dibSvg(G) : "");
   /* Capa dinámica: zona de medida, guías y retículas (se mueven sin redibujar las líneas) */
   out.push('<rect class="hud-zona" x="0" y="' + G.pt + '" width="0" height="' + (G.H - G.pt - G.pb) + '" style="display:none"/>' +
     '<line class="hud-guia-v" y1="' + G.pt + '" y2="' + (G.H - G.pb) + '" style="display:none"/><line class="hud-guia-h" x1="' + G.pl + '" x2="' + (G.W - G.pr) + '" style="display:none"/>' +
     hudReticulaSvg("hud-ret ra", -99, -99) + hudReticulaSvg("hud-ret rb", -99, -99));
   svg.innerHTML = out.join("");
+  if (typeof dibPintarSel === "function") dibPintarSel();
   hudLlegasPanel();
   hudMapa();
   hudReticula();
@@ -7721,6 +7792,7 @@ function hudClick(e) {
   var b = e.target.closest("[data-hud]"); if (!b || b.disabled) return;
   var a = b.dataset.hud, arg = a.split(":").slice(1).join(":"), cmd = a.split(":")[0];
   if (cmd !== "fila") vibrar("ligero");
+  if (typeof dibClick === "function" && dibClick(cmd, arg)) return;
   if (hudCmpClick(cmd, arg)) return;
   if (cmd === "cerrar") return cerrarHud();
   if (cmd === "girar") { HUD.giro = HUD.giro ? 0 : 90; _hudGiro = HUD.giro; HUD.hoja = null; hudPintar(); return hudFoco('[data-hud="girar"]'); }
@@ -7734,9 +7806,10 @@ function hudClick(e) {
     if (arg === "proyeccion") { hudDatos(); HUD.win = hudVentanaRango(HUD.rango); }
     hudPintar(); return hudFoco('[data-hud="capa:' + arg + '"]');
   }
-  if (cmd === "modo") { HUD.modo = arg; HUD.sel = null; HUD.med = null; hudDatos(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); return hudFoco('[data-hud="modo:' + arg + '"]'); }
+  if (cmd === "modo") { if (HUD.dib) { HUD.dib.sel = null; HUD.dib.pend = null; } HUD.modo = arg; HUD.sel = null; HUD.med = null; hudDatos(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); return hudFoco('[data-hud="modo:' + arg + '"]'); }
   if (cmd === "fuente") {
     var p = arg.split(":"), nf = { tipo: p[0], id: p[1] || undefined }; if (nf.tipo === "total") nf = { tipo: "total" };
+    if (HUD.dib) { HUD.dib.sel = null; HUD.dib.pend = null; }
     HUD.cmp = null; HUD.cmpB = null; HUD.fuente = nf; HUD.modo = "valor"; HUD.sel = null; HUD.med = null; HUD.hoja = null; HUD.winFijo = null; HUD.libre = false;
     if (nf.tipo === "posicion") { var sp = serie(S, { fuente: nf }); if (sp.precioDisponible && !esParado(S, porId(S.posiciones, nf.id))) HUD.modo = "precio"; }
     hudDatos(); HUD.capas.objetivos = hudObjetivos(nf).length > 0; HUD.capas.logros = nf.tipo === "total" || hudLogros(nf).length > 0;
@@ -7786,9 +7859,12 @@ function hudGestos() {
   var dos = function () { var k = Object.keys(ptr); return [ptr[k[0]], ptr[k[1]]]; };
   g.addEventListener("pointerdown", function (e) {
     if (!HUD || HUD.d.val.length < 1) return;
-    var tip = e.target.closest("[data-tip]"); if (tip && n() === 0) { hudTip(tip); return; }
+    if (e.target.closest(".dib-sel, .dib-texto, .hud-llegas")) return;
+    var tip = e.target.closest("[data-tip]"); if (tip && n() === 0 && !dibActivo()) { hudTip(tip); return; }
     try { g.setPointerCapture(e.pointerId); } catch (er) {}
     ptr[e.pointerId] = hudLocal(e, g);
+    if (n() === 1 && dibDown(ptr[e.pointerId])) { gesto = { tipo: "dib" }; return; }
+    if (n() === 2 && gesto && gesto.tipo === "dib") { dibCancelar(); gesto = null; }
     if (n() === 1) {
       var ahora = performance.now(), p = ptr[e.pointerId];
       if (ahora - ultimoToque < 300 && ultimoXY && Math.abs(p.x - ultimoXY.x) < 30 && Math.abs(p.y - ultimoXY.y) < 30) {
@@ -7805,6 +7881,7 @@ function hudGestos() {
   g.addEventListener("pointermove", function (e) {
     if (!gesto || !ptr[e.pointerId]) return;
     ptr[e.pointerId] = hudLocal(e, g);
+    if (gesto.tipo === "dib" && n() === 1) { var pd = ptr[e.pointerId]; tick(function () { dibMove(pd); }); return; }
     if (gesto.tipo === "consulta" && n() === 1) { var x = ptr[e.pointerId].x; tick(function () { var k = hudMasCercano(x); if (k !== HUD.sel) { HUD.sel = k; hudReticula(); hudLectura(); } }); return; }
     if (gesto.tipo === "dos" && n() === 2) {
       var ab = dos(), dd = Math.abs(ab[0].x - ab[1].x) + Math.abs(ab[0].y - ab[1].y), dt = performance.now() - gesto.t0;
@@ -7814,7 +7891,9 @@ function hudGestos() {
     }
   });
   var fin = function (e) {
+    var pUlt = ptr[e.pointerId] || (e.type === "pointerup" ? hudLocal(e, g) : null);
     delete ptr[e.pointerId];
+    if (gesto && gesto.tipo === "dib") { if (e.type === "pointercancel") dibCancelar(); else dibUp(pUlt); gesto = null; return; }
     if (gesto && gesto.tipo === "dos" && gesto.decidido === "zoom" && n() < 2) { HUD.libre = true; gesto = null; hudPintarCab(); }
     if (!n()) gesto = null;
   };
@@ -8403,7 +8482,9 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],
+  var n = [["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
+    ["hoja", "El Campo, en la rueda", "Arriba a la derecha de Patrimonio, junto a la cifra: la rueda con la planta abre el Campo."],
+    ["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],
     ["capas", "Reparto", "Por familia, tipo, proveedor, moneda o riesgo; cuánto te desvías de tu objetivo en puntos y en euros; cómo volver solo con aportaciones; y cómo ha cambiado mes a mes."],
     ["planificar", "Calculadora de interés compuesto", "Cuánto tendrás, cuánto tiempo te falta, cuánto meter al mes o qué rentabilidad necesitas. Con inflación, aportación que sube, Hacienda al rescatar y tus datos de partida."],
     ["rayo", "¿Ha pasado algo?", "En la foto del mes, cada posición tiene «¿Ha pasado algo?»: metí o saqué dinero, compré, vendí o cobré un dividendo o intereses. Se apunta de verdad, con la fecha de la foto, y la foto lo cuenta al momento."],
@@ -8420,6 +8501,265 @@ ACC_EXTRA.novedades = function () {
     ["diana", "Comparar", "Rendimiento sin contar lo que metiste, valor, peso contra tu objetivo y año contra año. Para compararte con el mercado, crea una posición de práctica y apunta su valor en la foto del mes."]];
   abrirHoja("Novedades de la " + APP_VERSION, '<div class="panel lista">' + n.map(function (x) { return '<div class="fila">' + insignia(x[0], "circulo", 0, 36) + '<span class="txt"><strong>' + x[1] + "</strong><small>" + x[2] + "</small></span></div>"; }).join("") + "</div>");
 };
+
+/* =========================================================================
+   M1M0NEY 2.9 · Dibujar en el gráfico a pantalla completa (al estilo de TradingView, con el diseño de M1M0NEY)
+   Herramientas: tendencia, rayo, horizontal, vertical, zona, medir y nota. Imán a las fotos, deshacer y atajos.
+   Cada dibujo se guarda en fecha y valor (no en píxeles): sigue en su sitio al acercar, mover o girar.
+   Se guardan por serie y modo en S.dibujos y viajan en la copia y la mudanza.
+   ========================================================================= */
+var DIB_COL = ["#8FE3FF", "#FFD68C", "#5FD99A", "#EDB8F7", "#FF9C93"];
+var DIB_HERR = [
+  ["cursor", "Mover", "Esc", '<path d="M6 3l12 9-6 1.2L9.5 20z"/>'],
+  ["tendencia", "Tendencia", "T", '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],
+  ["rayo", "Rayo", "R", '<path d="M4 18L21 7"/><circle cx="4" cy="18" r="2"/><path d="M17 5l4 2-2 4" fill="none"/>'],
+  ["horizontal", "Nivel", "H", '<path d="M3 12h18"/><circle cx="8" cy="12" r="2"/>'],
+  ["vertical", "Fecha", "V", '<path d="M12 3v18"/><circle cx="12" cy="9" r="2"/>'],
+  ["zona", "Zona", "Z", '<rect x="4" y="6" width="16" height="12" rx="1.5"/>'],
+  ["medida", "Medir", "M", '<path d="M5 19L19 5"/><path d="M14 5h5v5" fill="none"/><path d="M4 21h7M3 14v7" opacity=".6"/>'],
+  ["nota", "Nota", "N", '<path d="M5 4h14v11H11l-4 4v-4H5z"/>']
+];
+var DIB_NOMBRE = { tendencia: "Tendencia", rayo: "Rayo", horizontal: "Nivel", vertical: "Fecha", zona: "Zona", medida: "Medida", nota: "Nota" };
+var DIB_DOS = { tendencia: 1, rayo: 1, zona: 1, medida: 1 };
+function dibIco(path, tam) { return '<svg width="' + (tam || 20) + '" height="' + (tam || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; }
+var ICO_LAPIZ = dibIco('<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', 18);
+var ICO_IMAN = dibIco('<path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/>');
+var ICO_DESHACER = dibIco('<path d="M9 7H4V2"/><path d="M4 7a9 9 0 1 1-1 7"/>');
+var ICO_PAPELERA = dibIco('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
+
+function dibEstado() {
+  if (!HUD.dib) HUD.dib = { on: false, herr: "cursor", iman: true, sel: null, tmp: null, pend: null, drag: null, hist: [] };
+  return HUD.dib;
+}
+function dibClave() { return hudKey(HUD.fuente) + "|" + (HUD.modo === "precio" ? "precio" : "valor"); }
+function dibLista() { S.dibujos = S.dibujos || {}; return S.dibujos[dibClave()] || []; }
+function dibGuardarLista(l, sinHist) {
+  var D = dibEstado(), k = dibClave();
+  if (!sinHist) { D.hist.push({ k: k, l: JSON.stringify(S.dibujos[k] || []) }); if (D.hist.length > 40) D.hist.shift(); }
+  S.dibujos = S.dibujos || {};
+  if (l.length) S.dibujos[k] = l; else delete S.dibujos[k];
+  S.updatedAt = new Date().toISOString(); guardar();
+}
+function dibActivo() { return !!(HUD && !HUD.cmp && HUD.vista === "grafico" && HUD.dib && HUD.dib.on); }
+
+/* ---------- Coordenadas: píxeles ↔ fecha y valor, con imán a las fotos ---------- */
+function dibPunto(p, soloT, soloV) {
+  var G = HUD.G, D = dibEstado(), t = G.tDeX(p.x), v = G.vDeY(p.y), iman = false;
+  if (D.iman) {
+    var k = hudMasCercano(p.x);
+    if (k != null) {
+      var px = G.x(HUD.d.ts[k]), py = G.y(hudA(k)), dx = px - p.x, dy = py - p.y;
+      if (soloV ? Math.abs(dy) < 26 : soloT ? Math.abs(dx) < 26 : Math.sqrt(dx * dx + dy * dy) < 30) { if (!soloV) t = HUD.d.ts[k]; if (!soloT) v = hudA(k); iman = true; }
+    }
+  }
+  return { t: Math.round(t), v: Math.round(v), iman: iman };
+}
+function dibPx(q) { var G = HUD.G; return { x: G.x(q.t), y: G.y(q.v) }; }
+
+/* ---------- Dibujo (SVG) ---------- */
+function dibChip(x, y, txt, col, ancla) {
+  var w = txt.length * 6.6 + 12, x0 = ancla === "end" ? x - w : ancla === "middle" ? x - w / 2 : x;
+  return '<g class="dib-chip"><rect x="' + x0.toFixed(1) + '" y="' + (y - 11).toFixed(1) + '" width="' + w.toFixed(1) + '" height="18" rx="5" fill="' + col + '"/><text x="' + (x0 + 6).toFixed(1) + '" y="' + (y + 2).toFixed(1) + '">' + esc(txt) + "</text></g>";
+}
+function dibPct(a, b) { if (!a) return ""; var p = (b - a) / Math.abs(a) * 100; return (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1).replace(".", ",") + " %"; }
+function dibValTxt(v) { return HUD.modo === "precio" ? eur(v, 2) : eur(v); }
+function dibMeses(t0, t1) { var d = Math.abs(t1 - t0) / 864e5; return d < 45 ? Math.round(d) + " d" : d < 700 ? Math.round(d / 30.44) + " m" : (d / 365.25).toFixed(1).replace(".", ",") + " a"; }
+function dibUno(o, G, sel) {
+  var col = DIB_COL[o.c || 0], h = "", a = dibPx(o.a), b = o.b ? dibPx(o.b) : null, X0 = G.pl, X1 = G.W - G.pr, Y0 = G.pt, Y1 = G.H - G.pb;
+  var linea = function (x1, y1, x2, y2, extra) { return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (sel ? 2.6 : 2) + '"' + (extra || "") + "/>"; };
+  if (o.tipo === "tendencia") { h += linea(a.x, a.y, b.x, b.y); h += dibChip(b.x + 8, b.y, dibPct(o.a.v, o.b.v), col, b.x > X1 - 70 ? "end" : "start"); }
+  else if (o.tipo === "rayo") {
+    var dx = b.x - a.x, dy = b.y - a.y, xe = dx >= 0 ? X1 : X0, ye = Math.abs(dx) < 0.5 ? (dy >= 0 ? Y1 : Y0) : a.y + dy / dx * (xe - a.x);
+    h += linea(a.x, a.y, Math.abs(dx) < 0.5 ? a.x : xe, ye);
+  } else if (o.tipo === "horizontal") { h += linea(X0, a.y, X1, a.y, ' stroke-dasharray="6 4"'); h += dibChip(X1 + 2, a.y, hudEje(o.a.v, HUD.modo === "precio"), col, "start"); }
+  else if (o.tipo === "vertical") { h += linea(a.x, Y0, a.x, Y1, ' stroke-dasharray="6 4"'); h += dibChip(a.x, Y1 - 8, hudFechaEt(hudISO(o.a.t)), col, "middle"); }
+  else if (o.tipo === "zona" || o.tipo === "medida") {
+    var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), hh = Math.abs(b.y - a.y);
+    var sube = o.b.v >= o.a.v, cz = o.tipo === "medida" ? (sube ? "#5FD99A" : "#FF9C93") : col;
+    h += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="' + cz + '" fill-opacity=".14" stroke="' + cz + '" stroke-opacity=".7" stroke-width="' + (sel ? 1.6 : 1) + '"/>';
+    if (o.tipo === "medida") {
+      h += '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + cz + '" stroke-width="2" marker-end="url(#dibFlecha' + (sube ? "S" : "B") + ')"/>';
+      var dv = o.b.v - o.a.v, txt = (dv >= 0 ? "+" : "−") + dibValTxt(Math.abs(dv)) + " · " + dibPct(o.a.v, o.b.v) + " · " + dibMeses(o.a.t, o.b.t);
+      h += dibChip(x + w / 2, y - 12 < Y0 + 8 ? y + hh + 16 : y - 10, txt, cz, "middle");
+    } else if (o.txt) h += '<text class="dib-zona-t" x="' + (x + 6).toFixed(1) + '" y="' + (y + 15).toFixed(1) + '" fill="' + col + '">' + esc(o.txt) + "</text>";
+  } else if (o.tipo === "nota") {
+    var t = o.txt || "Nota", lw = Math.min(200, t.length * 6.6 + 16), bx = a.x + 12 + lw > X1 ? a.x - 12 - lw : a.x + 12;
+    h += '<circle cx="' + a.x.toFixed(1) + '" cy="' + a.y.toFixed(1) + '" r="6" fill="' + col + '"/><circle cx="' + a.x.toFixed(1) + '" cy="' + a.y.toFixed(1) + '" r="11" fill="none" stroke="' + col + '" stroke-opacity=".5"/>' +
+      '<g class="dib-chip dib-nota-g"><rect x="' + bx.toFixed(1) + '" y="' + (a.y - 13).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="22" rx="6" fill="rgba(8,13,20,.86)" stroke="' + col + '"/><text x="' + (bx + 8).toFixed(1) + '" y="' + (a.y + 2).toFixed(1) + '" style="fill:' + col + '">' + esc(t.length > 28 ? t.slice(0, 27) + "…" : t) + "</text></g>";
+  }
+  if (sel) [a].concat(b && o.tipo !== "horizontal" && o.tipo !== "vertical" && o.tipo !== "nota" ? [b] : []).forEach(function (q) {
+    h += '<circle class="dib-asa" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="8" stroke="' + col + '"/>';
+  });
+  return '<g class="dib-o' + (sel ? " sel" : "") + '">' + h + "</g>";
+}
+function dibSvg(G) {
+  if (!HUD || HUD.cmp || !G) return "";
+  var D = dibEstado(), l = dibLista(), html = '<defs><marker id="dibFlechaS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5FD99A"/></marker>' +
+    '<marker id="dibFlechaB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#FF9C93"/></marker></defs>';
+  l.forEach(function (o) { html += dibUno(o, G, D.on && D.sel === o.id); });
+  if (D.tmp) html += dibUno(D.tmp, G, true);
+  if (D.pend) { var p = dibPx(D.pend.a); html += '<circle class="dib-asa pend" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="8" stroke="' + DIB_COL[D.color || 0] + '"/>'; }
+  return '<g class="hud-dib" clip-path="url(#hudClipDib)">' + html + "</g>";
+}
+/* Solo la capa de dibujos (al arrastrar no se redibujan las líneas del gráfico) */
+function dibRefrescar() {
+  if (!HUD || !HUD.G) return;
+  var g = HUD.el.querySelector(".hud-dib"); if (!g) return;
+  var tmp = document.createElementNS("http://www.w3.org/2000/svg", "g"); tmp.innerHTML = dibSvg(HUD.G);
+  var n = tmp.firstChild; if (n) g.replaceWith(n);
+  dibPintarSel();
+}
+
+/* ---------- Toques ---------- */
+function dibDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0, x = a.x + u * dx, y = a.y + u * dy; return Math.sqrt((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)); }
+function dibToca(p) {
+  var G = HUD.G, l = dibLista(), D = dibEstado();
+  /* primero las asas del seleccionado (44 px de diámetro para el dedo) */
+  var s = l.filter(function (o) { return o.id === D.sel; })[0];
+  if (s) { var asas = [["a", s.a]].concat(s.b && DIB_DOS[s.tipo] ? [["b", s.b]] : []); for (var i = 0; i < asas.length; i++) { var q = dibPx(asas[i][1]); if (Math.hypot(q.x - p.x, q.y - p.y) < 22) return { o: s, asa: asas[i][0] }; } }
+  for (var j = l.length - 1; j >= 0; j--) {
+    var o = l[j], a = dibPx(o.a), b = o.b ? dibPx(o.b) : null, d = Infinity;
+    if (o.tipo === "tendencia") d = dibDist(p, a, b);
+    else if (o.tipo === "rayo") { var dx = b.x - a.x, xe = dx >= 0 ? G.W - G.pr : G.pl, ye = Math.abs(dx) < .5 ? b.y : a.y + (b.y - a.y) / dx * (xe - a.x); d = dibDist(p, a, { x: Math.abs(dx) < .5 ? a.x : xe, y: ye }); }
+    else if (o.tipo === "horizontal") d = Math.abs(p.y - a.y);
+    else if (o.tipo === "vertical") d = Math.abs(p.x - a.x);
+    else if (o.tipo === "zona" || o.tipo === "medida") { var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y); d = p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6 ? 0 : Infinity; }
+    else if (o.tipo === "nota") d = Math.hypot(p.x - a.x, p.y - a.y) < 22 ? 0 : Infinity;
+    if (d < 16) return { o: o, asa: null };
+  }
+  return null;
+}
+/* Devuelve true si el toque es del dibujo (si no, el gráfico sigue con su consulta de siempre) */
+function dibDown(p) {
+  if (!dibActivo() || !HUD.G) return false;
+  var D = dibEstado();
+  if (D.herr === "cursor") {
+    var hit = dibToca(p);
+    if (!hit) { if (D.sel) { D.sel = null; dibRefrescar(); } return false; }
+    D.sel = hit.o.id; D.drag = { id: hit.o.id, asa: hit.asa, p0: p, a0: Object.assign({}, hit.o.a), b0: hit.o.b ? Object.assign({}, hit.o.b) : null, movido: false, antes: JSON.stringify(dibLista()) };
+    vibrar("ligero"); dibRefrescar(); return true;
+  }
+  var tipo = D.herr, q = dibPunto(p, tipo === "vertical", tipo === "horizontal");
+  if (D.pend && DIB_DOS[tipo]) { D.tmp = { id: "tmp", tipo: tipo, a: D.pend.a, b: q, c: D.color || 0 }; D.pend = null; D.creando = { dos: true, seg: true }; }
+  else D.tmp = { id: "tmp", tipo: tipo, a: q, b: DIB_DOS[tipo] ? Object.assign({}, q) : null, c: D.color || 0 }, D.creando = { p0: p, dos: !!DIB_DOS[tipo] };
+  dibRefrescar(); return true;
+}
+function dibMove(p) {
+  var D = dibEstado(); if (!HUD.G) return;
+  if (D.drag) {
+    var l = dibLista(), o = l.filter(function (x) { return x.id === D.drag.id; })[0]; if (!o) return;
+    if (Math.hypot(p.x - D.drag.p0.x, p.y - D.drag.p0.y) > 4) D.drag.movido = true;
+    if (D.drag.asa) { var q = dibPunto(p, o.tipo === "vertical", o.tipo === "horizontal"); o[D.drag.asa] = { t: q.t, v: q.v }; }
+    else {
+      var G = HUD.G, dt = G.tDeX(p.x) - G.tDeX(D.drag.p0.x), dv = G.vDeY(p.y) - G.vDeY(D.drag.p0.y);
+      o.a = { t: Math.round(D.drag.a0.t + dt), v: Math.round(D.drag.a0.v + dv) }; if (D.drag.b0) o.b = { t: Math.round(D.drag.b0.t + dt), v: Math.round(D.drag.b0.v + dv) };
+    }
+    S.dibujos[dibClave()] = l; dibRefrescar(); return;
+  }
+  if (!D.tmp) return;
+  var q2 = dibPunto(p, D.tmp.tipo === "vertical", D.tmp.tipo === "horizontal");
+  if (D.tmp.b) D.tmp.b = { t: q2.t, v: q2.v }; else D.tmp.a = { t: q2.t, v: q2.v };
+  dibRefrescar();
+}
+function dibUp(p) {
+  var D = dibEstado();
+  if (D.drag) {
+    var dr = D.drag; D.drag = null;
+    if (dr.movido) { D.hist.push({ k: dibClave(), l: dr.antes }); guardar(); hudVivo("Dibujo movido"); }
+    dibRefrescar(); return;
+  }
+  if (!D.tmp) return;
+  var o = D.tmp, cr = D.creando || {}; D.tmp = null; D.creando = null;
+  if (cr.dos && !cr.seg && p && Math.hypot(p.x - cr.p0.x, p.y - cr.p0.y) < 10) { D.pend = { a: o.a }; hudVivo("Toca el segundo punto"); dibAyuda("Toca el segundo punto"); dibRefrescar(); return; }
+  var nuevo = { id: uid("d"), tipo: o.tipo, a: { t: o.a.t, v: o.a.v }, c: o.c || 0 };
+  if (o.b) nuevo.b = { t: o.b.t, v: o.b.v };
+  var l = dibLista().concat([nuevo]); dibGuardarLista(l);
+  D.sel = nuevo.id; if (!D.fijo) D.herr = "cursor";
+  vibrar("ligero"); hudVivo(DIB_NOMBRE[nuevo.tipo] + " añadida");
+  dibPintarDock(); dibRefrescar(); dibAyuda();
+  if (nuevo.tipo === "nota") dibEditarNota(nuevo.id);
+}
+function dibCancelar() { var D = HUD && HUD.dib; if (!D) return; D.tmp = null; D.creando = null; if (D.drag) { S.dibujos[dibClave()] = JSON.parse(D.drag.antes); if (!S.dibujos[dibClave()].length) delete S.dibujos[dibClave()]; D.drag = null; } dibRefrescar(); }
+
+/* ---------- Barra de herramientas, barra del seleccionado y nota ---------- */
+function dibDockHtml() {
+  var D = dibEstado(), n = dibLista().length;
+  return '<div class="dib-dock" role="toolbar" aria-label="Herramientas de dibujo">' + DIB_HERR.map(function (h) {
+    return '<button type="button" class="hud-btn dib-h' + (D.herr === h[0] ? " on" : "") + '" data-hud="dibH:' + h[0] + '" aria-pressed="' + (D.herr === h[0]) + '" aria-label="' + h[1] + " (" + h[2] + ')" title="' + h[1] + " · " + h[2] + '">' + dibIco(h[3]) + "<small>" + h[1] + "</small></button>";
+  }).join("") + '<span class="dib-sep"></span>' +
+    '<button type="button" class="hud-btn dib-h" data-hud="dibIman" aria-pressed="' + D.iman + '" aria-label="Imán a las fotos (I)" title="Imán · I">' + ICO_IMAN + "<small>Imán</small></button>" +
+    '<button type="button" class="hud-btn dib-h" data-hud="dibDeshacer" aria-label="Deshacer (Ctrl+Z)" title="Deshacer · Ctrl+Z"' + (D.hist.length ? "" : " disabled") + ">" + ICO_DESHACER + "<small>Deshacer</small></button>" +
+    '<button type="button" class="hud-btn dib-h" data-hud="dibBorrarTodo" aria-label="Borrar todos los dibujos de esta serie"' + (n ? "" : " disabled") + ">" + ICO_PAPELERA + "<small>Todo</small></button></div>";
+}
+function dibPintarDock() { var d = HUD && HUD.el.querySelector(".dib-dock"); if (d) d.outerHTML = dibDockHtml(); }
+function dibPintarSel() {
+  var g = HUD && HUD.el.querySelector(".hud-graf"); if (!g) return;
+  var viejo = g.querySelector(".dib-sel"); if (viejo) viejo.remove();
+  var D = HUD.dib; if (!D || !D.on || !D.sel || D.drag) return;
+  var o = dibLista().filter(function (x) { return x.id === D.sel; })[0]; if (!o) return;
+  g.insertAdjacentHTML("beforeend", '<div class="dib-sel hud-panel" role="toolbar" aria-label="' + esc(DIB_NOMBRE[o.tipo]) + ' seleccionada"><span class="hud-et">' + esc(DIB_NOMBRE[o.tipo]) + "</span>" +
+    DIB_COL.map(function (c, i) { return '<button type="button" class="dib-color' + ((o.c || 0) === i ? " on" : "") + '" data-hud="dibColor:' + i + '" aria-label="Color ' + (i + 1) + '" style="--c:' + c + '"></button>'; }).join("") +
+    (o.tipo === "nota" || o.tipo === "zona" ? '<button type="button" class="hud-btn dib-mini" data-hud="dibTexto">' + (o.tipo === "nota" ? "Texto" : "Nombre") + "</button>" : "") +
+    '<button type="button" class="hud-btn hud-ico dib-mini" data-hud="dibBorrar" aria-label="Borrar (Supr)">' + ICO_PAPELERA + "</button></div>");
+}
+function dibAyuda(txt) {
+  var a = HUD && HUD.el.querySelector(".hud-ayuda"); if (!a) return;
+  var D = HUD.dib;
+  a.textContent = txt || (D && D.on ? (D.herr === "cursor" ? "Toca un dibujo para elegirlo · arrastra para moverlo o sus puntos para cambiarlo · dos dedos para acercar" :
+    DIB_DOS[D.herr] ? "Arrastra de un punto a otro (o toca dos veces) · el imán se pega a tus fotos" : D.herr === "nota" ? "Toca donde quieras la nota" : "Toca donde quieras la línea") :
+    HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar");
+}
+function dibEditarNota(id) {
+  var o = dibLista().filter(function (x) { return x.id === id; })[0]; if (!o) return;
+  var g = HUD.el.querySelector(".hud-graf"), viejo = g.querySelector(".dib-texto"); if (viejo) viejo.remove();
+  g.insertAdjacentHTML("beforeend", '<form class="dib-texto hud-panel" novalidate><label class="hud-et" for="dibTxt">' + (o.tipo === "nota" ? "Texto de la nota" : "Nombre de la zona") + '</label>' +
+    '<input id="dibTxt" maxlength="60" value="' + esc(o.txt || "") + '" placeholder="' + (o.tipo === "nota" ? "Compré tras la caída" : "Crisis de 2026") + '" autocomplete="off">' +
+    '<div class="dib-texto-b"><button type="button" class="hud-btn" data-hud="dibTxtNo">Cancelar</button><button type="submit" class="hud-btn dib-ok">Guardar</button></div></form>');
+  var f = g.querySelector(".dib-texto"), inp = f.querySelector("input");
+  f.onsubmit = function (e) { e.preventDefault(); var l = dibLista().map(function (x) { return x.id === id ? Object.assign({}, x, { txt: inp.value.trim() }) : x; }); dibGuardarLista(l); f.remove(); dibRefrescar(); };
+  setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
+}
+/* Botones (los llama hudClick) */
+function dibClick(cmd, arg) {
+  if (cmd.indexOf("dib") !== 0) return false;
+  var D = dibEstado();
+  if (cmd === "dibujar") { D.on = !D.on; D.pend = null; D.tmp = null; if (!D.on) D.sel = null; hudPintar(); hudFoco('[data-hud="dibujar"]'); return true; }
+  if (cmd === "dibH") { if (D.herr === arg && arg !== "cursor") D.fijo = !D.fijo; else D.fijo = false; D.herr = arg; D.pend = null; if (arg !== "cursor") D.sel = null; dibPintarDock(); dibRefrescar(); dibAyuda(D.fijo ? "Herramienta fija: dibuja varias seguidas. Toca otra para soltarla" : null); return true; }
+  if (cmd === "dibIman") { D.iman = !D.iman; dibPintarDock(); hudVivo(D.iman ? "Imán encendido" : "Imán apagado"); return true; }
+  if (cmd === "dibDeshacer") { dibDeshacer(); return true; }
+  if (cmd === "dibBorrarTodo") {
+    var b = HUD.el.querySelector('[data-hud="dibBorrarTodo"]');
+    if (!D.confirmar) { D.confirmar = true; if (b) b.querySelector("small").textContent = "¿Seguro?"; setTimeout(function () { if (HUD && HUD.dib) { HUD.dib.confirmar = false; dibPintarDock(); } }, 2500); return true; }
+    D.confirmar = false; D.sel = null; dibGuardarLista([]); dibPintarDock(); dibRefrescar(); hudVivo("Dibujos borrados · Deshacer los recupera"); return true;
+  }
+  if (cmd === "dibColor") { D.color = +arg; var l = dibLista().map(function (x) { return x.id === D.sel ? Object.assign({}, x, { c: +arg }) : x; }); dibGuardarLista(l); dibRefrescar(); return true; }
+  if (cmd === "dibBorrar") { dibBorrarSel(); return true; }
+  if (cmd === "dibTexto") { if (D.sel) dibEditarNota(D.sel); return true; }
+  if (cmd === "dibTxtNo") { var t = HUD.el.querySelector(".dib-texto"); if (t) t.remove(); return true; }
+  return false;
+}
+function dibBorrarSel() { var D = dibEstado(); if (!D.sel) return; var l = dibLista().filter(function (x) { return x.id !== D.sel; }); D.sel = null; dibGuardarLista(l); dibPintarDock(); dibRefrescar(); hudVivo("Dibujo borrado"); }
+function dibDeshacer() {
+  var D = dibEstado(), h = D.hist.pop(); if (!h) return;
+  var l = JSON.parse(h.l); S.dibujos = S.dibujos || {}; if (l.length) S.dibujos[h.k] = l; else delete S.dibujos[h.k];
+  guardar(); D.sel = null; dibPintarDock(); dibRefrescar(); hudVivo("Deshecho");
+}
+/* Atajos de teclado (en ordenador o con teclado): D dibujar; T R H V Z M N herramientas; I imán; Supr borrar; Ctrl+Z deshacer; Esc soltar */
+function dibTeclas(e) {
+  if (!HUD || HUD.cmp || HUD.vista !== "grafico") return false;
+  if (e.target && e.target.matches && e.target.matches("input, textarea")) return false;
+  var D = dibEstado(), k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === "z") { if (D.on) { e.preventDefault(); dibDeshacer(); return true; } return false; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (k === "d") { e.preventDefault(); dibClick("dibujar"); return true; }
+  if (!D.on) return false;
+  if (e.key === "Escape") { if (D.pend || D.tmp || D.sel || D.herr !== "cursor") { e.preventDefault(); D.pend = null; D.tmp = null; D.sel = null; D.herr = "cursor"; D.fijo = false; dibPintarDock(); dibRefrescar(); dibAyuda(); return true; } return false; }
+  if (e.key === "Delete" || e.key === "Backspace") { if (D.sel) { e.preventDefault(); dibBorrarSel(); return true; } return false; }
+  var mapa = { t: "tendencia", r: "rayo", h: "horizontal", v: "vertical", z: "zona", m: "medida", n: "nota" };
+  if (mapa[k]) { e.preventDefault(); dibClick("dibH", mapa[k]); return true; }
+  if (k === "i") { e.preventDefault(); dibClick("dibIman"); return true; }
+  return false;
+}
 
 /* =========================================================================
    M1M0NEY 2 · Entrada cinemática «Gravedad» con dial (pantalla 14)

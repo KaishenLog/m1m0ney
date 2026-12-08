@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.8.0";
+var APP_VERSION = "2.9.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -96,7 +96,7 @@ function estadoVacio() {
     perfiles: [perfilEspana()],
     familias: [], tipos: [], proveedores: [], posiciones: [],
     cortes: [], movimientos: [], ingresos: [], fuentes: [], plantillas: [],
-    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}
+    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}, dibujos: {}
   };
 }
 
@@ -995,6 +995,20 @@ function sanear(S) {
   /* 2.6 · El patio: el gasto de cada mes (un número tecleado por mes, en céntimos) y los ajustes del patio */
   var gs = {}; if (S.gastos && typeof S.gastos === "object" && !Array.isArray(S.gastos)) Object.keys(S.gastos).forEach(function (k) { var v = Math.round(Number(S.gastos[k])); if (/^\d{4}-\d{2}$/.test(k) && isFinite(v) && v >= 0) gs[k] = v; }); S.gastos = gs;
   if (S.settings.patio && typeof S.settings.patio !== "object") delete S.settings.patio;
+  /* 2.9 · Dibujos del gráfico: { "serie|modo": [ { id, tipo, a:{t,v}, b?:{t,v}, c, txt? } ] } */
+  var TIPOS_DIB = { tendencia: 2, rayo: 2, zona: 2, medida: 2, horizontal: 1, vertical: 1, nota: 1 }, dib = {};
+  var ptoOk = function (q) { return q && typeof q === "object" && isFinite(q.t) && isFinite(q.v); };
+  if (S.dibujos && typeof S.dibujos === "object" && !Array.isArray(S.dibujos)) Object.keys(S.dibujos).forEach(function (k) {
+    if (!/^[\w.:\-]{1,90}\|(valor|precio)$/.test(k) || !Array.isArray(S.dibujos[k])) return;
+    var l = S.dibujos[k].filter(function (o) { return o && TIPOS_DIB[o.tipo] && ptoOk(o.a) && (TIPOS_DIB[o.tipo] === 1 || ptoOk(o.b)); }).slice(0, 200).map(function (o) {
+      var x = { id: String(o.id || uid("d")).replace(/[^\w\-]/g, "").slice(0, 40), tipo: o.tipo, a: { t: Math.round(o.a.t), v: Math.round(o.a.v) }, c: Math.max(0, Math.min(4, Math.round(o.c) || 0)) };
+      if (TIPOS_DIB[o.tipo] === 2) x.b = { t: Math.round(o.b.t), v: Math.round(o.b.v) };
+      if (o.txt) x.txt = String(o.txt).slice(0, 60);
+      return x;
+    });
+    if (l.length) dib[k] = l;
+  });
+  S.dibujos = dib;
   S.schema = SCHEMA;
   /* Dinero parado: el aportado es siempre el valor. Es una propiedad del tipo. */
   S.cortes.forEach(function (c) {

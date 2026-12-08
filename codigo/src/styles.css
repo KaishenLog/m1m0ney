@@ -1549,3 +1549,43 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .calc-puesto-ley { background: var(--ink-3, rgba(255,255,255,.35)); }
 .calc-int-ley { background: var(--accent); }
 .calc-tabla summary { cursor: pointer; padding: 14px 2px 8px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+/* 2.9 · Dibujar en el gráfico */
+.hud-fila2-d { display: flex; gap: 8px; align-items: center; }
+.dib-btn[aria-pressed="true"] { background: rgba(255,214,140,.16); border-color: rgba(255,214,140,.75); color: #FFE7B8; }
+.dib-dock { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding: 2px 1px; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.dib-dock::-webkit-scrollbar { display: none; }
+.dib-h { flex-direction: column; gap: 2px; min-width: 54px; height: 54px; padding: 4px 6px; border-radius: 14px; }
+.dib-h small { font-size: 8.5px; letter-spacing: .06em; }
+.dib-h.on, .dib-h[aria-pressed="true"] { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); color: #fff; box-shadow: 0 0 14px rgba(143,227,255,.25); }
+.dib-h.on small { color: #fff; }
+.dib-sep { flex: none; width: 1px; margin: 6px 2px; background: rgba(143,227,255,.25); }
+.hud.girado .dib-dock, .hud.girado-neg .dib-dock { flex-wrap: wrap; overflow: visible; }
+.hud.girado .dib-h, .hud.girado-neg .dib-h { min-width: 48px; height: 50px; }
+.hud-dib text { font: 600 11px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.dib-chip text { fill: #071017; }
+.dib-nota-g text, .dib-zona-t { font: 600 11.5px var(--f-texto); }
+.dib-asa { fill: rgba(8,13,20,.9); stroke-width: 2.5; }
+.dib-asa.pend { animation: dib-latido 1s ease-in-out infinite; }
+@keyframes dib-latido { 50% { stroke-opacity: .35; } }
+.dib-sel { position: absolute; z-index: 4; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; white-space: nowrap; }
+.dib-sel .hud-et { margin: 0 4px 0 2px; }
+.dib-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: var(--c); cursor: pointer; padding: 0; position: relative; }
+.dib-color::after { content: ""; position: absolute; inset: -7px; }
+.dib-color.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(8,13,20,.9), 0 0 12px var(--c); }
+.dib-mini { height: 36px; min-width: 36px; padding: 0 10px; font-size: 12px; }
+.dib-texto { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86%); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.dib-texto input { height: 44px; border-radius: 10px; border: 1px solid var(--hud-borde-btn); background: rgba(8,13,20,.7); color: var(--hud-texto); padding: 0 12px; font: 15px var(--f-texto); }
+.dib-texto-b { display: flex; justify-content: flex-end; gap: 8px; }
+.dib-ok { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); }
+@media (prefers-reduced-motion: reduce) { .dib-asa.pend { animation: none; } }
+/* 2.9 · El Campo: rueda con planta en la cabecera de Patrimonio */
+.campo-rueda { position: absolute; z-index: 2; right: 0; top: 22px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; background: none; border: 0; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.campo-rueda svg { display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(93,255,160,.25)); transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.campo-rueda span { font: 600 9.5px var(--f-texto, system-ui); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.82); }
+.campo-rueda:active svg { transform: scale(.92); }
+.campo-rueda:focus-visible { outline: 2px solid #5dffa0; outline-offset: 4px; border-radius: 50%; }
+.campo-rueda .rc-planta { transform-origin: 28px 39px; animation: rc-mece 5s ease-in-out infinite; }
+@keyframes rc-mece { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@media (prefers-reduced-motion: reduce) { .campo-rueda .rc-planta { animation: none; } }
+html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
+.cielo .cifra-grande { max-width: calc(100% - 64px); }

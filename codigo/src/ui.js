@@ -811,6 +811,13 @@ function contarCifra() {
 
 /* ---------- Patrimonio ---------- */
 
+var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><defs><radialGradient id="rcFondo" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#5dffa0" stop-opacity=".28"/><stop offset="1" stop-color="#0b2a1c" stop-opacity=".55"/></radialGradient></defs>' +
+  '<circle cx="28" cy="28" r="26" fill="url(#rcFondo)" stroke="#5dffa0" stroke-opacity=".55" stroke-width="1.2"/>' +
+  '<g class="rc-marcas" stroke="#a8ffcf" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round">' + [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(function (a) { var r = a * Math.PI / 180; return '<line x1="' + (28 + 21.5 * Math.sin(r)).toFixed(2) + '" y1="' + (28 - 21.5 * Math.cos(r)).toFixed(2) + '" x2="' + (28 + 24 * Math.sin(r)).toFixed(2) + '" y2="' + (28 - 24 * Math.cos(r)).toFixed(2) + '"/>'; }).join("") + "</g>" +
+  '<path d="M18 39.5q10 -3.4 20 0" fill="none" stroke="#8a6a48" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<g class="rc-planta"><path d="M28 39V24.5" stroke="#3fd07f" stroke-width="2" stroke-linecap="round"/>' +
+  '<path d="M28 31.5c-6.4 0-10.2-3.6-10.4-9 5.6-.2 9.8 3 10.4 9z" fill="#5dffa0"/><path d="M28 27c.2-6.6 4.4-10.8 10.6-11-.1 6-4.2 10.6-10.6 11z" fill="#3fd07f"/>' +
+  '<path d="M28 31.5c-3.2-1.6-6-4.6-7.6-7.8M28 27c2.4-2.4 4.8-5.4 6.6-8.4" fill="none" stroke="#0b5a33" stroke-width=".9" stroke-linecap="round" opacity=".7"/></g></svg>';
 var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Historial"], ["analisis", "Laboratorio"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
@@ -820,13 +827,13 @@ VISTAS.patrimonio = function () {
   var neto = t.val - lat.total, mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
   var cielo = '<div class="k">Patrimonio · hoy</div>' +
     '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" +
-    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>");
+    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
+    /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
+    (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
   /* Sin controles que aún no sirven: con Patrimonio vacío, ni chip ni segmentado [6.8] */
   var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
     return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
-  /* 2.6 · El patio: el campo, a un toque desde Patrimonio */
-  if (!vacia && window.PatioMotor && ui.sub === "resumen") html += '<button type="button" class="campo-btn" data-a="campo"><span class="campo-ico" aria-hidden="true">' + icono("hoja", 18) + '</span><span class="txt"><strong>Campo</strong><small>El flujo de tu dinero, como un patio que crece</small></span>' + icono("adelante", 16) + "</button>";
   html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[vacia ? "resumen" : ui.sub]();
   return { cielo: cielo, html: html, plegable: true, despues: vacia ? null : ui.sub === "movimientos" ? montarLibro : ui.sub === "analisis" ? montarLaboratorio : null };
 };

@@ -24,7 +24,7 @@ def cielo(nombre):
 def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "entrada.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "flujos.js"))
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "entrada.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "flujos.js"))
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
     # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
     lugares = {}
