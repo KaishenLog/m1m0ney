@@ -259,7 +259,7 @@ function hojaTuAnio(y) {
       trozo("Fotos", R.fotos + " de 12", R.fotos >= 12 ? "todos los meses" : "meses con foto") +
     "</div>";
   if (R.logrados.length) cuerpo += '<div class="k" style="margin:18px 2px 8px">Lo que lograste</div><div class="panel lista">' + R.logrados.map(function (o) {
-    return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌟") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " · " + eur(o.logrado.valor) : "") + "</small></span></div>";
+    return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌟") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " · " + eur(o.logrado.valor) : "") + "</small></span></div>";
   }).join("") + "</div>";
   if (R.vida) cuerpo += '<p class="tiny" style="text-align:center;margin-top:12px">Marcaste ' + R.vida + (R.vida === 1 ? " vez" : " veces") + " tus objetivos de vida.</p>";
   if (R.ventas.ventas.length) cuerpo += '<div class="nota" style="margin-top:14px">Vendiste con <b class="num ' + sgn(R.ventas.ganancia) + '">' + eurS(R.ventas.ganancia) + "</b> de ganancia. Hacienda estimada: <b class=\"num\">" + eur(R.ventas.impuesto) + '</b>.<div style="margin-top:8px"><button type="button" class="btn mini" data-h="decl">Ver tu declaración de ' + esc(R.anio) + "</button></div></div>";

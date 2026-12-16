@@ -64,11 +64,33 @@ function inertesCerrojo(si) {
   if (!si && typeof PATIO !== "undefined" && PATIO && !PATIO.op.cerrojo) PATIO.inertes.forEach(function (x) { x.inert = true; });
 }
 
+/* ---------- Modo incógnito (2.9.2) ----------
+   Se enciende o se apaga en la pantalla del cerrojo y se queda como lo dejaste. Vive en su propia clave, en este móvil:
+   no viaja en copias ni mudanzas, igual que el cerrojo. Ver las cifras desde dentro pide Face ID (o el PIN) una vez. */
+var KEY_INCOG = "m1m0ney2.incognito";
+function incogPref() { return localStorage.getItem(KEY_INCOG) === "1"; }
+function incogBoton() {
+  var on = incogPref();
+  return '<button type="button" class="interruptor cerrojo-incog" data-c="incog" role="switch" aria-checked="' + on + '">' + icono("ojo", 20) +
+    '<span class="txt"><b>Modo incógnito</b><small>' + (on ? "Las cifras de dinero saldrán como ****" : "Entrar sin enseñar las cifras de dinero") + '</small></span><i class="pista"></i></button>';
+}
+function revelarCifras() {
+  var conf = cerrojoConf();
+  if (!conf) { INCOG.on = false; return pintar(); }
+  if (!conf.bio) return cerrar({ revelar: true });
+  pedirBiometria(conf.bio).then(function () { INCOG.on = false; pintar(); avisar("Cifras a la vista hasta que se cierre la app"); },
+    function () { avisar("No se ha reconocido. Prueba otra vez"); });
+}
+ACC_EXTRA.verCifras = revelarCifras;
+INCOG.on = !!cerrojoConf() && incogPref();
+
 /* ---------- Pantalla de cerrojo ---------- */
 
 function cerrar(opciones) {
   var conf = cerrojoConf(); if (!conf || _cerrado) return;
   _cerrado = true;
+  var revelar = !!(opciones && opciones.revelar), ultimoMsg = "";
+  if (!revelar) INCOG.on = incogPref();
   var c = document.getElementById("cerrojo") || document.createElement("div");
   c.id = "cerrojo"; c.setAttribute("role", "dialog"); c.setAttribute("aria-modal", "true"); c.setAttribute("aria-label", "App cerrada");
   document.body.appendChild(c);
@@ -76,18 +98,19 @@ function cerrar(opciones) {
   var pin = "", modo = conf.bio ? "bio" : "pin";
   function espera() { var h = Number(localStorage.getItem("m1m0ney2.cerrojoEspera") || 0); return Math.max(0, Math.ceil((h - Date.now()) / 1000)); }
   function pintarC(msg, mal) {
-    var f = franja(), w = espera();
+    ultimoMsg = msg || "";
+    var f = franja(), w = espera(), incog = revelar ? "" : incogBoton();
     c.innerHTML = '<div class="cerrojo-in"><div class="k">' + fechaLarga(hoyISO()) + '</div><div class="hola">' + f.saludo + (S && S.settings.nombre ? ", " + esc(S.settings.nombre) : "") + "</div>" +
       '<div class="marca-c">M1M0NEY</div>' +
       (modo === "bio" ? dialC() + '<div class="cerrojo-msg"><b>' + esc(msg || "Desbloquea para ver tus cifras") + "</b></div>" +
         /* 2.4 · 6.6 [M15]: «Desbloquear» y «Usar el PIN» en la zona del pulgar; icono de cara */
-        '<div class="cerrojo-abajo"><button class="btn prim ancho" data-c="bio">' + icono("cara", 18) + "Desbloquear</button>" +
+        '<div class="cerrojo-abajo">' + incog + '<button class="btn prim ancho" data-c="bio">' + icono("cara", 18) + "Desbloquear</button>" +
         '<button class="btn ancho" data-c="usarPin" style="margin-top:10px">Usar el PIN</button></div>' :
         '<div class="k" style="margin-top:20px">Escribe tu PIN</div><div class="puntos-pin' + (mal ? " mal" : "") + '">' + [0, 1, 2, 3, 4, 5].map(function (i) { return "<i" + (i < pin.length ? ' class="on"' : "") + "></i>"; }).join("") + "</div>" +
         '<p class="tiny" style="min-height:18px">' + esc(w ? "Demasiados intentos. Espera " + w + " s" : msg || "") + "</p>" +
         '<div class="teclado pin">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", conf.bio ? "bio" : "", "0", "⌫"].map(function (k) {
           return k ? '<button type="button" data-c="k:' + k + '" aria-label="' + (k === "bio" ? "Face ID o huella" : k === "⌫" ? "Borrar" : k) + '"' + (w ? " disabled" : "") + ">" + (k === "bio" ? icono("cara", 22) : k) + "</button>" : "<span></span>";
-        }).join("") + '</div><button class="textlink" data-c="olvido" style="margin-top:12px">¿Has olvidado el PIN?</button>') + "</div>";
+        }).join("") + '</div>' + incog + '<button class="textlink" data-c="olvido" style="margin-top:12px">¿Has olvidado el PIN?</button>') + "</div>";
     if (w) setTimeout(function () { if (_cerrado && modo === "pin") pintarC(); }, 1000);
   }
   /* Las 120 marcas del dial de la entrada: se encienden mientras Face ID mira */
@@ -99,6 +122,7 @@ function cerrar(opciones) {
   var mirando = function (si) { c.classList.toggle("mirando", !!si); };
   function abrir() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); inertesCerrojo(false);
+    INCOG.on = revelar ? false : incogPref(); pintar();
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);
@@ -151,7 +175,8 @@ function cerrar(opciones) {
     if (!b) { if (modo === "bio" && conf.bio && !enCurso) bio(); return; } /* si el móvil pidió un toque, vale tocar en cualquier sitio */
     var a = b.dataset.c;
     if (a === "bio") return bio();
-    if (a === "usarPin") { modo = "pin"; return pintarC(); }
+    if (a === "usarPin") { modo = "pin"; return pintarC(""); }
+    if (a === "incog") { if (incogPref()) localStorage.removeItem(KEY_INCOG); else localStorage.setItem(KEY_INCOG, "1"); INCOG.on = incogPref(); vibrar("ligero"); return pintarC(ultimoMsg); }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     if (a === "olvido") {
       c.querySelector(".cerrojo-in").insertAdjacentHTML("beforeend", '<div class="olvido panel pad"><b>Sin PIN no hay atajo</b><p>M1M0NEY no tiene servidor ni cuenta, así que nadie puede recuperar tu PIN.</p>' +
@@ -195,6 +220,7 @@ function hojaCerrojo(cambiando) {
       '<div class="fila"><span class="txt"><strong>PIN de 6 cifras</strong><small>Activo</small></span><button type="button" class="btn mini" data-h="cambiarPin">Cambiar</button></div>' +
       '<div class="fila"><span class="txt"><strong>Face ID o huella</strong><small>' + (conf.bio ? "Activo en este móvil" : hayBio ? "Disponible" : "Este navegador no lo ofrece") + "</small></span>" +
       (conf.bio ? '<button type="button" class="btn mini" data-h="quitarBio">Quitar</button>' : hayBio ? '<button type="button" class="btn mini prim" data-h="bio">Activar</button>' : "") + "</div>" +
+      '<div class="fila"><span class="txt"><strong>Modo incógnito</strong><small>' + (incogPref() ? "Encendido" : "Apagado") + " · se enciende o se apaga en la pantalla del cerrojo</small></span></div>" +
       (conf.bio ? '<div class="fila"><span class="txt"><strong>Último Face ID automático</strong><small>' + esc(bioResumen()) + "</small></span></div>" : "") + "</div>" +
       campo("Cerrar tras", selector("minutos", [1, 5, 15, 60].map(function (m) { return { v: m, t: m === 60 ? "1 hora" : m + " min" }; }), conf.minutos || 5), "Sin usar la app. En la multitarea del móvil se ve el cielo, nunca tus cifras.") +
       '<div class="botonera"><button type="button" class="btn" data-h="probar">Cerrar ahora</button><button type="button" class="btn peligro" data-h="quitar">Quitar cerrojo</button></div>';
@@ -204,7 +230,7 @@ function hojaCerrojo(cambiando) {
         if (a === "bio") crearBiometria().then(function (id) { conf.bio = id; cerrojoGuardar(conf); avisar("Face ID o huella activados"); hojaCerrojo(); }, function () { avisar("No se ha podido activar"); });
         if (a === "quitarBio") { delete conf.bio; cerrojoGuardar(conf); hojaCerrojo(); }
         if (a === "cambiarPin") hojaCerrojo(true);
-        if (a === "quitar") { cerrojoGuardar(null); cerrarHoja(); pintar(); avisar("Cerrojo quitado"); }
+        if (a === "quitar") { cerrojoGuardar(null); localStorage.removeItem(KEY_INCOG); INCOG.on = false; cerrarHoja(); pintar(); avisar("Cerrojo quitado"); }
         if (a === "probar") { cerrarHoja(); setTimeout(cerrar, 300); }
       },
       alEnviar: function (v) {

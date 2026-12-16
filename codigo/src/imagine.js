@@ -35,7 +35,7 @@ VISTAS.imagine = function () {
     return { cielo: cielo, html: html, despues: montarCaptura };
   }
   var olv = ideaOlvidada();
-  if (olv) html += '<div class="olvidada panel"><span class="emo">' + esc(olv.emoji || "💡") + '</span><div><div class="k">Idea olvidada</div><p>' + haceTiempo(olv.tocada || olv.creada) + " que no tocas <b>" + esc(olv.titulo) + "</b>. ¿Sigue viva?</p>" +
+  if (olv) html += '<div class="olvidada panel"><span class="emo">' + esc(olv.emoji || "💡") + '</span><div><div class="k">Idea olvidada</div><p>' + haceTiempo(olv.tocada || olv.creada) + " que no tocas <b>" + esc(tituloVisible(olv.titulo)) + "</b>. ¿Sigue viva?</p>" +
     '<div class="botones"><button class="chip" data-a="olvido:viva:' + olv.id + '">Sigue viva</button><button class="chip" data-a="olvido:archivar:' + olv.id + '">Archivar</button><button class="chip" data-a="olvido:objetivo:' + olv.id + '">🎯 Objetivo</button></div></div></div>';
   var filtros = [["todas", "✨", "Todas"]].concat(ETAPAS.slice(0, 3).map(function (e) { return [e[0], e[1], e[3]]; })).concat([["obj", "🎯", "Convertidas"], ["arch", "🗄️", "Archivo"]]);
   html += '<div class="chips scroll">' + filtros.map(function (f) {
@@ -56,7 +56,7 @@ function tarjetaIdea(d, i) {
   var tinte = TINTES_IDEA[d.id.charCodeAt(d.id.length - 1) % TINTES_IDEA.length];
   return '<button type="button" class="idea' + (d.nueva ? " brota" : "") + '" data-a="verIdea:' + d.id + '" style="--i:' + i + (d.archivada ? ";opacity:.6" : "") + '">' +
     (foto ? '<div class="img" style="height:' + fh + 'px"><img' + fotoSrcAttr(foto) + ' alt=""><span>' + esc(d.emoji || "💡") + "</span></div>" : '<div class="img sin" style="height:' + fh + "px;background:" + tinte + '"><span>' + esc(d.emoji || "💡") + "</span></div>") +
-    '<div class="cuerpo"><strong>' + esc(d.titulo) + "</strong>" + (d.nota ? "<small>" + esc(d.nota) + "</small>" : "") +
+    '<div class="cuerpo"><strong>' + esc(tituloVisible(d.titulo)) + "</strong>" + (d.nota ? "<small>" + esc(d.nota) + "</small>" : "") +
     (d.coste || d.tiempo ? '<small class="num cifras">' + esc([d.coste, d.tiempo].filter(Boolean).join(" · ")) + "</small>" : "") +
     '<span class="etapa" style="color:' + (d.archivada ? "rgba(255,255,255,.8)" : col[0]) + ";background:" + (d.archivada ? "rgba(255,255,255,.08)" : col[1]) + '">' + (d.archivada ? "🗄️ Archivada" : e[1] + " " + e[2]) + "</span></div></button>";
 }

@@ -20,6 +20,7 @@ function hudMes(iso) { var p = iso.split("-"); return HUD_M[+p[1] - 1] + " " + p
 function hudNumCopia(c) { return c == null ? "" : (c < 0 ? "-" : "") + (Math.abs(c) / 100).toFixed(2).replace(".", ","); }
 function hudFechaCopia(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
 function hudEje(c, precio) {
+  if (incognito()) return INCOG_MASCARA;
   if (precio) return numES(c / 100, c >= 100000 ? 0 : 2);
   var x = c / 100, a = Math.abs(x);
   if (a >= 1e6) return numES(x / 1e6, 1) + " M";
@@ -356,14 +357,14 @@ function hudDibujar() {
   /* Objetivos: línea dorada con su nombre; «cuándo llegas» con la proyección */
   var enc = "";
   if (c.objetivos && !pr) hudObjetivos(HUD.fuente).forEach(function (o) {
-    var y = G.y(o.meta), nom = esc(o.titulo) + (/€/.test(o.titulo) ? "" : " · " + eur(o.meta)); if (y < G.pt - 2 || y > G.H - G.pb) { enc += '<text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (G.pt + 2) + '">↑ ' + nom + "</text>"; return; }
+    var y = G.y(o.meta), nom = esc(tituloVisible(o.titulo)) + (/€/.test(o.titulo) ? "" : " · " + eur(o.meta)); if (y < G.pt - 2 || y > G.H - G.pb) { enc += '<text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (G.pt + 2) + '">↑ ' + nom + "</text>"; return; }
     enc += '<line class="hud-obj" x1="' + G.pl + '" x2="' + (G.W - G.pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (y - 5).toFixed(1) + '">' + nom + "</text>";
     var ll = d.proy && hudLlegas(o.meta); if (ll && ll.med) { var xc = G.x(ll.med.t), yc = y; enc += hudReticulaSvg("hud-cruce", xc, yc); }
   });
   if (c.logros && !pr) hudLogros(HUD.fuente).forEach(function (o) {
     var t = hudT(o.logrado.fecha); if (t < HUD.win.t0 || t > HUD.win.t1) return; var vv = hudValorEn(t); if (vv == null) return;
     var x = G.x(t), y = G.y(vv);
-    enc += '<g class="hud-logro" data-tip="logro:' + esc(o.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="transparent"/><path d="' + hudEstrella(x, y, 9) + '"/><text x="' + x.toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" text-anchor="' + (x < G.pl + 70 ? "start" : x > G.W - G.pr - 70 ? "end" : "middle") + '">' + esc(o.titulo) + "</text></g>";
+    enc += '<g class="hud-logro" data-tip="logro:' + esc(o.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="transparent"/><path d="' + hudEstrella(x, y, 9) + '"/><text x="' + x.toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" text-anchor="' + (x < G.pl + 70 ? "start" : x > G.W - G.pr - 70 ? "end" : "middle") + '">' + esc(tituloVisible(o.titulo)) + "</text></g>";
   });
   d.compras.forEach(function (cpr, i) {
     if (cpr.t < HUD.win.t0 || cpr.t > HUD.win.t1) return; var vv = hudValorEn(cpr.t); if (vv == null) return;
@@ -545,6 +546,7 @@ function hudTextoCopia() {
   })).join("\n");
 }
 function hudCopiar() {
+  if (incognito()) return hudAviso("En modo incógnito no se copian cifras");
   var txt = hudTextoCopia(), n = txt.split("\n").length - 1;
   var ok = function () { hudAviso("Tabla copiada · " + n + (n === 1 ? " foto" : " fotos")); };
   var plan = function () {
@@ -753,7 +755,7 @@ function hudPintarCab() { /* tras un zoom o mover el mapa: los rangos ya no est�
 function hudTip(el) {
   var a = el.dataset.tip.split(":"), g = HUD.el.querySelector(".hud-graf"), viejo = g.querySelector(".hud-tip"); if (viejo) viejo.remove();
   var txt = "";
-  if (a[0] === "logro") { var o = porId(S.objetivos, a[1]); if (!o) return; txt = "<b>" + esc(o.emoji || "🌟") + " " + esc(o.titulo) + "</b><span>Logrado el " + fecha(o.logrado.fecha) + "</span>" + (o.logrado.valor ? '<span class="hud-cifra">' + eur(o.logrado.valor) + "</span>" : ""); }
+  if (a[0] === "logro") { var o = porId(S.objetivos, a[1]); if (!o) return; txt = "<b>" + esc(o.emoji || "🌟") + " " + esc(tituloVisible(o.titulo)) + "</b><span>Logrado el " + fecha(o.logrado.fecha) + "</span>" + (o.logrado.valor ? '<span class="hud-cifra">' + eur(o.logrado.valor) + "</span>" : ""); }
   else { var c = HUD.d.compras[+a[1]]; if (!c) return; txt = "<b>Compra</b><span>" + fecha(c.fecha) + '</span><span class="hud-cifra">' + eur(c.imp, 2) + "</span>"; }
   var o2 = hudOrigen(g), r = el.getBoundingClientRect(), cx = hudPunto(r.left + r.width / 2, r.top + r.height / 2);
   var x = Math.max(8, Math.min(g.clientWidth - 170, cx.u - o2.u - 80)), y = Math.max(4, cx.v - o2.v - 78);
@@ -1286,7 +1288,9 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
+  var n = [["ojo", "Modo incógnito", "En la pantalla del cerrojo, enciende «Modo incógnito» y entra con las cifras de dinero como ****. Los porcentajes se ven. Se queda como lo dejes. Para verlas, «Ver cifras» bajo tu patrimonio (pide Face ID una vez). La copia y la mudanza salen siempre con las cifras reales."],
+    ["hoja", "Plantas a su tamaño", "En el patio, la altura de cada planta es proporcional a lo que vale: el doble de euros, el doble de alta. El baremo de Ajustes › El patio decide solo si es brote, arbusto o árbol."],
+    ["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
     ["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
     ["hoja", "El Campo, en la rueda", "Arriba a la derecha de Patrimonio, junto a la cifra: la rueda con la planta abre el Campo."],
     ["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],

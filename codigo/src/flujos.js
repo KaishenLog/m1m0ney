@@ -362,7 +362,7 @@ function flujoCorte(soloIds) {
     var objs = S.objetivos.filter(function (o) { return o.clase === "dinero" && !o.logrado && !o.pausa; }), a = {}, cambios = [], rr = 0;
     objs.forEach(function (o) { a[o.id] = progresoObjetivo(S, o).pct; });
     S.cortes.push(corte);
-    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) cambios.push(esc(o.titulo) + ' <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); rr = racha(S); }
+    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) cambios.push(esc(tituloVisible(o.titulo)) + ' <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); rr = racha(S); }
     finally { S.cortes.pop(); }
     var partes = cambios.slice(0, 2); if (rr >= 2) partes.push("racha de " + rr + " meses");
     return partes.length ? "Al guardar: " + partes.join(" · ") : "";
@@ -421,14 +421,14 @@ function flujoCorte(soloIds) {
     if ((F.logros || []).length) h += '<button type="button" class="nota logro-nota" data-f="logro">🌟 <b>' + esc(F.logros[0].titulo) + "</b> ya está logrado. Celebrarlo</button>";
     if (a.vida.length) h += '<div class="panel lista">' + a.vida.map(function (o) {
       var st = F.vida[o.id];
-      return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌱") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + esc(textosObjetivo(o).sub) + "</small></span>" +
+      return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌱") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(textosObjetivo(o).sub) + "</small></span>" +
         (st ? '<span class="tiny">' + (st === "si" ? "✓ en su bitácora" : "este mes no") + "</span>" : '<span class="botones"><button type="button" class="chip" data-f="vida:si:' + o.id + '">Sí</button><button type="button" class="chip" data-f="vida:no:' + o.id + '">Este mes no</button></span>') + "</div>";
     }).join("") + "</div>";
     if (a.mano.length) h += a.mano.map(function (o) {
       var hecho = F.llevo[o.id];
-      return '<div class="fm-llevo"><div class="txt"><strong>¿Cuánto llevas en ' + esc(o.titulo) + "?</strong><small>Ahora: " + eur(llevaManual(o)) + "</small></div>" +
+      return '<div class="fm-llevo"><div class="txt"><strong>¿Cuánto llevas en ' + esc(tituloVisible(o.titulo)) + "?</strong><small>Ahora: " + eur(llevaManual(o)) + "</small></div>" +
         (hecho ? '<span class="tiny">' + (hecho === "igual" ? "✓ igual" : "✓ " + eur(hecho)) + "</span>" :
-          '<input type="text" inputmode="decimal" name="llevo_' + o.id + '" placeholder="' + esc(centTexto(llevaManual(o))) + '" aria-label="Lo que llevas en ' + esc(o.titulo) + '"><button type="button" class="chip" data-f="llevoIgual:' + o.id + '">Igual</button>') + "</div>";
+          '<input type="text" inputmode="decimal" name="llevo_' + o.id + '" placeholder="' + esc(centTexto(llevaManual(o))) + '" aria-label="Lo que llevas en ' + esc(tituloVisible(o.titulo)) + '"><button type="button" class="chip" data-f="llevoIgual:' + o.id + '">Igual</button>') + "</div>";
     }).join("");
     return cab() + '<div class="fm-cuerpo arriba"><div class="paso fm-post">' +
       '<h2 class="flujo-titulo">¿Avanzaste este mes?</h2><p class="tiny" style="margin:0 2px 14px">Un toque por objetivo. «Este mes no» no cuenta en contra.</p>' + h +
@@ -1122,7 +1122,7 @@ function flujoMovimiento(kind, pre) {
     objs.forEach(function (o) { a[o.id] = progresoObjetivo(S, o).pct; });
     var x = construir();
     S.movimientos.push(x); aplicarMovObjetivo(S, x, 1);
-    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) out.push(esc(o.titulo) + ': <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); }
+    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) out.push(esc(tituloVisible(o.titulo)) + ': <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); }
     finally { aplicarMovObjetivo(S, x, -1); S.movimientos.pop(); }
     return out.slice(0, 2).join(" · ");
   }
@@ -1276,7 +1276,7 @@ function flujoMovimiento(kind, pre) {
     });
   }
   function hojaObjetivoMov() {
-    var ob = objetivosPosibles(), fila = function (o, k, on) { return '<button type="button" class="fila" data-h="' + k + ":" + o.id + '"><span class="emo-fila">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong></span>" + (on ? icono("check", 18) : "") + "</button>"; };
+    var ob = objetivosPosibles(), fila = function (o, k, on) { return '<button type="button" class="fila" data-h="' + k + ":" + o.id + '"><span class="emo-fila">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong></span>" + (on ? icono("check", 18) : "") + "</button>"; };
     abrirHoja("¿Para un objetivo?", (ob.para.length ? '<div class="k" style="margin:4px 2px 8px">Sube lo apartado para</div><div class="panel lista">' + ob.para.map(function (o) { return fila(o, "para", M.objetivoId === o.id); }).join("") + "</div>" : "") +
       (ob.sale.length ? '<div class="k" style="margin:14px 2px 8px">Sale de lo apartado para</div><div class="panel lista">' + ob.sale.map(function (o) { return fila(o, "sale", M.objetivoSale === o.id); }).join("") + "</div>" : "") +
       '<button type="button" class="btn ancho" data-h="ninguno" style="margin-top:14px">Ninguno</button>', {

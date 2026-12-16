@@ -703,7 +703,7 @@ VISTAS.inicio = function () {
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + cambio + "</div>" + miniTendencia();
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + cambio + "</div>" + miniTendencia();
 
   var html = "";
   var tareas = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
@@ -724,7 +724,7 @@ VISTAS.inicio = function () {
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
-    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
+    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
       '<span class="der"><span class="num">' + (frac ? tx.p.actual + "/" + tx.p.meta : tx.pct + " %") + '</span><span class="barra fina"><i style="width:' + tx.pct + "%;background:" + c + '"></i></span></span></button>';
   }).join("") + "</div>", '<button class="textlink" data-a="tab:objetivos">Objetivos</button>');
   if (uc) { var r = racha(S); if (r >= 2) html += '<p class="racha ini-racha">' + icono("racha", 16) + '<span><b class="num">' + r + "</b> meses seguidos con tu foto</span></p>"; }
@@ -749,6 +749,8 @@ function miniTendencia() {
     '<div class="mini-txt"><b class="num ' + sgn(dif) + '">' + eurS(dif) + "</b><small>" + (meses >= 11 ? "en un año" : "desde " + mesAnio(cs[0].date)) + "</small></div></div>";
 }
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
+/* 2.9.2 · Con el modo incógnito, un botón bajo la cifra para verlas (pide Face ID una vez) */
+function chipIncognito() { return incognito() ? '<button type="button" class="chip chip-incog" data-a="verCifras">' + icono("ojo", 16) + "Incógnito · Ver cifras</button>" : ""; }
 function cifraPartida(c) {
   var s = eur(c, 2), m = s.match(/^(.*?)(,\d{2})(\s?\S+)$/);
   return m ? m[1] + '<span class="dec">' + m[2] + '</span><span class="mon">' + m[3] + "</span>" : s;
@@ -826,7 +828,7 @@ VISTAS.patrimonio = function () {
   var uc = estadoAlDia(S), t = totales(S, uc), lat = uc ? impuestoLatente(S, uc) : { total: 0 };
   var neto = t.val - lat.total, mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
   var cielo = '<div class="k">Patrimonio · hoy</div>' +
-    '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" +
+    '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" + chipIncognito() +
     (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
     /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
     (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");

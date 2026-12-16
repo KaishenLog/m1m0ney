@@ -245,7 +245,7 @@ function calcGrafico(s, p) {
   return bloque("Año a año", '<div class="panel pad"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Lo que pones y los intereses, año a año">' + ejes + barras + real + "</svg>" +
     '<div class="lab-ley"><span><i class="lab-punto calc-puesto-ley"></i>Lo que pones</span><span><i class="lab-punto calc-int-ley"></i>Intereses</span>' + (p.infl > 0 ? '<span><i class="lab-linea"></i>Total en euros de hoy</span>' : "") + "</div></div>");
 }
-function calcCorto(c) { var e = c / 100; return e >= 1e6 ? (e / 1e6).toFixed(e >= 1e7 ? 0 : 1).replace(".", ",") + " M" : e >= 1e3 ? Math.round(e / 1e3) + " k" : Math.round(e) + ""; }
+function calcCorto(c) { if (incognito()) return INCOG_MASCARA; var e = c / 100; return e >= 1e6 ? (e / 1e6).toFixed(e >= 1e7 ? 0 : 1).replace(".", ",") + " M" : e >= 1e3 ? Math.round(e / 1e3) + " k" : Math.round(e) + ""; }
 function calcTabla(s, p) {
   var a = s.anios.filter(function (x) { return x.m > 0; }); if (!a.length) return "";
   return '<details class="calc-tabla"><summary>Tabla por año (' + a.length + ")</summary><div class=\"panel\"><table class=\"tabla\"><tr><th>Año</th><th class=\"num\">Pones</th><th class=\"num\">Intereses</th><th class=\"num\">Total</th><th class=\"num\">De hoy</th></tr>" +

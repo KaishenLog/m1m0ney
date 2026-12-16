@@ -158,7 +158,7 @@ function filaObjLista(o) {
   }
   var frac = o.clase === "vida" && !o.repite && p.meta, colorBarra = { "en camino": "var(--positivo)", justo: "var(--aviso)", atrasado: "var(--negativo)", vencido: "var(--negativo)" }[p.estado] || c;
   return '<button type="button" class="fila obj-fila" data-a="verObj:' + o.id + '"><span class="obj-mini" style="background:' + rgba(c, 0.2) + '">' + (foto ? "<img" + fotoSrcAttr(foto) + ' alt="">' : esc(o.emoji || "🎯")) + "</span>" +
-    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + "</strong><small>" + esc(linea) + '</small><span class="obj-barra"><i style="width:' + Math.min(100, t.pct) + "%;background:" + colorBarra + '"></i></span></span>' +
+    '<span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + etiquetasObj(o) + "</strong><small>" + esc(linea) + '</small><span class="obj-barra"><i style="width:' + Math.min(100, t.pct) + "%;background:" + colorBarra + '"></i></span></span>' +
     '<span class="der"><span class="num">' + (frac ? p.actual + "/" + p.meta : t.pct + " %") + "</span>" + (p.estado && ESTADO_TXT[p.estado] ? '<span class="chip-estado estado-' + p.estado.replace(" ", "-") + '">' + ESTADO_TXT[p.estado] + "</span>" : "") + "</span></button>";
 }
 function vacioObjetivos() {
@@ -184,8 +184,8 @@ function htmlCard(o, i) {
     '<div class="cab-emoji" style="height:' + z.fh + "px;border-radius:" + z.radi + "px;font-size:" + z.es + "px;background:" + rgba(c, 0.2) + '">' + esc(o.emoji || "🎯") + "</div>";
   var html = '<div class="item card' + (o.logrado && !o.repite ? " logrado" : "") + (o.pausa ? " pausa" : "") + '" data-id="' + o.id + '" data-k="obj" style="--i:' + i + ";left:" + L.x + "px;top:" + L.y + "px;width:" + w + "px;transform:rotate(" + giro(L.rot) + "deg);z-index:" + (L.z || 1) + '">' +
     '<div class="vidrio" style="border-radius:' + z.rad + "px;padding:8px 8px " + z.pb + 'px">' +
-    '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(o.titulo) + '">' + icono("puntos", 16) + "</button>" + cab +
-    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(o.titulo) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
+    '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(tituloVisible(o.titulo)) + '">' + icono("puntos", 16) + "</button>" + cab +
+    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(tituloVisible(o.titulo)) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
   if (w >= 236) html += '<div class="mas-card" style="font-size:' + z.ss + 'px"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + ";box-shadow:0 0 10px " + c + '"></i></span>' +
     (o.porque ? '<p class="porque">«' + esc(o.porque) + "»</p>" : "") + "</div>";
   if (w >= 296) {
@@ -551,7 +551,7 @@ function hojaFormObjetivo(o, borrador) {
           if (practicas.some(Boolean) && !practicas.every(Boolean)) return avisar("No mezcles posiciones de práctica y reales en el mismo objetivo");
           if (!d.repite) for (var q = 0; q < d.fuente.ids.length; q++) {
             var dueno = duenoEntera(S, d.fuente.ids[q], o && o.id), px = porId(S.posiciones, d.fuente.ids[q]);
-            if (dueno && px) return abrirHoja("Ya está entera para otro objetivo", '<p>' + esc(px.name) + " ya es entera para " + esc(dueno.titulo) + ". ¿Apartas una parte?</p>" +
+            if (dueno && px) return abrirHoja("Ya está entera para otro objetivo", '<p>' + esc(px.name) + " ya es entera para " + esc(tituloVisible(dueno.titulo)) + ". ¿Apartas una parte?</p>" +
               '<div class="botonera"><button type="button" class="btn" data-h="__cerrar">Cancelar</button><button type="button" class="btn prim" data-h="apartar">Apartar una parte</button></div>', {
               alAccion: function (a2) { if (a2 === "apartar") { d.fuente = { tipo: "apartados", ids: [], partes: [{ posId: px.id, modo: esParado(S, px) ? "importe" : "porcentaje", valor: null }] }; hojaFormObjetivo(o, d); } } });
           }
@@ -594,7 +594,7 @@ function celebrarLogro(o, antes) {
   vibrar("logro"); sonarMomento("logro");
   var reducir = S.settings.reducirMovimiento || matchMedia("(prefers-reduced-motion: reduce)").matches;
   var html = '<div class="logro"><div class="estrellas">' + (reducir ? "" : Array.from({ length: 18 }, function (_, i) { return '<i style="--a:' + (i * 20) + "deg;--d:" + (60 + (i % 3) * 30) + 'px"></i>'; }).join("")) + "</div>" +
-    '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(o.titulo) + "</h1>" +
+    '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(tituloVisible(o.titulo)) + "</h1>" +
     (o.porque ? '<p class="porque grande">«' + esc(o.porque) + "»</p>" : "") +
     (o.logrado && o.clase === "dinero" ? '<p class="num" style="font-size:22px">' + eur(o.logrado.valor) + "</p>" : "") +
     (o.creado ? '<p class="tiny">Empezaste el ' + fecha(o.creado) + " · " + (function () { var m = Math.max(0, Math.round((fechaDe(hoyISO()) - fechaDe(o.creado.slice(0, 10))) / 2.63e9)); return m < 1 ? "menos de un mes" : m === 1 ? "1 mes" : m + " meses"; })() + "</p>" : "") +
@@ -619,12 +619,12 @@ function vistaProgreso() {
     '<div class="constelacion"><svg viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">' +
     lineas.map(function (e, i) { return i ? '<line x1="' + lineas[i - 1].x + '" y1="' + lineas[i - 1].y + '" x2="' + e.x + '" y2="' + e.y + '"/>' : ""; }).join("") + "</svg>" +
     estrellas.map(function (e, i) { return '<button type="button" class="estrella' + (sel && sel.id === e.o.id ? " on" : "") + '" data-a="estrella:' + e.o.id + '" style="left:' + e.x + "%;top:" + (e.y / 90 * 100) + "%;--i:" + i + '" aria-label="' + esc(e.o.titulo) + '"><i></i></button>'; }).join("") +
-    "</div>" + (sel ? '<div class="sel-estrella"><span class="emo">' + esc(sel.emoji || "🌟") + "</span><div><b>" + esc(sel.titulo) + '</b><small class="num">' + fecha(sel.logrado.fecha) + (sel.clase === "dinero" ? " · " + eur(sel.logrado.valor) : "") + "</small>" + (sel.porque ? '<small class="porque">«' + esc(sel.porque) + "»</small>" : "") + "</div></div>" : "") + "</section>";
+    "</div>" + (sel ? '<div class="sel-estrella"><span class="emo">' + esc(sel.emoji || "🌟") + "</span><div><b>" + esc(tituloVisible(sel.titulo)) + '</b><small class="num">' + fecha(sel.logrado.fecha) + (sel.clase === "dinero" ? " · " + eur(sel.logrado.valor) : "") + "</small>" + (sel.porque ? '<small class="porque">«' + esc(sel.porque) + "»</small>" : "") + "</div></div>" : "") + "</section>";
   html += '<div class="figs tres"><div class="fig"><span class="v num">' + logrados.length + '</span><span class="s">cumplidos</span></div><div class="fig"><span class="v num">' + marcha.length + '</span><span class="s">en marcha</span></div><div class="fig"><span class="v num">' + pausa.length + '</span><span class="s">en pausa</span></div></div>';
   if (marcha.length) html += bloque("En marcha", '<div class="panel lista">' + marcha.map(filaObjetivo).join("") + "</div>");
   if (pausa.length) html += bloque("En pausa", '<div class="panel lista">' + pausa.map(filaObjetivo).join("") + "</div>");
   if (logrados.length) html += bloque("Cumplidos", '<div class="linea-tiempo">' + logrados.map(function (o) {
-    return '<button type="button" class="hito" data-a="verObj:' + o.id + '"><span class="num f">' + mesAnio(o.logrado.fecha) + '</span><span class="emo">' + esc(o.emoji || "🌟") + "</span><span class=\"txt\"><b>" + esc(o.titulo) + "</b>" +
+    return '<button type="button" class="hito" data-a="verObj:' + o.id + '"><span class="num f">' + mesAnio(o.logrado.fecha) + '</span><span class="emo">' + esc(o.emoji || "🌟") + "</span><span class=\"txt\"><b>" + esc(tituloVisible(o.titulo)) + "</b>" +
       (o.clase === "dinero" ? '<small class="num">' + eur(o.logrado.valor) + "</small>" : "") + (o.porque ? '<small class="porque">«' + esc(o.porque) + "»</small>" : "") + "</span></button>";
   }).join("") + "</div>");
   html += '<p class="tiny" style="text-align:center;margin-top:18px">Logrado se queda logrado: si después el mercado baja, el logro no se borra.</p>';
@@ -643,7 +643,7 @@ function etiquetasObj(o) {
 function filaObjetivo(o) {
   var t = textosObjetivo(o), c = colorObj(o);
   return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + "</span>" +
-    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
+    '<span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + etiquetasObj(o) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
 }
 
 /* Ritual de fin de año: los objetivos del año, sin obligación */

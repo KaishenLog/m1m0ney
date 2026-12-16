@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.9.1";
+var APP_VERSION = "2.9.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1026,9 +1026,19 @@ function numES(v, dec) {
   return (neg ? "-" : "") + agrupar3(p[0]) + (dec ? "," + p[1] : "");
 }
 var SIMBOLOS_ANTES = { USD: "$", AUD: "A$", GBP: "£", CAD: "C$" };
+/* 2.9.2 · Modo incógnito (decisión de Joan, 16 dic 2026): se enciende en la pantalla del cerrojo y cada importe de dinero
+   sale como «****». Los porcentajes, las participaciones y las fechas se ven. Solo afecta a la pantalla: la copia, la mudanza
+   y los CSV salen siempre con las cifras reales (sinIncognito). */
+var INCOG = { on: false, pausa: 0 }, INCOG_MASCARA = "****";
+function incognito() { return !!INCOG.on && !INCOG.pausa; }
+function sinIncognito(fn) { INCOG.pausa++; try { return fn(); } finally { INCOG.pausa--; } }
+/* Títulos que escribe Joan («100.000 € de patrimonio», «Viaje de 3.000 €»): en incógnito, el importe también sale como ****. */
+var RE_IMPORTE_TXT = /\d[\d.\u202f]*(?:,\d+)?\s?(?:k|mil|M)?\s?(?:€|euros?\b)/gi;
+function tituloVisible(t) { t = t == null ? "" : String(t); return incognito() ? t.replace(RE_IMPORTE_TXT, INCOG_MASCARA + "\u202f€") : t; }
 /* Céntimos → «1.808,50 €». dec por defecto: 0 para cifras grandes, 2 si se pide. */
 function dinero(cent, moneda, dec) {
   moneda = moneda || "EUR";
+  if (incognito()) return INCOG_MASCARA + "\u202f" + (moneda === "EUR" ? "€" : ((MONEDAS[moneda] || {}).simbolo || moneda));
   var n = numES(deCent(cent), dec == null ? 0 : dec);
   if (moneda === "EUR") return n + "\u202f€";
   return n + "\u202f" + ((MONEDAS[moneda] || {}).simbolo || moneda);

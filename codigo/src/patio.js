@@ -378,7 +378,7 @@ function hojaPatio(error, borrador) {
       '<input type="hidden" name="objetivo" value="' + esc(t.objetivo) + '">') +
     '<p class="tiny pt-calc" data-objetivo="1" data-modo="' + t.modo + '" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
     "</section>" +
-    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Tamaño de cada árbol</strong><small>Según lo que vale hoy cada inversión</small></span></div>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Qué planta es cada inversión</strong><small>Brote, arbusto, árbol o árbol grande según lo que vale. La altura es siempre proporcional a lo que vale</small></span></div>" +
     fila("tam", 0, NT[0], "0", t.tam[0], "€", "Brote: hasta cuántos euros") +
     fila("tam", 1, NT[1], t.tam[0], t.tam[1], "€", "Arbusto: hasta cuántos euros") +
     fila("tam", 2, NT[2], t.tam[1], t.tam[2], "€", "Árbol: hasta cuántos euros") +

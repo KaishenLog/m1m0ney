@@ -1589,3 +1589,15 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .campo-rueda .rc-planta { animation: none; } }
 html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .cielo .cifra-grande { max-width: calc(100% - 64px); }
+
+/* 2.9.2 · Modo incógnito: interruptor en la pantalla del cerrojo y botón para ver las cifras */
+.cerrojo-abajo { max-height: none; }
+.cerrojo-incog { width: 100%; min-height: 56px; margin: 0 0 14px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #fff; text-align: left; cursor: pointer; }
+.cerrojo-incog .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cerrojo-incog .txt b { font: 600 .9375rem/1.25 var(--f-texto); }
+.cerrojo-incog .txt small { font: 500 .8125rem/1.3 var(--f-texto); color: rgba(255,255,255,.72); }
+.cerrojo-incog .pista { flex: none; background: rgba(255,255,255,.25); }
+.cerrojo-incog[aria-checked="true"] { border-color: var(--acento, var(--accent)); }
+.cerrojo-incog:focus-visible { outline: 2px solid var(--acento, var(--accent)); outline-offset: 3px; }
+.teclado.pin + .cerrojo-incog { margin-top: 18px; }
+.chip-incog { margin: 10px 8px 0 0; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font: 500 .875rem var(--f-texto); background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; }

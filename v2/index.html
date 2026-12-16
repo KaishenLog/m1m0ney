@@ -1608,6 +1608,18 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .cielo .cifra-grande { max-width: calc(100% - 64px); }
 
+/* 2.9.2 · Modo incógnito: interruptor en la pantalla del cerrojo y botón para ver las cifras */
+.cerrojo-abajo { max-height: none; }
+.cerrojo-incog { width: 100%; min-height: 56px; margin: 0 0 14px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #fff; text-align: left; cursor: pointer; }
+.cerrojo-incog .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cerrojo-incog .txt b { font: 600 .9375rem/1.25 var(--f-texto); }
+.cerrojo-incog .txt small { font: 500 .8125rem/1.3 var(--f-texto); color: rgba(255,255,255,.72); }
+.cerrojo-incog .pista { flex: none; background: rgba(255,255,255,.25); }
+.cerrojo-incog[aria-checked="true"] { border-color: var(--acento, var(--accent)); }
+.cerrojo-incog:focus-visible { outline: 2px solid var(--acento, var(--accent)); outline-offset: 3px; }
+.teclado.pin + .cerrojo-incog { margin-top: 18px; }
+.chip-incog { margin: 10px 8px 0 0; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font: 500 .875rem var(--f-texto); background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -1635,7 +1647,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.9.1";
+var APP_VERSION = "2.9.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2654,9 +2666,19 @@ function numES(v, dec) {
   return (neg ? "-" : "") + agrupar3(p[0]) + (dec ? "," + p[1] : "");
 }
 var SIMBOLOS_ANTES = { USD: "$", AUD: "A$", GBP: "£", CAD: "C$" };
+/* 2.9.2 · Modo incógnito (decisión de Joan, 16 dic 2026): se enciende en la pantalla del cerrojo y cada importe de dinero
+   sale como «****». Los porcentajes, las participaciones y las fechas se ven. Solo afecta a la pantalla: la copia, la mudanza
+   y los CSV salen siempre con las cifras reales (sinIncognito). */
+var INCOG = { on: false, pausa: 0 }, INCOG_MASCARA = "****";
+function incognito() { return !!INCOG.on && !INCOG.pausa; }
+function sinIncognito(fn) { INCOG.pausa++; try { return fn(); } finally { INCOG.pausa--; } }
+/* Títulos que escribe Joan («100.000 € de patrimonio», «Viaje de 3.000 €»): en incógnito, el importe también sale como ****. */
+var RE_IMPORTE_TXT = /\d[\d.\u202f]*(?:,\d+)?\s?(?:k|mil|M)?\s?(?:€|euros?\b)/gi;
+function tituloVisible(t) { t = t == null ? "" : String(t); return incognito() ? t.replace(RE_IMPORTE_TXT, INCOG_MASCARA + "\u202f€") : t; }
 /* Céntimos → «1.808,50 €». dec por defecto: 0 para cifras grandes, 2 si se pide. */
 function dinero(cent, moneda, dec) {
   moneda = moneda || "EUR";
+  if (incognito()) return INCOG_MASCARA + "\u202f" + (moneda === "EUR" ? "€" : ((MONEDAS[moneda] || {}).simbolo || moneda));
   var n = numES(deCent(cent), dec == null ? 0 : dec);
   if (moneda === "EUR") return n + "\u202f€";
   return n + "\u202f" + ((MONEDAS[moneda] || {}).simbolo || moneda);
@@ -3339,7 +3361,7 @@ function leemeTexto(S, conFotos) {
   return [
     MARCA_COPIA + " · copia del " + fechaLarga(hoyISO()),
     "",
-    "Patrimonio en el último corte: " + dinero(t.val, S.settings.base, 2),
+    "Patrimonio en el último corte: " + sinIncognito(function () { return dinero(t.val, S.settings.base, 2); }),
     S.posiciones.length + " posiciones, " + S.cortes.length + " cortes, " + S.movimientos.length + " movimientos, " + S.ingresos.length + " ingresos.",
     conFotos ? "Incluye las fotos (carpeta fotos)." : "Copia ligera: sin fotos.",
     "",
@@ -4490,7 +4512,7 @@ VISTAS.inicio = function () {
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + cambio + "</div>" + miniTendencia();
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + cambio + "</div>" + miniTendencia();
 
   var html = "";
   var tareas = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
@@ -4511,7 +4533,7 @@ VISTAS.inicio = function () {
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
-    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
+    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
       '<span class="der"><span class="num">' + (frac ? tx.p.actual + "/" + tx.p.meta : tx.pct + " %") + '</span><span class="barra fina"><i style="width:' + tx.pct + "%;background:" + c + '"></i></span></span></button>';
   }).join("") + "</div>", '<button class="textlink" data-a="tab:objetivos">Objetivos</button>');
   if (uc) { var r = racha(S); if (r >= 2) html += '<p class="racha ini-racha">' + icono("racha", 16) + '<span><b class="num">' + r + "</b> meses seguidos con tu foto</span></p>"; }
@@ -4536,6 +4558,8 @@ function miniTendencia() {
     '<div class="mini-txt"><b class="num ' + sgn(dif) + '">' + eurS(dif) + "</b><small>" + (meses >= 11 ? "en un año" : "desde " + mesAnio(cs[0].date)) + "</small></div></div>";
 }
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
+/* 2.9.2 · Con el modo incógnito, un botón bajo la cifra para verlas (pide Face ID una vez) */
+function chipIncognito() { return incognito() ? '<button type="button" class="chip chip-incog" data-a="verCifras">' + icono("ojo", 16) + "Incógnito · Ver cifras</button>" : ""; }
 function cifraPartida(c) {
   var s = eur(c, 2), m = s.match(/^(.*?)(,\d{2})(\s?\S+)$/);
   return m ? m[1] + '<span class="dec">' + m[2] + '</span><span class="mon">' + m[3] + "</span>" : s;
@@ -4613,7 +4637,7 @@ VISTAS.patrimonio = function () {
   var uc = estadoAlDia(S), t = totales(S, uc), lat = uc ? impuestoLatente(S, uc) : { total: 0 };
   var neto = t.val - lat.total, mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
   var cielo = '<div class="k">Patrimonio · hoy</div>' +
-    '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" +
+    '<button type="button" class="cifra-grande" data-a="otrasMonedas" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver en otras monedas">' + cifraPartida(mostrado) + "</button>" + chipIncognito() +
     (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
     /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
     (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
@@ -6172,7 +6196,7 @@ function filaObjLista(o) {
   }
   var frac = o.clase === "vida" && !o.repite && p.meta, colorBarra = { "en camino": "var(--positivo)", justo: "var(--aviso)", atrasado: "var(--negativo)", vencido: "var(--negativo)" }[p.estado] || c;
   return '<button type="button" class="fila obj-fila" data-a="verObj:' + o.id + '"><span class="obj-mini" style="background:' + rgba(c, 0.2) + '">' + (foto ? "<img" + fotoSrcAttr(foto) + ' alt="">' : esc(o.emoji || "🎯")) + "</span>" +
-    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + "</strong><small>" + esc(linea) + '</small><span class="obj-barra"><i style="width:' + Math.min(100, t.pct) + "%;background:" + colorBarra + '"></i></span></span>' +
+    '<span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + etiquetasObj(o) + "</strong><small>" + esc(linea) + '</small><span class="obj-barra"><i style="width:' + Math.min(100, t.pct) + "%;background:" + colorBarra + '"></i></span></span>' +
     '<span class="der"><span class="num">' + (frac ? p.actual + "/" + p.meta : t.pct + " %") + "</span>" + (p.estado && ESTADO_TXT[p.estado] ? '<span class="chip-estado estado-' + p.estado.replace(" ", "-") + '">' + ESTADO_TXT[p.estado] + "</span>" : "") + "</span></button>";
 }
 function vacioObjetivos() {
@@ -6198,8 +6222,8 @@ function htmlCard(o, i) {
     '<div class="cab-emoji" style="height:' + z.fh + "px;border-radius:" + z.radi + "px;font-size:" + z.es + "px;background:" + rgba(c, 0.2) + '">' + esc(o.emoji || "🎯") + "</div>";
   var html = '<div class="item card' + (o.logrado && !o.repite ? " logrado" : "") + (o.pausa ? " pausa" : "") + '" data-id="' + o.id + '" data-k="obj" style="--i:' + i + ";left:" + L.x + "px;top:" + L.y + "px;width:" + w + "px;transform:rotate(" + giro(L.rot) + "deg);z-index:" + (L.z || 1) + '">' +
     '<div class="vidrio" style="border-radius:' + z.rad + "px;padding:8px 8px " + z.pb + 'px">' +
-    '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(o.titulo) + '">' + icono("puntos", 16) + "</button>" + cab +
-    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(o.titulo) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
+    '<button type="button" class="puntos" data-menu="' + o.id + '" aria-label="Opciones de ' + esc(tituloVisible(o.titulo)) + '">' + icono("puntos", 16) + "</button>" + cab +
+    '<div class="fila-card">' + anilloObj(t.pct, c, z.rs) + '<div class="txt"><strong style="font-size:' + z.ts + 'px">' + esc(tituloVisible(o.titulo)) + '</strong>' + (etiquetasObj(o) ? '<span class="etq-card">' + etiquetasObj(o) + "</span>" : "") + '<small style="font-size:' + z.ss + 'px">' + esc(t.sub) + "</small></div></div>";
   if (w >= 236) html += '<div class="mas-card" style="font-size:' + z.ss + 'px"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + ";box-shadow:0 0 10px " + c + '"></i></span>' +
     (o.porque ? '<p class="porque">«' + esc(o.porque) + "»</p>" : "") + "</div>";
   if (w >= 296) {
@@ -6565,7 +6589,7 @@ function hojaFormObjetivo(o, borrador) {
           if (practicas.some(Boolean) && !practicas.every(Boolean)) return avisar("No mezcles posiciones de práctica y reales en el mismo objetivo");
           if (!d.repite) for (var q = 0; q < d.fuente.ids.length; q++) {
             var dueno = duenoEntera(S, d.fuente.ids[q], o && o.id), px = porId(S.posiciones, d.fuente.ids[q]);
-            if (dueno && px) return abrirHoja("Ya está entera para otro objetivo", '<p>' + esc(px.name) + " ya es entera para " + esc(dueno.titulo) + ". ¿Apartas una parte?</p>" +
+            if (dueno && px) return abrirHoja("Ya está entera para otro objetivo", '<p>' + esc(px.name) + " ya es entera para " + esc(tituloVisible(dueno.titulo)) + ". ¿Apartas una parte?</p>" +
               '<div class="botonera"><button type="button" class="btn" data-h="__cerrar">Cancelar</button><button type="button" class="btn prim" data-h="apartar">Apartar una parte</button></div>', {
               alAccion: function (a2) { if (a2 === "apartar") { d.fuente = { tipo: "apartados", ids: [], partes: [{ posId: px.id, modo: esParado(S, px) ? "importe" : "porcentaje", valor: null }] }; hojaFormObjetivo(o, d); } } });
           }
@@ -6608,7 +6632,7 @@ function celebrarLogro(o, antes) {
   vibrar("logro"); sonarMomento("logro");
   var reducir = S.settings.reducirMovimiento || matchMedia("(prefers-reduced-motion: reduce)").matches;
   var html = '<div class="logro"><div class="estrellas">' + (reducir ? "" : Array.from({ length: 18 }, function (_, i) { return '<i style="--a:' + (i * 20) + "deg;--d:" + (60 + (i % 3) * 30) + 'px"></i>'; }).join("")) + "</div>" +
-    '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(o.titulo) + "</h1>" +
+    '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(tituloVisible(o.titulo)) + "</h1>" +
     (o.porque ? '<p class="porque grande">«' + esc(o.porque) + "»</p>" : "") +
     (o.logrado && o.clase === "dinero" ? '<p class="num" style="font-size:22px">' + eur(o.logrado.valor) + "</p>" : "") +
     (o.creado ? '<p class="tiny">Empezaste el ' + fecha(o.creado) + " · " + (function () { var m = Math.max(0, Math.round((fechaDe(hoyISO()) - fechaDe(o.creado.slice(0, 10))) / 2.63e9)); return m < 1 ? "menos de un mes" : m === 1 ? "1 mes" : m + " meses"; })() + "</p>" : "") +
@@ -6633,12 +6657,12 @@ function vistaProgreso() {
     '<div class="constelacion"><svg viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">' +
     lineas.map(function (e, i) { return i ? '<line x1="' + lineas[i - 1].x + '" y1="' + lineas[i - 1].y + '" x2="' + e.x + '" y2="' + e.y + '"/>' : ""; }).join("") + "</svg>" +
     estrellas.map(function (e, i) { return '<button type="button" class="estrella' + (sel && sel.id === e.o.id ? " on" : "") + '" data-a="estrella:' + e.o.id + '" style="left:' + e.x + "%;top:" + (e.y / 90 * 100) + "%;--i:" + i + '" aria-label="' + esc(e.o.titulo) + '"><i></i></button>'; }).join("") +
-    "</div>" + (sel ? '<div class="sel-estrella"><span class="emo">' + esc(sel.emoji || "🌟") + "</span><div><b>" + esc(sel.titulo) + '</b><small class="num">' + fecha(sel.logrado.fecha) + (sel.clase === "dinero" ? " · " + eur(sel.logrado.valor) : "") + "</small>" + (sel.porque ? '<small class="porque">«' + esc(sel.porque) + "»</small>" : "") + "</div></div>" : "") + "</section>";
+    "</div>" + (sel ? '<div class="sel-estrella"><span class="emo">' + esc(sel.emoji || "🌟") + "</span><div><b>" + esc(tituloVisible(sel.titulo)) + '</b><small class="num">' + fecha(sel.logrado.fecha) + (sel.clase === "dinero" ? " · " + eur(sel.logrado.valor) : "") + "</small>" + (sel.porque ? '<small class="porque">«' + esc(sel.porque) + "»</small>" : "") + "</div></div>" : "") + "</section>";
   html += '<div class="figs tres"><div class="fig"><span class="v num">' + logrados.length + '</span><span class="s">cumplidos</span></div><div class="fig"><span class="v num">' + marcha.length + '</span><span class="s">en marcha</span></div><div class="fig"><span class="v num">' + pausa.length + '</span><span class="s">en pausa</span></div></div>';
   if (marcha.length) html += bloque("En marcha", '<div class="panel lista">' + marcha.map(filaObjetivo).join("") + "</div>");
   if (pausa.length) html += bloque("En pausa", '<div class="panel lista">' + pausa.map(filaObjetivo).join("") + "</div>");
   if (logrados.length) html += bloque("Cumplidos", '<div class="linea-tiempo">' + logrados.map(function (o) {
-    return '<button type="button" class="hito" data-a="verObj:' + o.id + '"><span class="num f">' + mesAnio(o.logrado.fecha) + '</span><span class="emo">' + esc(o.emoji || "🌟") + "</span><span class=\"txt\"><b>" + esc(o.titulo) + "</b>" +
+    return '<button type="button" class="hito" data-a="verObj:' + o.id + '"><span class="num f">' + mesAnio(o.logrado.fecha) + '</span><span class="emo">' + esc(o.emoji || "🌟") + "</span><span class=\"txt\"><b>" + esc(tituloVisible(o.titulo)) + "</b>" +
       (o.clase === "dinero" ? '<small class="num">' + eur(o.logrado.valor) + "</small>" : "") + (o.porque ? '<small class="porque">«' + esc(o.porque) + "»</small>" : "") + "</span></button>";
   }).join("") + "</div>");
   html += '<p class="tiny" style="text-align:center;margin-top:18px">Logrado se queda logrado: si después el mercado baja, el logro no se borra.</p>';
@@ -6657,7 +6681,7 @@ function etiquetasObj(o) {
 function filaObjetivo(o) {
   var t = textosObjetivo(o), c = colorObj(o);
   return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + "</span>" +
-    '<span class="txt"><strong>' + esc(o.titulo) + etiquetasObj(o) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
+    '<span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + etiquetasObj(o) + (t.estado && t.estado !== "logrado" && t.estado !== "hecho" ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</strong><small>" + esc(t.sub) + "</small><small class=\"ritmo-f\" style=\"color:" + c + '">' + esc(t.ritmo) + "</small></span>" + anilloObj(t.pct, c, 40, "sin-anim") + "</button>";
 }
 
 /* Ritual de fin de año: los objetivos del año, sin obligación */
@@ -6731,7 +6755,7 @@ VISTAS.imagine = function () {
     return { cielo: cielo, html: html, despues: montarCaptura };
   }
   var olv = ideaOlvidada();
-  if (olv) html += '<div class="olvidada panel"><span class="emo">' + esc(olv.emoji || "💡") + '</span><div><div class="k">Idea olvidada</div><p>' + haceTiempo(olv.tocada || olv.creada) + " que no tocas <b>" + esc(olv.titulo) + "</b>. ¿Sigue viva?</p>" +
+  if (olv) html += '<div class="olvidada panel"><span class="emo">' + esc(olv.emoji || "💡") + '</span><div><div class="k">Idea olvidada</div><p>' + haceTiempo(olv.tocada || olv.creada) + " que no tocas <b>" + esc(tituloVisible(olv.titulo)) + "</b>. ¿Sigue viva?</p>" +
     '<div class="botones"><button class="chip" data-a="olvido:viva:' + olv.id + '">Sigue viva</button><button class="chip" data-a="olvido:archivar:' + olv.id + '">Archivar</button><button class="chip" data-a="olvido:objetivo:' + olv.id + '">🎯 Objetivo</button></div></div></div>';
   var filtros = [["todas", "✨", "Todas"]].concat(ETAPAS.slice(0, 3).map(function (e) { return [e[0], e[1], e[3]]; })).concat([["obj", "🎯", "Convertidas"], ["arch", "🗄️", "Archivo"]]);
   html += '<div class="chips scroll">' + filtros.map(function (f) {
@@ -6752,7 +6776,7 @@ function tarjetaIdea(d, i) {
   var tinte = TINTES_IDEA[d.id.charCodeAt(d.id.length - 1) % TINTES_IDEA.length];
   return '<button type="button" class="idea' + (d.nueva ? " brota" : "") + '" data-a="verIdea:' + d.id + '" style="--i:' + i + (d.archivada ? ";opacity:.6" : "") + '">' +
     (foto ? '<div class="img" style="height:' + fh + 'px"><img' + fotoSrcAttr(foto) + ' alt=""><span>' + esc(d.emoji || "💡") + "</span></div>" : '<div class="img sin" style="height:' + fh + "px;background:" + tinte + '"><span>' + esc(d.emoji || "💡") + "</span></div>") +
-    '<div class="cuerpo"><strong>' + esc(d.titulo) + "</strong>" + (d.nota ? "<small>" + esc(d.nota) + "</small>" : "") +
+    '<div class="cuerpo"><strong>' + esc(tituloVisible(d.titulo)) + "</strong>" + (d.nota ? "<small>" + esc(d.nota) + "</small>" : "") +
     (d.coste || d.tiempo ? '<small class="num cifras">' + esc([d.coste, d.tiempo].filter(Boolean).join(" · ")) + "</small>" : "") +
     '<span class="etapa" style="color:' + (d.archivada ? "rgba(255,255,255,.8)" : col[0]) + ";background:" + (d.archivada ? "rgba(255,255,255,.08)" : col[1]) + '">' + (d.archivada ? "🗄️ Archivada" : e[1] + " " + e[2]) + "</span></div></button>";
 }
@@ -7168,7 +7192,7 @@ function hojaTuAnio(y) {
       trozo("Fotos", R.fotos + " de 12", R.fotos >= 12 ? "todos los meses" : "meses con foto") +
     "</div>";
   if (R.logrados.length) cuerpo += '<div class="k" style="margin:18px 2px 8px">Lo que lograste</div><div class="panel lista">' + R.logrados.map(function (o) {
-    return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌟") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " · " + eur(o.logrado.valor) : "") + "</small></span></div>";
+    return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌟") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + fecha(o.logrado.fecha) + (o.clase === "dinero" ? " · " + eur(o.logrado.valor) : "") + "</small></span></div>";
   }).join("") + "</div>";
   if (R.vida) cuerpo += '<p class="tiny" style="text-align:center;margin-top:12px">Marcaste ' + R.vida + (R.vida === 1 ? " vez" : " veces") + " tus objetivos de vida.</p>";
   if (R.ventas.ventas.length) cuerpo += '<div class="nota" style="margin-top:14px">Vendiste con <b class="num ' + sgn(R.ventas.ganancia) + '">' + eurS(R.ventas.ganancia) + "</b> de ganancia. Hacienda estimada: <b class=\"num\">" + eur(R.ventas.impuesto) + '</b>.<div style="margin-top:8px"><button type="button" class="btn mini" data-h="decl">Ver tu declaración de ' + esc(R.anio) + "</button></div></div>";
@@ -7216,6 +7240,7 @@ function hudMes(iso) { var p = iso.split("-"); return HUD_M[+p[1] - 1] + " " + p
 function hudNumCopia(c) { return c == null ? "" : (c < 0 ? "-" : "") + (Math.abs(c) / 100).toFixed(2).replace(".", ","); }
 function hudFechaCopia(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
 function hudEje(c, precio) {
+  if (incognito()) return INCOG_MASCARA;
   if (precio) return numES(c / 100, c >= 100000 ? 0 : 2);
   var x = c / 100, a = Math.abs(x);
   if (a >= 1e6) return numES(x / 1e6, 1) + " M";
@@ -7552,14 +7577,14 @@ function hudDibujar() {
   /* Objetivos: línea dorada con su nombre; «cuándo llegas» con la proyección */
   var enc = "";
   if (c.objetivos && !pr) hudObjetivos(HUD.fuente).forEach(function (o) {
-    var y = G.y(o.meta), nom = esc(o.titulo) + (/€/.test(o.titulo) ? "" : " · " + eur(o.meta)); if (y < G.pt - 2 || y > G.H - G.pb) { enc += '<text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (G.pt + 2) + '">↑ ' + nom + "</text>"; return; }
+    var y = G.y(o.meta), nom = esc(tituloVisible(o.titulo)) + (/€/.test(o.titulo) ? "" : " · " + eur(o.meta)); if (y < G.pt - 2 || y > G.H - G.pb) { enc += '<text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (G.pt + 2) + '">↑ ' + nom + "</text>"; return; }
     enc += '<line class="hud-obj" x1="' + G.pl + '" x2="' + (G.W - G.pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text class="hud-obj-et" x="' + (G.pl + 4) + '" y="' + (y - 5).toFixed(1) + '">' + nom + "</text>";
     var ll = d.proy && hudLlegas(o.meta); if (ll && ll.med) { var xc = G.x(ll.med.t), yc = y; enc += hudReticulaSvg("hud-cruce", xc, yc); }
   });
   if (c.logros && !pr) hudLogros(HUD.fuente).forEach(function (o) {
     var t = hudT(o.logrado.fecha); if (t < HUD.win.t0 || t > HUD.win.t1) return; var vv = hudValorEn(t); if (vv == null) return;
     var x = G.x(t), y = G.y(vv);
-    enc += '<g class="hud-logro" data-tip="logro:' + esc(o.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="transparent"/><path d="' + hudEstrella(x, y, 9) + '"/><text x="' + x.toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" text-anchor="' + (x < G.pl + 70 ? "start" : x > G.W - G.pr - 70 ? "end" : "middle") + '">' + esc(o.titulo) + "</text></g>";
+    enc += '<g class="hud-logro" data-tip="logro:' + esc(o.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="transparent"/><path d="' + hudEstrella(x, y, 9) + '"/><text x="' + x.toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" text-anchor="' + (x < G.pl + 70 ? "start" : x > G.W - G.pr - 70 ? "end" : "middle") + '">' + esc(tituloVisible(o.titulo)) + "</text></g>";
   });
   d.compras.forEach(function (cpr, i) {
     if (cpr.t < HUD.win.t0 || cpr.t > HUD.win.t1) return; var vv = hudValorEn(cpr.t); if (vv == null) return;
@@ -7741,6 +7766,7 @@ function hudTextoCopia() {
   })).join("\n");
 }
 function hudCopiar() {
+  if (incognito()) return hudAviso("En modo incógnito no se copian cifras");
   var txt = hudTextoCopia(), n = txt.split("\n").length - 1;
   var ok = function () { hudAviso("Tabla copiada · " + n + (n === 1 ? " foto" : " fotos")); };
   var plan = function () {
@@ -7949,7 +7975,7 @@ function hudPintarCab() { /* tras un zoom o mover el mapa: los rangos ya no est�
 function hudTip(el) {
   var a = el.dataset.tip.split(":"), g = HUD.el.querySelector(".hud-graf"), viejo = g.querySelector(".hud-tip"); if (viejo) viejo.remove();
   var txt = "";
-  if (a[0] === "logro") { var o = porId(S.objetivos, a[1]); if (!o) return; txt = "<b>" + esc(o.emoji || "🌟") + " " + esc(o.titulo) + "</b><span>Logrado el " + fecha(o.logrado.fecha) + "</span>" + (o.logrado.valor ? '<span class="hud-cifra">' + eur(o.logrado.valor) + "</span>" : ""); }
+  if (a[0] === "logro") { var o = porId(S.objetivos, a[1]); if (!o) return; txt = "<b>" + esc(o.emoji || "🌟") + " " + esc(tituloVisible(o.titulo)) + "</b><span>Logrado el " + fecha(o.logrado.fecha) + "</span>" + (o.logrado.valor ? '<span class="hud-cifra">' + eur(o.logrado.valor) + "</span>" : ""); }
   else { var c = HUD.d.compras[+a[1]]; if (!c) return; txt = "<b>Compra</b><span>" + fecha(c.fecha) + '</span><span class="hud-cifra">' + eur(c.imp, 2) + "</span>"; }
   var o2 = hudOrigen(g), r = el.getBoundingClientRect(), cx = hudPunto(r.left + r.width / 2, r.top + r.height / 2);
   var x = Math.max(8, Math.min(g.clientWidth - 170, cx.u - o2.u - 80)), y = Math.max(4, cx.v - o2.v - 78);
@@ -8482,7 +8508,9 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
+  var n = [["ojo", "Modo incógnito", "En la pantalla del cerrojo, enciende «Modo incógnito» y entra con las cifras de dinero como ****. Los porcentajes se ven. Se queda como lo dejes. Para verlas, «Ver cifras» bajo tu patrimonio (pide Face ID una vez). La copia y la mudanza salen siempre con las cifras reales."],
+    ["hoja", "Plantas a su tamaño", "En el patio, la altura de cada planta es proporcional a lo que vale: el doble de euros, el doble de alta. El baremo de Ajustes › El patio decide solo si es brote, arbusto o árbol."],
+    ["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
     ["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
     ["hoja", "El Campo, en la rueda", "Arriba a la derecha de Patrimonio, junto a la cifra: la rueda con la planta abre el Campo."],
     ["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],
@@ -9172,11 +9200,33 @@ function inertesCerrojo(si) {
   if (!si && typeof PATIO !== "undefined" && PATIO && !PATIO.op.cerrojo) PATIO.inertes.forEach(function (x) { x.inert = true; });
 }
 
+/* ---------- Modo incógnito (2.9.2) ----------
+   Se enciende o se apaga en la pantalla del cerrojo y se queda como lo dejaste. Vive en su propia clave, en este móvil:
+   no viaja en copias ni mudanzas, igual que el cerrojo. Ver las cifras desde dentro pide Face ID (o el PIN) una vez. */
+var KEY_INCOG = "m1m0ney2.incognito";
+function incogPref() { return localStorage.getItem(KEY_INCOG) === "1"; }
+function incogBoton() {
+  var on = incogPref();
+  return '<button type="button" class="interruptor cerrojo-incog" data-c="incog" role="switch" aria-checked="' + on + '">' + icono("ojo", 20) +
+    '<span class="txt"><b>Modo incógnito</b><small>' + (on ? "Las cifras de dinero saldrán como ****" : "Entrar sin enseñar las cifras de dinero") + '</small></span><i class="pista"></i></button>';
+}
+function revelarCifras() {
+  var conf = cerrojoConf();
+  if (!conf) { INCOG.on = false; return pintar(); }
+  if (!conf.bio) return cerrar({ revelar: true });
+  pedirBiometria(conf.bio).then(function () { INCOG.on = false; pintar(); avisar("Cifras a la vista hasta que se cierre la app"); },
+    function () { avisar("No se ha reconocido. Prueba otra vez"); });
+}
+ACC_EXTRA.verCifras = revelarCifras;
+INCOG.on = !!cerrojoConf() && incogPref();
+
 /* ---------- Pantalla de cerrojo ---------- */
 
 function cerrar(opciones) {
   var conf = cerrojoConf(); if (!conf || _cerrado) return;
   _cerrado = true;
+  var revelar = !!(opciones && opciones.revelar), ultimoMsg = "";
+  if (!revelar) INCOG.on = incogPref();
   var c = document.getElementById("cerrojo") || document.createElement("div");
   c.id = "cerrojo"; c.setAttribute("role", "dialog"); c.setAttribute("aria-modal", "true"); c.setAttribute("aria-label", "App cerrada");
   document.body.appendChild(c);
@@ -9184,18 +9234,19 @@ function cerrar(opciones) {
   var pin = "", modo = conf.bio ? "bio" : "pin";
   function espera() { var h = Number(localStorage.getItem("m1m0ney2.cerrojoEspera") || 0); return Math.max(0, Math.ceil((h - Date.now()) / 1000)); }
   function pintarC(msg, mal) {
-    var f = franja(), w = espera();
+    ultimoMsg = msg || "";
+    var f = franja(), w = espera(), incog = revelar ? "" : incogBoton();
     c.innerHTML = '<div class="cerrojo-in"><div class="k">' + fechaLarga(hoyISO()) + '</div><div class="hola">' + f.saludo + (S && S.settings.nombre ? ", " + esc(S.settings.nombre) : "") + "</div>" +
       '<div class="marca-c">M1M0NEY</div>' +
       (modo === "bio" ? dialC() + '<div class="cerrojo-msg"><b>' + esc(msg || "Desbloquea para ver tus cifras") + "</b></div>" +
         /* 2.4 · 6.6 [M15]: «Desbloquear» y «Usar el PIN» en la zona del pulgar; icono de cara */
-        '<div class="cerrojo-abajo"><button class="btn prim ancho" data-c="bio">' + icono("cara", 18) + "Desbloquear</button>" +
+        '<div class="cerrojo-abajo">' + incog + '<button class="btn prim ancho" data-c="bio">' + icono("cara", 18) + "Desbloquear</button>" +
         '<button class="btn ancho" data-c="usarPin" style="margin-top:10px">Usar el PIN</button></div>' :
         '<div class="k" style="margin-top:20px">Escribe tu PIN</div><div class="puntos-pin' + (mal ? " mal" : "") + '">' + [0, 1, 2, 3, 4, 5].map(function (i) { return "<i" + (i < pin.length ? ' class="on"' : "") + "></i>"; }).join("") + "</div>" +
         '<p class="tiny" style="min-height:18px">' + esc(w ? "Demasiados intentos. Espera " + w + " s" : msg || "") + "</p>" +
         '<div class="teclado pin">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", conf.bio ? "bio" : "", "0", "⌫"].map(function (k) {
           return k ? '<button type="button" data-c="k:' + k + '" aria-label="' + (k === "bio" ? "Face ID o huella" : k === "⌫" ? "Borrar" : k) + '"' + (w ? " disabled" : "") + ">" + (k === "bio" ? icono("cara", 22) : k) + "</button>" : "<span></span>";
-        }).join("") + '</div><button class="textlink" data-c="olvido" style="margin-top:12px">¿Has olvidado el PIN?</button>') + "</div>";
+        }).join("") + '</div>' + incog + '<button class="textlink" data-c="olvido" style="margin-top:12px">¿Has olvidado el PIN?</button>') + "</div>";
     if (w) setTimeout(function () { if (_cerrado && modo === "pin") pintarC(); }, 1000);
   }
   /* Las 120 marcas del dial de la entrada: se encienden mientras Face ID mira */
@@ -9207,6 +9258,7 @@ function cerrar(opciones) {
   var mirando = function (si) { c.classList.toggle("mirando", !!si); };
   function abrir() {
     _cerrado = false; localStorage.removeItem("m1m0ney2.cerrojoFallos"); inertesCerrojo(false);
+    INCOG.on = revelar ? false : incogPref(); pintar();
     c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 400);
     document.body.classList.remove("tapado", "en-cine");
     setTimeout(cineTrasAbrir, 420);
@@ -9259,7 +9311,8 @@ function cerrar(opciones) {
     if (!b) { if (modo === "bio" && conf.bio && !enCurso) bio(); return; } /* si el móvil pidió un toque, vale tocar en cualquier sitio */
     var a = b.dataset.c;
     if (a === "bio") return bio();
-    if (a === "usarPin") { modo = "pin"; return pintarC(); }
+    if (a === "usarPin") { modo = "pin"; return pintarC(""); }
+    if (a === "incog") { if (incogPref()) localStorage.removeItem(KEY_INCOG); else localStorage.setItem(KEY_INCOG, "1"); INCOG.on = incogPref(); vibrar("ligero"); return pintarC(ultimoMsg); }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     if (a === "olvido") {
       c.querySelector(".cerrojo-in").insertAdjacentHTML("beforeend", '<div class="olvido panel pad"><b>Sin PIN no hay atajo</b><p>M1M0NEY no tiene servidor ni cuenta, así que nadie puede recuperar tu PIN.</p>' +
@@ -9303,6 +9356,7 @@ function hojaCerrojo(cambiando) {
       '<div class="fila"><span class="txt"><strong>PIN de 6 cifras</strong><small>Activo</small></span><button type="button" class="btn mini" data-h="cambiarPin">Cambiar</button></div>' +
       '<div class="fila"><span class="txt"><strong>Face ID o huella</strong><small>' + (conf.bio ? "Activo en este móvil" : hayBio ? "Disponible" : "Este navegador no lo ofrece") + "</small></span>" +
       (conf.bio ? '<button type="button" class="btn mini" data-h="quitarBio">Quitar</button>' : hayBio ? '<button type="button" class="btn mini prim" data-h="bio">Activar</button>' : "") + "</div>" +
+      '<div class="fila"><span class="txt"><strong>Modo incógnito</strong><small>' + (incogPref() ? "Encendido" : "Apagado") + " · se enciende o se apaga en la pantalla del cerrojo</small></span></div>" +
       (conf.bio ? '<div class="fila"><span class="txt"><strong>Último Face ID automático</strong><small>' + esc(bioResumen()) + "</small></span></div>" : "") + "</div>" +
       campo("Cerrar tras", selector("minutos", [1, 5, 15, 60].map(function (m) { return { v: m, t: m === 60 ? "1 hora" : m + " min" }; }), conf.minutos || 5), "Sin usar la app. En la multitarea del móvil se ve el cielo, nunca tus cifras.") +
       '<div class="botonera"><button type="button" class="btn" data-h="probar">Cerrar ahora</button><button type="button" class="btn peligro" data-h="quitar">Quitar cerrojo</button></div>';
@@ -9312,7 +9366,7 @@ function hojaCerrojo(cambiando) {
         if (a === "bio") crearBiometria().then(function (id) { conf.bio = id; cerrojoGuardar(conf); avisar("Face ID o huella activados"); hojaCerrojo(); }, function () { avisar("No se ha podido activar"); });
         if (a === "quitarBio") { delete conf.bio; cerrojoGuardar(conf); hojaCerrojo(); }
         if (a === "cambiarPin") hojaCerrojo(true);
-        if (a === "quitar") { cerrojoGuardar(null); cerrarHoja(); pintar(); avisar("Cerrojo quitado"); }
+        if (a === "quitar") { cerrojoGuardar(null); localStorage.removeItem(KEY_INCOG); INCOG.on = false; cerrarHoja(); pintar(); avisar("Cerrojo quitado"); }
         if (a === "probar") { cerrarHoja(); setTimeout(cerrar, 300); }
       },
       alEnviar: function (v) {
@@ -9585,6 +9639,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
   };
   function eur(c) {
     if (c == null) return "—";
+    if (typeof incognito === "function" && incognito()) return "**** €";
     var neg = c < 0; c = Math.abs(Math.round(c));
     var e = Math.floor(c / 100), ct = c % 100;
     return (neg ? "−" : "") + String(e).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + (ct < 10 ? "0" : "") + ct + " €";
@@ -9848,16 +9903,13 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
   /* semilla mezclada: rng(n) y rng(n+1) dan primeros números casi iguales; esto los separa */
   function rs(a, b) { var x = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x27d4eb2d); return rng(((x ^ (x >>> 15)) >>> 0) || 1); }
   var ESC_T = 1;
-  /* altura ∝ √valor; el tope es «automático» (el mayor valor de la historia) o el importe que se fije en ajustes */
-  /* 2.6.2: la altura sigue el baremo de Ajustes › El patio. Cada escalón ocupa su franja de altura
-     (brote hasta 32 %, arbusto hasta 55 %, árbol hasta 80 %, árbol grande hasta 100 %) y dentro de ella crece con lo que vale.
-     Techo: la altura máxima si está puesta; si no, la inversión más grande (y nunca menos de 1,5 × «Árbol hasta»). */
-  var ALT_F = [0.12, 0.32, 0.55, 0.8, 1];
+  /* 2.9.2 · decisión de Joan (16 dic 2026): la altura es proporcional a lo que vale (el doble de euros, el doble de alto).
+     Techo: la altura máxima si está puesta en Ajustes › El patio; si no, el mayor valor de la historia.
+     El baremo (brote, arbusto, árbol, árbol grande) ya no cambia la altura: solo decide la forma de la planta.
+     Las de menos del 8,6 % del techo se dibujan con la altura mínima (12 px), para que se puedan ver y tocar. */
   function fraccionAltura(v, vmax) {
-    var t = Hs.AJ.tam, techo = Hs.AJ.tope > 0 ? Hs.AJ.tope : Math.max(vmax || 0, t[2] * 1.5), c = [0, t[0], t[1], t[2], Math.max(techo, t[2] + 1)];
-    v = Math.max(0, v || 0); if (v >= c[4]) return 1;
-    for (var i = 0; i < 4; i++) if (v < c[i + 1]) return ALT_F[i] + (ALT_F[i + 1] - ALT_F[i]) * Math.sqrt((v - c[i]) / (c[i + 1] - c[i]));
-    return 1;
+    var techo = Hs.AJ.tope > 0 ? Hs.AJ.tope : Math.max(1, vmax || 0);
+    return Math.min(1, Math.max(0, v || 0) / techo);
   }
   function alturaArbol(v, vmax) { return Math.max(12, HMAX * ESC_T * fraccionAltura(v, vmax)); }
   /* hojas por nivel: color, densidad, parte que amarillea y su color */
@@ -10057,11 +10109,11 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     fams.forEach(function (f) {
       var za = z, zb = z + dz * f.filas;
       out.bancales.push({ id: f.id, z: [za, zb], mas: f.ocultas.length });
-      f.ocultas.forEach(function (p) { var q = proy(0.55, (za + zb) / 2); out.p[p.id] = { x: q.x, y: q.y, s: lerp(1, 0.8, (za + zb) / 2), zona: f.id, X: 0.55, Z: (za + zb) / 2, oculta: true }; });
+      f.ocultas.forEach(function (p) { var q = proy(0.55, (za + zb) / 2); out.p[p.id] = { x: q.x, y: q.y, s: 1, zona: f.id, X: 0.55, Z: (za + zb) / 2, oculta: true }; });
       for (var r = 0; r < f.filas; r++) {
         var lista = f.l.slice(r * porFila, (r + 1) * porFila), Zr = za + dz * (r + 0.42), fila = [];
         lista.forEach(function (p, i) {
-          var hP = alturaArbol(p.v[k] || 0, self.vmax) * lerp(1, 0.8, Zr), wP = Math.max(10, hP * 0.45), mejor = null;
+          var hP = alturaArbol(p.v[k] || 0, self.vmax) * 1, wP = Math.max(10, hP * 0.45), mejor = null;
           CAND.forEach(function (X) {
             var q = proy(X, Zr), coste = Math.abs(Math.abs(X) - 0.62) * 0.15 + (X > 0 ? 0.01 : 0);
             colocados.forEach(function (c) {
@@ -10073,7 +10125,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
             if (!mejor || coste < mejor.c) mejor = { c: coste, X: X, q: q };
           });
           var q = mejor.q, rec = { x: q.x, y: q.y, w: wP, h: hP }; fila.push(rec);
-          out.p[p.id] = { x: q.x, y: q.y, s: lerp(1, 0.8, Zr), zona: f.id, X: mejor.X, Z: Zr };
+          out.p[p.id] = { x: q.x, y: q.y, s: 1, zona: f.id, X: mejor.X, Z: Zr };
         });
         colocados = colocados.concat(fila); nfila++;
       }
@@ -11316,7 +11368,7 @@ function hojaPatio(error, borrador) {
       '<input type="hidden" name="objetivo" value="' + esc(t.objetivo) + '">') +
     '<p class="tiny pt-calc" data-objetivo="1" data-modo="' + t.modo + '" data-gasto="' + gm + '" data-saldo="' + saldo + '" data-fondo="' + (fondo ? 1 : 0) + '"></p>' +
     "</section>" +
-    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Tamaño de cada árbol</strong><small>Según lo que vale hoy cada inversión</small></span></div>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("hoja", 18) + "<span><strong>Qué planta es cada inversión</strong><small>Brote, arbusto, árbol o árbol grande según lo que vale. La altura es siempre proporcional a lo que vale</small></span></div>" +
     fila("tam", 0, NT[0], "0", t.tam[0], "€", "Brote: hasta cuántos euros") +
     fila("tam", 1, NT[1], t.tam[0], t.tam[1], "€", "Arbusto: hasta cuántos euros") +
     fila("tam", 2, NT[2], t.tam[1], t.tam[2], "€", "Árbol: hasta cuántos euros") +
@@ -11637,7 +11689,7 @@ function calcGrafico(s, p) {
   return bloque("Año a año", '<div class="panel pad"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Lo que pones y los intereses, año a año">' + ejes + barras + real + "</svg>" +
     '<div class="lab-ley"><span><i class="lab-punto calc-puesto-ley"></i>Lo que pones</span><span><i class="lab-punto calc-int-ley"></i>Intereses</span>' + (p.infl > 0 ? '<span><i class="lab-linea"></i>Total en euros de hoy</span>' : "") + "</div></div>");
 }
-function calcCorto(c) { var e = c / 100; return e >= 1e6 ? (e / 1e6).toFixed(e >= 1e7 ? 0 : 1).replace(".", ",") + " M" : e >= 1e3 ? Math.round(e / 1e3) + " k" : Math.round(e) + ""; }
+function calcCorto(c) { if (incognito()) return INCOG_MASCARA; var e = c / 100; return e >= 1e6 ? (e / 1e6).toFixed(e >= 1e7 ? 0 : 1).replace(".", ",") + " M" : e >= 1e3 ? Math.round(e / 1e3) + " k" : Math.round(e) + ""; }
 function calcTabla(s, p) {
   var a = s.anios.filter(function (x) { return x.m > 0; }); if (!a.length) return "";
   return '<details class="calc-tabla"><summary>Tabla por año (' + a.length + ")</summary><div class=\"panel\"><table class=\"tabla\"><tr><th>Año</th><th class=\"num\">Pones</th><th class=\"num\">Intereses</th><th class=\"num\">Total</th><th class=\"num\">De hoy</th></tr>" +
@@ -12028,7 +12080,7 @@ function flujoCorte(soloIds) {
     var objs = S.objetivos.filter(function (o) { return o.clase === "dinero" && !o.logrado && !o.pausa; }), a = {}, cambios = [], rr = 0;
     objs.forEach(function (o) { a[o.id] = progresoObjetivo(S, o).pct; });
     S.cortes.push(corte);
-    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) cambios.push(esc(o.titulo) + ' <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); rr = racha(S); }
+    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) cambios.push(esc(tituloVisible(o.titulo)) + ' <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); rr = racha(S); }
     finally { S.cortes.pop(); }
     var partes = cambios.slice(0, 2); if (rr >= 2) partes.push("racha de " + rr + " meses");
     return partes.length ? "Al guardar: " + partes.join(" · ") : "";
@@ -12087,14 +12139,14 @@ function flujoCorte(soloIds) {
     if ((F.logros || []).length) h += '<button type="button" class="nota logro-nota" data-f="logro">🌟 <b>' + esc(F.logros[0].titulo) + "</b> ya está logrado. Celebrarlo</button>";
     if (a.vida.length) h += '<div class="panel lista">' + a.vida.map(function (o) {
       var st = F.vida[o.id];
-      return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌱") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong><small>" + esc(textosObjetivo(o).sub) + "</small></span>" +
+      return '<div class="fila"><span class="emo-fila">' + esc(o.emoji || "🌱") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(textosObjetivo(o).sub) + "</small></span>" +
         (st ? '<span class="tiny">' + (st === "si" ? "✓ en su bitácora" : "este mes no") + "</span>" : '<span class="botones"><button type="button" class="chip" data-f="vida:si:' + o.id + '">Sí</button><button type="button" class="chip" data-f="vida:no:' + o.id + '">Este mes no</button></span>') + "</div>";
     }).join("") + "</div>";
     if (a.mano.length) h += a.mano.map(function (o) {
       var hecho = F.llevo[o.id];
-      return '<div class="fm-llevo"><div class="txt"><strong>¿Cuánto llevas en ' + esc(o.titulo) + "?</strong><small>Ahora: " + eur(llevaManual(o)) + "</small></div>" +
+      return '<div class="fm-llevo"><div class="txt"><strong>¿Cuánto llevas en ' + esc(tituloVisible(o.titulo)) + "?</strong><small>Ahora: " + eur(llevaManual(o)) + "</small></div>" +
         (hecho ? '<span class="tiny">' + (hecho === "igual" ? "✓ igual" : "✓ " + eur(hecho)) + "</span>" :
-          '<input type="text" inputmode="decimal" name="llevo_' + o.id + '" placeholder="' + esc(centTexto(llevaManual(o))) + '" aria-label="Lo que llevas en ' + esc(o.titulo) + '"><button type="button" class="chip" data-f="llevoIgual:' + o.id + '">Igual</button>') + "</div>";
+          '<input type="text" inputmode="decimal" name="llevo_' + o.id + '" placeholder="' + esc(centTexto(llevaManual(o))) + '" aria-label="Lo que llevas en ' + esc(tituloVisible(o.titulo)) + '"><button type="button" class="chip" data-f="llevoIgual:' + o.id + '">Igual</button>') + "</div>";
     }).join("");
     return cab() + '<div class="fm-cuerpo arriba"><div class="paso fm-post">' +
       '<h2 class="flujo-titulo">¿Avanzaste este mes?</h2><p class="tiny" style="margin:0 2px 14px">Un toque por objetivo. «Este mes no» no cuenta en contra.</p>' + h +
@@ -12788,7 +12840,7 @@ function flujoMovimiento(kind, pre) {
     objs.forEach(function (o) { a[o.id] = progresoObjetivo(S, o).pct; });
     var x = construir();
     S.movimientos.push(x); aplicarMovObjetivo(S, x, 1);
-    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) out.push(esc(o.titulo) + ': <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); }
+    try { objs.forEach(function (o) { var d = progresoObjetivo(S, o).pct; if (Math.round(d) !== Math.round(a[o.id])) out.push(esc(tituloVisible(o.titulo)) + ': <span class="num">' + Math.round(a[o.id]) + " % → " + Math.round(d) + " %</span>"); }); }
     finally { aplicarMovObjetivo(S, x, -1); S.movimientos.pop(); }
     return out.slice(0, 2).join(" · ");
   }
@@ -12942,7 +12994,7 @@ function flujoMovimiento(kind, pre) {
     });
   }
   function hojaObjetivoMov() {
-    var ob = objetivosPosibles(), fila = function (o, k, on) { return '<button type="button" class="fila" data-h="' + k + ":" + o.id + '"><span class="emo-fila">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(o.titulo) + "</strong></span>" + (on ? icono("check", 18) : "") + "</button>"; };
+    var ob = objetivosPosibles(), fila = function (o, k, on) { return '<button type="button" class="fila" data-h="' + k + ":" + o.id + '"><span class="emo-fila">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong></span>" + (on ? icono("check", 18) : "") + "</button>"; };
     abrirHoja("¿Para un objetivo?", (ob.para.length ? '<div class="k" style="margin:4px 2px 8px">Sube lo apartado para</div><div class="panel lista">' + ob.para.map(function (o) { return fila(o, "para", M.objetivoId === o.id); }).join("") + "</div>" : "") +
       (ob.sale.length ? '<div class="k" style="margin:14px 2px 8px">Sale de lo apartado para</div><div class="panel lista">' + ob.sale.map(function (o) { return fila(o, "sale", M.objetivoSale === o.id); }).join("") + "</div>" : "") +
       '<button type="button" class="btn ancho" data-h="ninguno" style="margin-top:14px">Ninguno</button>', {

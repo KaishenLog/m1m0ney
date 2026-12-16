@@ -144,7 +144,7 @@ async def main():
         ok("26 · al cargar datos raros, el gasto se sanea (solo meses válidos e importes ≥ 0)", r == '{"2026-10":12}', r)
         todos_errs += errs; await c.close()
 
-        # ---------- La altura sigue el baremo ----------
+        # ---------- La altura es proporcional a lo que vale (2.9.2) ----------
         c, pg, errs = await nueva(b); J = pg.evaluate
         await pg.wait_for_timeout(800)
         async def alturas(aj):
@@ -156,8 +156,8 @@ async def main():
         pequenos = await alturas(dict(base_aj, tam=[10000, 20000, 30000]))
         sin_tope = await alturas(dict(base_aj, tam=[150000, 600000, 1000000]))
         tope = await alturas(dict(base_aj, tam=[150000, 600000, 1000000], tope=2000000))
-        ok("32 · el tamaño de los árboles sigue el baremo: con escalones altos todos encogen, con escalones bajos todos crecen",
-           all(grandes[k] < serie_h[k] for k in ("Plan de pensiones", "S&P 500", "Bitcoin")) and all(pequenos[k] > serie_h[k] for k in ("Plan de pensiones", "S&P 500", "Bitcoin")), [serie_h, grandes, pequenos])
+        ok("32 · 2.9.2: la altura no depende del baremo (escalones altos o bajos, mismas alturas) y crece con lo que vale",
+           all(grandes[k] == serie_h[k] == pequenos[k] for k in ("Plan de pensiones", "S&P 500", "MSCI World")) and serie_h["MSCI World"] > serie_h["Plan de pensiones"] > serie_h["S&P 500"], [serie_h, grandes, pequenos])
         ok("33 · la altura máxima: con tope en 20.000 €, el plan (13.936 €) y el ETF (11.980 €) crecen hacia el techo y el MSCI (36.620 €) no pasa de él",
            tope["Plan de pensiones"] > sin_tope["Plan de pensiones"] and tope["ETF S&P 500 (dólares)"] > sin_tope["ETF S&P 500 (dólares)"] and tope["MSCI World"] == sin_tope["MSCI World"], [sin_tope, tope])
         todos_errs += errs; await c.close()

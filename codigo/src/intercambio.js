@@ -193,7 +193,7 @@ function leemeTexto(S, conFotos) {
   return [
     MARCA_COPIA + " · copia del " + fechaLarga(hoyISO()),
     "",
-    "Patrimonio en el último corte: " + dinero(t.val, S.settings.base, 2),
+    "Patrimonio en el último corte: " + sinIncognito(function () { return dinero(t.val, S.settings.base, 2); }),
     S.posiciones.length + " posiciones, " + S.cortes.length + " cortes, " + S.movimientos.length + " movimientos, " + S.ingresos.length + " ingresos.",
     conFotos ? "Incluye las fotos (carpeta fotos)." : "Copia ligera: sin fotos.",
     "",

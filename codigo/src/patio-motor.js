@@ -253,6 +253,7 @@
   };
   function eur(c) {
     if (c == null) return "—";
+    if (typeof incognito === "function" && incognito()) return "**** €";
     var neg = c < 0; c = Math.abs(Math.round(c));
     var e = Math.floor(c / 100), ct = c % 100;
     return (neg ? "−" : "") + String(e).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + (ct < 10 ? "0" : "") + ct + " €";
@@ -516,16 +517,13 @@
   /* semilla mezclada: rng(n) y rng(n+1) dan primeros números casi iguales; esto los separa */
   function rs(a, b) { var x = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x27d4eb2d); return rng(((x ^ (x >>> 15)) >>> 0) || 1); }
   var ESC_T = 1;
-  /* altura ∝ √valor; el tope es «automático» (el mayor valor de la historia) o el importe que se fije en ajustes */
-  /* 2.6.2: la altura sigue el baremo de Ajustes › El patio. Cada escalón ocupa su franja de altura
-     (brote hasta 32 %, arbusto hasta 55 %, árbol hasta 80 %, árbol grande hasta 100 %) y dentro de ella crece con lo que vale.
-     Techo: la altura máxima si está puesta; si no, la inversión más grande (y nunca menos de 1,5 × «Árbol hasta»). */
-  var ALT_F = [0.12, 0.32, 0.55, 0.8, 1];
+  /* 2.9.2 · decisión de Joan (16 dic 2026): la altura es proporcional a lo que vale (el doble de euros, el doble de alto).
+     Techo: la altura máxima si está puesta en Ajustes › El patio; si no, el mayor valor de la historia.
+     El baremo (brote, arbusto, árbol, árbol grande) ya no cambia la altura: solo decide la forma de la planta.
+     Las de menos del 8,6 % del techo se dibujan con la altura mínima (12 px), para que se puedan ver y tocar. */
   function fraccionAltura(v, vmax) {
-    var t = Hs.AJ.tam, techo = Hs.AJ.tope > 0 ? Hs.AJ.tope : Math.max(vmax || 0, t[2] * 1.5), c = [0, t[0], t[1], t[2], Math.max(techo, t[2] + 1)];
-    v = Math.max(0, v || 0); if (v >= c[4]) return 1;
-    for (var i = 0; i < 4; i++) if (v < c[i + 1]) return ALT_F[i] + (ALT_F[i + 1] - ALT_F[i]) * Math.sqrt((v - c[i]) / (c[i + 1] - c[i]));
-    return 1;
+    var techo = Hs.AJ.tope > 0 ? Hs.AJ.tope : Math.max(1, vmax || 0);
+    return Math.min(1, Math.max(0, v || 0) / techo);
   }
   function alturaArbol(v, vmax) { return Math.max(12, HMAX * ESC_T * fraccionAltura(v, vmax)); }
   /* hojas por nivel: color, densidad, parte que amarillea y su color */
@@ -725,11 +723,11 @@
     fams.forEach(function (f) {
       var za = z, zb = z + dz * f.filas;
       out.bancales.push({ id: f.id, z: [za, zb], mas: f.ocultas.length });
-      f.ocultas.forEach(function (p) { var q = proy(0.55, (za + zb) / 2); out.p[p.id] = { x: q.x, y: q.y, s: lerp(1, 0.8, (za + zb) / 2), zona: f.id, X: 0.55, Z: (za + zb) / 2, oculta: true }; });
+      f.ocultas.forEach(function (p) { var q = proy(0.55, (za + zb) / 2); out.p[p.id] = { x: q.x, y: q.y, s: 1, zona: f.id, X: 0.55, Z: (za + zb) / 2, oculta: true }; });
       for (var r = 0; r < f.filas; r++) {
         var lista = f.l.slice(r * porFila, (r + 1) * porFila), Zr = za + dz * (r + 0.42), fila = [];
         lista.forEach(function (p, i) {
-          var hP = alturaArbol(p.v[k] || 0, self.vmax) * lerp(1, 0.8, Zr), wP = Math.max(10, hP * 0.45), mejor = null;
+          var hP = alturaArbol(p.v[k] || 0, self.vmax) * 1, wP = Math.max(10, hP * 0.45), mejor = null;
           CAND.forEach(function (X) {
             var q = proy(X, Zr), coste = Math.abs(Math.abs(X) - 0.62) * 0.15 + (X > 0 ? 0.01 : 0);
             colocados.forEach(function (c) {
@@ -741,7 +739,7 @@
             if (!mejor || coste < mejor.c) mejor = { c: coste, X: X, q: q };
           });
           var q = mejor.q, rec = { x: q.x, y: q.y, w: wP, h: hP }; fila.push(rec);
-          out.p[p.id] = { x: q.x, y: q.y, s: lerp(1, 0.8, Zr), zona: f.id, X: mejor.X, Z: Zr };
+          out.p[p.id] = { x: q.x, y: q.y, s: 1, zona: f.id, X: mejor.X, Z: Zr };
         });
         colocados = colocados.concat(fila); nfila++;
       }
