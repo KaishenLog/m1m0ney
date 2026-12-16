@@ -1286,7 +1286,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
+  var n = [["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
+    ["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
     ["hoja", "El Campo, en la rueda", "Arriba a la derecha de Patrimonio, junto a la cifra: la rueda con la planta abre el Campo."],
     ["grafica", "Patrimonio, ordenado", "Resumen, Posiciones, Historial (antes Movimientos) y Laboratorio. En el Laboratorio: Reparto, Rendimiento, Calculadora y Hacienda."],
     ["capas", "Reparto", "Por familia, tipo, proveedor, moneda o riesgo; cuánto te desvías de tu objetivo en puntos y en euros; cómo volver solo con aportaciones; y cómo ha cambiado mes a mes."],
