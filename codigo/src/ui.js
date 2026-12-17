@@ -1175,6 +1175,7 @@ VISTAS.ajustes = function () {
     item("monedas", "moneda", "Monedas y cambio", esc(S.settings.monedas.join(" · "))) +
     item("perfiles", "escudo", "País y fiscalidad", esc(perfil.pais)) +
     item("parametros", "deslizadores", "Parámetros de análisis", "") +
+    item("puente", "rayo", "Precios de mercado", S.settings.puente && S.settings.puente.on ? "Encendido" : "Apagado") +
     item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>");
   html += bloque("Copias y mudanza", '<div class="panel lista">' +
     item("copia", "copiaArriba", "Guardar o enviar copia", S.lastBackup ? fechaCorta(fechaLocal(S.lastBackup)) : "Nunca") +

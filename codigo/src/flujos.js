@@ -128,6 +128,7 @@ function cerrarFlujo() { var f = $("#flujo"); f.hidden = true; f.innerHTML = "";
    después las que no tienen proveedor y al final las de práctica. Antes de la primera posición en otra moneda,
    un paso propio para el cambio de hoy. Cierre con «Revisa antes de guardar» y, al guardar, tres tiempos. */
 
+var _corteActual = null;
 function flujoCorte(soloIds) {
   if (!S.posiciones.some(function (p) { return p.active && !p.candidata; })) return avisar("Primero añade una posición");
   var F = { fecha: hoyISO(), i: 0, entradas: {}, buf: "", fase: "valor", atras: false, todas: false, practica: true, fx: {}, fxOk: {}, fxOrigen: {}, post: null, llevo: {}, vida: {} };
@@ -168,6 +169,44 @@ function flujoCorte(soloIds) {
   }
   cargarFilas();
   var paso = function () { return F.i < F.pasos.length ? F.pasos[F.i] : null; };
+  /* 2.10 · Precios de mercado: se piden una vez al abrir la foto (solo los códigos) y se proponen en cada posición. */
+  _corteActual = F; F.mercado = {}; F.mercadoEstado = null;
+  (function () {
+    var conCod = S.posiciones.filter(function (p) { return p.active && p.mercado && p.mercado.s; });
+    if (!puenteConf() || !conCod.length) return;
+    F.mercadoEstado = "cargando";
+    var alLlegar = function () {
+      if (_corteActual !== F || $("#flujo").hidden || !$("#flujo").classList.contains("fm")) return;
+      var r = filaActual();
+      if (r && F.fase === "valor" && !F.buf && !F.entradas[r.pos.id]) prefijar();
+      if (r && F.fase === "valor") pintarF();
+    };
+    preciosDe(conCod).then(function (m) {
+      F.mercado = m; F.mercadoEstado = "ok";
+      var n = Object.keys(m).filter(function (k) { return !m[k].error; }).length;
+      if (n < conCod.length) avisar(n ? "Precios de mercado: " + n + " de " + conCod.length + ". Los demás, tecléalos" : "Hoy no hay precios de mercado: tecléalos como siempre");
+      alLlegar();
+    }, function (e) { F.mercadoEstado = "error"; F.mercadoError = e.message; avisar("Sin precios de mercado: " + e.message + ". Tecléalos como siempre"); alLlegar(); });
+  })();
+  /* El precio de mercado vale para esta posición si es de su moneda, tiene participaciones y es de cerca de la fecha de la foto. */
+  function mercadoDe(r) {
+    var x = F.mercado && F.mercado[r.pos.id]; if (!x || x.error) return null;
+    var mon = monDe(r); x.otraMoneda = !!(x.m && x.m !== mon); x.viejo = x.f ? diasEntre(x.f, F.fecha) : 0; return x;
+  }
+  function mercadoUsable(r) { var x = mercadoDe(r); return x && !x.otraMoneda && porUnidad(r) && x.viejo <= 10 ? x : null; }
+  function textoBufMercado(x) { return centTexto(x.precio).replace(/\./g, ""); }
+  function lineaMercado(r) {
+    if (!r.pos.mercado || F.fase !== "valor") return "";
+    if (F.mercadoEstado === "cargando") return '<div class="fm-mercado" role="status">' + icono("rayo", 14) + "<span>Trayendo el precio de mercado…</span></div>";
+    var x = mercadoDe(r), mon = monDe(r);
+    if (!x) return F.mercadoEstado ? '<div class="fm-mercado">' + icono("rayo", 14) + "<span>Sin precio de mercado hoy. Tecléalo como siempre</span></div>" : "";
+    if (x.otraMoneda) return '<div class="fm-mercado aviso">' + icono("aviso", 14) + "<span>El mercado da " + esc(textoPrecioMercado(x, mon)) + " (" + esc(x.m) + ") y esta posición está en " + esc(mon) + ". Revisa su código en la ficha</span></div>";
+    if (!porUnidad(r)) return '<div class="fm-mercado">' + icono("rayo", 14) + "<span>Mercado: " + esc(dinero(x.precio, x.m || mon, 2)) + " por participación" + esc(x.f ? " (" + fechaCorta(x.f) + ")" : "") + ". Pon tus participaciones para usarlo</span></div>";
+    var usado = F.buf === textoBufMercado(x);
+    var viejo = x.viejo > 10 ? " · de hace " + x.viejo + " días" : "";
+    return usado ? '<div class="fm-mercado ok" role="status">' + icono("rayo", 14) + "<span>Precio de mercado del " + esc(fechaCorta(x.f || F.fecha)) + " · Yahoo. Guárdalo o teclea otro</span></div>" :
+      '<button type="button" class="chip fm-mercado-chip" data-f="chip:mercado">' + icono("rayo", 14) + 'Mercado <span class="num">' + esc(dinero(x.precio, mon, 2)) + "</span>" + esc(x.f ? " · " + fechaCorta(x.f) : "") + esc(viejo) + "</button>";
+  }
   var filaActual = function () { var s = paso(); return s && s.t === "pos" ? s.r : null; };
   function porUnidad(r) { return r.unidades > 0 && !r.modoTotal; }
   function decimales() { return F.fase === "unidades" || F.fase === "fx" ? 6 : 2; }
@@ -277,7 +316,7 @@ function flujoCorte(soloIds) {
       '<div class="pantalla-num fm-num" id="pantalla" title="Mantén pulsado para pegar">' + figura(sufijoActual(r)) + "</div>" +
       '<div class="fm-dif" id="fmDif">' + esc(difTxt(r)) + "</div>" +
       '<div class="fm-cuenta" id="conv">' + cuentaUds(r) + "</div>" +
-      '<div id="fmAviso">' + avisoTxt(r) + "</div>" + ref + lineaUds +
+      '<div id="fmAviso">' + avisoTxt(r) + "</div>" + ref + lineaUds + '<div id="fmMercado">' + lineaMercado(r) + "</div>" +
       (chips ? '<div class="fm-chips">' + chips + "</div>" : "") + (!aport && !fUds && !esPractica(S, p) ? lineaEventos(r) : "") + "</div></div>" +
       '<div class="fm-pie">' + teclado() + abajo + "</div>";
   }
@@ -467,6 +506,7 @@ function flujoCorte(soloIds) {
     var d = $("#fmDif"); if (d) d.textContent = difTxt(r);
     var c = $("#conv"); if (c) c.innerHTML = cuentaUds(r);
     var av = $("#fmAviso"); if (av) av.innerHTML = avisoTxt(r);
+    var mk = $("#fmMercado"); if (mk) mk.innerHTML = lineaMercado(r);
   }
   function prefijar() {
     var s = paso(); F.buf = "";
@@ -476,6 +516,7 @@ function flujoCorte(soloIds) {
     var r = s.r, e = F.entradas[r.pos.id];
     if (F.fase === "aportado") F.buf = e && e.inv != null ? centTexto(e.inv).replace(/\./g, "") : "";
     else if (e && !e.saltada && e.nat != null) F.buf = porUnidad(r) && e.unitPrice != null ? centTexto(e.unitPrice).replace(/\./g, "") : centTexto(e.nat).replace(/\./g, "");
+    else if (!e && F.fase === "valor") { var xm = mercadoUsable(r); if (xm) F.buf = textoBufMercado(xm); }
   }
   function guardarActual(nat) {
     var r = filaActual(), mon = monDe(r);
@@ -607,6 +648,7 @@ function flujoCorte(soloIds) {
     if (a === "chip:antes") { F.buf = centTexto(antNat).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:mov") { F.buf = centTexto(r.natSugerido).replace(/\./g, ""); return refrescar(); }
     if (a === "chip:precio") { F.buf = centTexto(r.anterior.unitPrice).replace(/\./g, ""); return refrescar(); }
+    if (a === "chip:mercado") { var xm = mercadoDe(r); if (xm) F.buf = textoBufMercado(xm); return refrescar(); }
     if (a === "saltar") { F.entradas[r.pos.id] = { saltada: true }; return siguiente(); }
     if (a === "modoTotal") { r.modoTotal = !r.modoTotal; F.buf = ""; delete (F.entradas[r.pos.id] || {}).unitPrice; return pintarF(); }
     if (a === "uds") { F.fase = "unidades"; F.bufValor = F.buf; F.buf = numTexto(r.unidades).replace(/\./g, ""); return pintarF(); }

@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.9.2";
+var APP_VERSION = "2.10.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -977,6 +977,16 @@ function sanear(S) {
   Object.keys(base.settings).forEach(function (k) { if (S.settings[k] == null) S.settings[k] = base.settings[k]; });
   if (!S.perfiles.length) S.perfiles = [perfilEspana()];
   S.posiciones.forEach(function (p) { if (!p.fotos) p.fotos = []; if (p.active == null) p.active = true; if (p.practica == null) p.practica = false; });
+  /* 2.10 · Código de mercado por posición { s: símbolo, n: nombre, m: moneda, x: mercado } y el puente de precios */
+  S.posiciones.forEach(function (p) {
+    var m = p.mercado;
+    if (m == null) return;
+    if (typeof m !== "object" || !/^[A-Za-z0-9.^=\-]{1,24}$/.test(String(m.s || ""))) { delete p.mercado; return; }
+    p.mercado = { s: String(m.s), n: String(m.n || m.s).slice(0, 80), m: /^[A-Z]{3}$/.test(m.m || "") ? m.m : null, x: String(m.x || "").slice(0, 30) };
+  });
+  var pu = S.settings.puente;
+  if (pu != null) S.settings.puente = typeof pu === "object" && !Array.isArray(pu) && /^https:\/\/[a-z0-9.\-]+\.workers\.dev$/i.test(String(pu.url || "")) ?
+    { on: !!pu.on, url: String(pu.url), clave: String(pu.clave || "").slice(0, 60) } : null;
   /* SCHEMA 3 (2.4): apartados y objetivos a mano. */
   S.objetivos.forEach(function (o) {
     if (!o.fuente) o.fuente = { tipo: "total", ids: [] };

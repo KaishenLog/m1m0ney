@@ -117,6 +117,7 @@ function hojaPosicion(p, borrador) {
       '<button type="button" data-h="monedas">' + icono("mas", 16) + "Otra</button>")) +
     campo("¿Cada cuánto la actualizas?", selector("cada", CADA.map(function (c) { return { v: c[0], t: c[1] }; }), d.cada || "mes"), "Las que cambian poco (un plan de pensiones, un depósito) se las salta la foto del mes hasta que les toque") +
     '<div class="dos">' + campo("Precio de compra", importe("precio", d.precio, null, d.currency), "Lo que pagaste, en su moneda") + campo("Participaciones", numero("units", d.units, "Opcional"), "Acciones, participaciones…") + "</div>" +
+    campoMercado(d) +
     campo("Por qué la tienes", '<textarea name="motivo" placeholder="Ej.: para dentro de 20 años, sin tocar">' + esc(d.motivo || "") + "</textarea>", "Te lo recordará al vender y en la revisión anual") +
     campo("Descripción", '<textarea name="desc" placeholder="ISIN, condiciones, notas…">' + esc(d.desc || "") + "</textarea>") +
     campo("Tributa", '<select name="regla"><option value="">Como su tipo</option>' + perfil.reglas.map(function (r) {
@@ -141,6 +142,8 @@ function hojaPosicion(p, borrador) {
       if (a === "foto+") return elegirFotos(function (ids) { x.fotos = (x.fotos || []).concat(ids); hojaPosicion(p, x); });
       if (a.indexOf("fotox:") === 0) { x.fotos = x.fotos.filter(function (f) { return f !== a.slice(6); }); return hojaPosicion(p, x); }
       if (a === "borrar") return borrarPosicion(p);
+      if (a === "mercado") return hojaBuscarMercado(x, function () { hojaPosicion(p, x); });
+      if (a === "mercadoX") { delete x.mercado; return hojaPosicion(p, x); }
     },
     alEnviar: function (f, form) {
       var x = Object.assign(d, leerPos(form));

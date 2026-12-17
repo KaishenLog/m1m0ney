@@ -8,11 +8,12 @@ Aquí están las fuentes de la v2, la app que se publica en `/v2/`. La app publi
 
 | Carpeta | Qué es |
 |---|---|
-| `src/*.js` | La lógica, por módulos: `core` (cálculo, sin DOM), `intercambio` (copias y CSV), `icons`, `sol`, `ui`, `formularios`, `objetivos`, `imagine`, `plan`, `hud` (gráficos a pantalla completa y Comparar), `entrada`, `cerrojo` y `flujos` |
+| `src/*.js` | La lógica, por módulos: `core` (cálculo, sin DOM), `intercambio` (copias y CSV), `icons`, `sol`, `ui`, `formularios`, `objetivos`, `imagine`, `plan`, `hud` (gráficos a pantalla completa y Comparar), `entrada`, `cerrojo`, `precios` (precios de mercado, 2.10) y `flujos` |
 | `src/styles.css`, `src/index.html` | Estilos y plantilla (`/*@CSS*/` y `/*@JS*/` se sustituyen al construir) |
 | `src/cielo`, `src/fondos` | Fotos de fondo (WebP), que se incrustan en el HTML |
 | `src/fuentes` | Geist y Geist Mono (licencia OFL 1.1, en `OFL.txt`) |
 | `static/` | Iconos, manifiesto y service worker |
+| `puente/` | El puente de precios (Cloudflare Worker) que se publica aparte, en la cuenta de Cloudflare de Joan; ver `puente/LEEME.md` |
 | `tools/` | Construcción, datos de la demo (inventados) y pruebas |
 
 ## Construir

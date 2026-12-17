@@ -1601,3 +1601,15 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .cerrojo-incog:focus-visible { outline: 2px solid var(--acento, var(--accent)); outline-offset: 3px; }
 .teclado.pin + .cerrojo-incog { margin-top: 18px; }
 .chip-incog { margin: 10px 8px 0 0; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font: 500 .875rem var(--f-texto); background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; }
+
+/* 2.10 · Precios de mercado */
+.fm-mercado { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font: 500 .8125rem/1.35 var(--f-texto); color: var(--tinta-2, inherit); opacity: .9; }
+.fm-mercado svg { flex: none; }
+.fm-mercado.ok { color: var(--acento, var(--accent)); opacity: 1; }
+.fm-mercado.aviso { color: var(--aviso, #E0A030); opacity: 1; }
+.fm-mercado-chip { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.fila-mercado { display: flex; align-items: center; gap: 8px; }
+.fila-mercado .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fila-mercado .txt strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-mercado .txt small { opacity: .75; }
+.fila-mercado .btn { min-height: 44px; }
