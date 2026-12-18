@@ -38,7 +38,7 @@ async def main():
         # Metí dinero: participaciones y precio → importe calculado
         await pg.click('#hoja [data-h="ev:entro"]'); await pg.wait_for_timeout(700)
         r = await J("[document.querySelector('#flujo .fm-tit').textContent, !!document.querySelector('#flujo .ap-tarjeta')]")
-        await pg.click('#flujo [data-f="conUds"]'); await pg.wait_for_timeout(200)
+        await pg.click('#flujo [data-f="conUds"], #flujo [data-f="campo:uds"]'); await pg.wait_for_timeout(200)
         await teclas(pg, "10"); await pg.click('#flujo [data-f="campo:precio"]'); await teclas(pg, "32,5"); await pg.wait_for_timeout(200)
         imp = await J("document.querySelector('#flujo #pantalla').innerText")
         ok("3 · con 10 participaciones a 32,5 € el importe se calcula solo: 325,00 €", "325,00" in imp, imp)

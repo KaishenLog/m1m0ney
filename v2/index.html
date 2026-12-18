@@ -1673,7 +1673,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.10.1";
+var APP_VERSION = "2.10.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1997,7 +1997,7 @@ function resumenAutos(autos) { var r = {}; Object.keys(autos).forEach(function (
 /* Lo que la ficha dice que pagaste frente a lo que dicen tus fotos. Solo con datos de antes de la 2.10.1: al resolverlo,
    el precio de compra deja de guardarse aparte. { ficha, fotos, units, precio } o null si cuadra. */
 function conflictoCuenta(S, p, hoyE) {
-  if (!cuentaYahoo(S, p) || !(p.precio > 0)) return null;
+  if (!porParticipaciones(S, p) || !(p.precio > 0)) return null;
   hoyE = hoyE || estadoAlDia(S);
   var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return null;
   var mon = p.currency || S.settings.base, nat = Math.round(p.precio * e.units);
@@ -2005,11 +2005,60 @@ function conflictoCuenta(S, p, hoyE) {
   var tol = Math.max(100, Math.round(Math.abs(e.inv) * 0.01));
   return Math.abs(ficha - e.inv) > tol ? { ficha: ficha, fotos: e.inv, units: e.units, precio: p.precio } : null;
 }
+/* ---------- 2.10.2 · Nunca mezclar cifras con participaciones y sin ellas (decisión de Joan, 18 dic 2026) ----------
+   Una inversión con participaciones va siempre con participaciones: sus movimientos las llevan y su foto es precio ×
+   participaciones. Una cuenta o una inversión sin participaciones va siempre en importes. Si ya había mezcla (como el
+   NASDAQ de Joan: 909 € aportados sin participaciones frente a 839 × 1,65 € en la ficha), Joan fija una vez un punto
+   de partida con lo que dice su bróker; desde ahí no se puede volver a mezclar. */
+function porParticipaciones(S, p) {
+  if (!p || esParado(S, p)) return false;
+  if (p.units > 0) return true;
+  var uc = ultimoCorte(S); return !!(uc && uc.v[p.id] && uc.v[p.id].units > 0);
+}
+/* Movimientos de una posición por participaciones que no las llevan (desde su punto de partida). */
+function movsSinParticipaciones(S, p) {
+  var desde = p.partida && p.partida.at || "";
+  return S.movimientos.filter(function (m) {
+    if (desde && (m.createdAt || m.date) <= desde) return false;
+    if (m.posId === p.id && (m.kind === "buy" || m.kind === "in" || m.kind === "move" || m.kind === "sell" || m.kind === "out")) return !(m.units > 0);
+    if (m.counterId === p.id && m.kind === "move") return !(m.unitsSrc > 0);
+    return false;
+  });
+}
+/* ¿Hay mezcla que pida un punto de partida? { sinUds: [movs], conflicto } o null. */
+function mezclaDe(S, p, hoyE) {
+  if (!porParticipaciones(S, p)) return null;
+  var sin = movsSinParticipaciones(S, p), cf = conflictoCuenta(S, p, hoyE);
+  return sin.length || cf ? { sinUds: sin, conflicto: cf } : null;
+}
+/* Antes de guardar un movimiento: ¿le faltan participaciones a una posición que va por participaciones? { pos, lado } o null. */
+function faltanParticipaciones(S, x) {
+  var ent = porId(S.posiciones, x.posId), sal = x.counterId ? porId(S.posiciones, x.counterId) : null;
+  if ((x.kind === "buy" || x.kind === "in" || x.kind === "move") && porParticipaciones(S, ent) && !(x.units > 0)) return { pos: ent, lado: "entran" };
+  if ((x.kind === "sell" || x.kind === "out") && porParticipaciones(S, ent) && !(x.units > 0)) return { pos: ent, lado: "salen" };
+  if (x.kind === "move" && porParticipaciones(S, sal) && !(x.unitsSrc > 0)) return { pos: sal, lado: "salen" };
+  return null;
+}
+/* Fija el punto de partida: participaciones y precio medio como dice el bróker hoy. El patrimonio no cambia. */
+function fijarPartida(S, posId, u, precio) {
+  var p = porId(S.posiciones, posId); if (!p || !(u > 0) || !(precio > 0)) return false;
+  var mon = p.currency || S.settings.base, uc = ultimoCorte(S);
+  if (uc && uc.v[posId]) {
+    fijarUnidades(S, posId, u);
+    var nat = Math.round(precio * u);
+    fijarAportado(S, posId, mon === S.settings.base ? nat : aBase(nat, cambioActual(S, mon) || 1));
+    delete p.precio;
+  } else p.precio = precio;
+  p.units = u;
+  p.partida = { f: hoyISO(), at: new Date().toISOString() };
+  return true;
+}
+
 /* Si el precio de compra de la ficha ya cuadra con lo aportado, deja de guardarse aparte (desde ahí sale de lo aportado). */
 function asentarCuentas(S) {
   var hoyE = null;
   S.posiciones.forEach(function (p) {
-    if (!cuentaYahoo(S, p) || !(p.precio > 0)) return;
+    if (!porParticipaciones(S, p) || !(p.precio > 0)) return;
     var uc = ultimoCorte(S); if (!uc || !uc.v[p.id]) return; /* sin foto todavía: el precio de la ficha hará falta para la primera */
     hoyE = hoyE || estadoAlDia(S);
     var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return;
@@ -2757,6 +2806,7 @@ function sanear(S) {
   });
   /* 2.10.1 · Quién lleva la cuenta: solo se guarda «mano»; sin nada, con código la lleva Yahoo. */
   S.posiciones.forEach(function (p) { if (p.cuenta !== "mano") delete p.cuenta; });
+  S.posiciones.forEach(function (p) { var x = p.partida; if (x != null && !(x && /^\d{4}-\d\d-\d\d$/.test(x.f || "") && typeof x.at === "string")) delete p.partida; else if (x) p.partida = { f: x.f, at: x.at.slice(0, 30) }; });
   var pu = S.settings.puente;
   if (pu != null) S.settings.puente = typeof pu === "object" && !Array.isArray(pu) && /^https:\/\/[a-z0-9.\-]+\.workers\.dev$/i.test(String(pu.url || "")) ?
     { on: !!pu.on, url: String(pu.url), clave: String(pu.clave || "").slice(0, 60) } : null;
@@ -3132,7 +3182,7 @@ function planDelMes(S, plan) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { periodo: periodo, finDePeriodo: finDePeriodo, fechaLimite: fechaLimite, progresoObjetivo: progresoObjetivo, revisarLogros: revisarLogros,
-    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, cuentaYahoo: cuentaYahoo, autoDe: autoDe, autosDe: autosDe, conflictoCuenta: conflictoCuenta, asentarCuentas: asentarCuentas, fijarAportado: fijarAportado, fijarUnidades: fijarUnidades, precioMedio: precioMedio, centFino: centFino, aCentFino: aCentFino, guardarPreciosVivos: guardarPreciosVivos, PRECIOS_VIVOS: PRECIOS_VIVOS, APP_VERSION: APP_VERSION });
+    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, cuentaYahoo: cuentaYahoo, autoDe: autoDe, autosDe: autosDe, conflictoCuenta: conflictoCuenta, asentarCuentas: asentarCuentas, fijarAportado: fijarAportado, fijarUnidades: fijarUnidades, precioMedio: precioMedio, centFino: centFino, aCentFino: aCentFino, guardarPreciosVivos: guardarPreciosVivos, porParticipaciones: porParticipaciones, mezclaDe: mezclaDe, faltanParticipaciones: faltanParticipaciones, fijarPartida: fijarPartida, movsSinParticipaciones: movsSinParticipaciones, PRECIOS_VIVOS: PRECIOS_VIVOS, APP_VERSION: APP_VERSION });
 }
 
 /* Rentabilidad anual de lo invertido (TIR de dinero ponderado). Solo cuentan las posiciones de inversión:
@@ -4870,8 +4920,8 @@ function filaPos(uc, total) {
 function lineaCuenta(p, uc) {
   if (!p.active || p.candidata) return "";
   var ci = cuentaInfo(S, p, uc); if (!ci) return "";
-  var cf = ci.yahoo && conflictoCuenta(S, p, uc);
-  return '<small class="cuenta-fila' + (ci.yahoo ? " yahoo" : "") + (ci.falta || cf ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 12) + esc(cf ? "Revisa lo aportado" : ci.corto) + "</small>";
+  var mz = mezclaDe(S, p, uc);
+  return '<small class="cuenta-fila' + (ci.yahoo ? " yahoo" : "") + (ci.falta || mz ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 12) + esc(mz ? "Revisa: punto de partida" : ci.corto) + "</small>";
 }
 function subPosiciones() {
   if (!S.posiciones.length) return vacio("patrimonio", "Sin posiciones", "Una posición es cada sitio donde tienes dinero: una cuenta, un fondo, una acción, una cripto.", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");
@@ -5427,15 +5477,18 @@ function compraHoy(p) {
   var e = hoyE.v[p.id], ud = e.units > 0 ? e.units : (unidadesEn(S, p.id, uc, hoyISO()).unidades || null);
   return { e: e, units: ud, medio: ud ? precioMedio(S, p, hoyE) : null, conflicto: conflictoCuenta(S, p, hoyE) };
 }
+function porUdsBorrador(d, p) { return !tipoParado(d) && (d.units > 0 || (p ? porParticipaciones(S, p) : false)); }
 function camposCompra(d, p) {
-  var yahoo = d.mercado && d.mercado.s && d.cuenta !== "mano" && !tipoParado(d);
+  var yahoo = (d.mercado && d.mercado.s && d.cuenta !== "mano" && !tipoParado(d)) || porUdsBorrador(d, p);
   var ch = yahoo ? compraHoy(p) : null, mon = d.currency || base();
   var vPrecio = d._precioTxt != null && d._compra ? d._precioTxt : ch && !ch.conflicto && ch.medio != null ? precioCampo(ch.medio) : d.precio != null ? precioCampo(d.precio) : "";
   var vUds = d._unitsTxt != null && d._compra ? d._unitsTxt : ch && ch.units ? numTexto(ch.units).replace(/\./g, "") : d.units != null ? numTexto(d.units).replace(/\./g, "") : "";
   var inPrecio = '<input class="importe" name="precio" type="text" inputmode="decimal" value="' + esc(vPrecio) + '" placeholder="0,00"' + (mon !== base() ? ' data-unidad="' + esc((MONEDAS[mon] || {}).simbolo || mon) + '"' : "") + ">";
   var inUds = '<input name="units" type="text" inputmode="decimal" value="' + esc(vUds) + '" placeholder="' + (yahoo ? "Hacen falta" : "Opcional") + '">';
   var aviso = "";
-  if (ch && ch.conflicto) aviso = '<div class="nota aviso">' + icono("aviso", 16) + " No cuadra: con este precio pagaste " + eur(ch.conflicto.ficha, 2) + " y tus fotos dicen " + eur(ch.conflicto.fotos, 2) + ". Si cambias el precio, lo aportado pasa a participaciones × precio. Si no lo tocas, todo se queda como está y te lo preguntará la ficha.</div>";
+  var mz = p ? mezclaDe(S, p) : null;
+  if (mz) aviso = '<div class="nota aviso">' + icono("aviso", 16) + " Hay cifras mezcladas" + (ch && ch.conflicto ? ": con este precio pagaste " + eur(ch.conflicto.ficha, 2) + " y tus fotos dicen " + eur(ch.conflicto.fotos, 2) : "") +
+    ". Pon aquí participaciones y precio medio como dice tu bróker hoy y será tu punto de partida: desde ahí todo irá con participaciones. Si no los tocas, todo se queda como está.</div>";
   return '<div class="dos">' + campo(yahoo ? "Precio medio de compra" : "Precio de compra", inPrecio, yahoo ? (ch ? "Lo aportado ÷ tus participaciones. Cámbialo y cambia lo aportado" : "Lo que te costó cada una, de media") : "Lo que pagaste, en su moneda") +
     campo("Participaciones", inUds, yahoo && ch ? "Las de hoy, con tus movimientos" : "Acciones, participaciones…") + "</div>" + aviso;
 }
@@ -5444,12 +5497,15 @@ function revisarCompra(p, x, form) {
   var f = leerForm(form), yahoo = x.mercado && x.mercado.s && x.cuenta !== "mano" && !tipoParado(x);
   if (!x.mercado) delete x.cuenta;
   if (x.cuenta !== "mano") delete x.cuenta;
-  if (!yahoo) return {};
+  var porUds = yahoo || porUdsBorrador(x, p);
+  /* Participaciones y precio medio van juntos: uno sin el otro sería mezclar. */
+  if (!yahoo && !tipoParado(x) && f.precio && !f.units && !(p && porParticipaciones(S, p))) return { error: "Con precio de compra, pon también tus participaciones (o deja los dos vacíos)" };
+  if (!porUds) return {};
   var mon = x.currency || base();
   if (x.mercado.m && x.mercado.m !== mon) return { error: "Yahoo la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
   var ch = compraHoy(p);
   var uds = f.units ? parseUnidades(f.units) : null;
-  if (!(uds > 0) && !(ch && ch.units > 0)) return { error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
+  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
   var precio = f.precio ? aCentFino(f.precio) : null;
   /* Tope contra erratas: un precio de compra muy lejos del de mercado se confirma con un segundo toque. */
   var vivo = precioVivo(x);
@@ -5458,6 +5514,7 @@ function revisarCompra(p, x, form) {
     if (q > 4 || q < 0.25) { x._okPrecio = true; return { error: "¿Seguro? Pones " + precioTxt(precio, mon) + " por participación y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa Guardar otra vez" }; }
   }
   if (!ch) return {}; /* sin foto todavía: precio y participaciones de la ficha valen para la primera */
+  if (!(ch.units > 0)) return {};
   var udsCambian = uds > 0 && Math.abs(uds - ch.units) > 1e-6;
   var precioOriginal = !ch.conflicto && ch.medio != null ? precioCampo(ch.medio) : p.precio != null ? precioCampo(p.precio) : "";
   var precioCambia = precio > 0 && String(f.precio).replace(/\./g, "").trim() !== precioOriginal;
@@ -5468,14 +5525,48 @@ function revisarCompra(p, x, form) {
       pos.units = uds > 0 ? uds : pos.units;
       if (udsCambian) fijarUnidades(S, pos.id, uds);
       var u = uds > 0 ? uds : ch.units;
-      if (precioCambia) {
-        var nat = Math.round(precio * u);
-        fijarAportado(S, pos.id, mon === base() ? nat : aBase(nat, cambioActual(S, mon) || 1));
-        delete pos.precio;
-      } else if (conflictoSigue) pos.precio = p.precio;
+      if (precioCambia) fijarPartida(S, pos.id, u, precio); /* participaciones y precio confirmados: punto de partida */ else if (conflictoSigue) pos.precio = p.precio;
       else delete pos.precio; /* desde ahora, el precio medio sale de lo aportado */
     }
   };
+}
+/* 2.10.2 · Punto de partida: participaciones y precio medio como dice el bróker hoy. Una pregunta, una pantalla. */
+function hojaPartida(p, volver) {
+  var hoyE = estadoAlDia(S), e = hoyE && hoyE.v[p.id], mz = mezclaDe(S, p, hoyE), mon = p.currency || base();
+  var u = e && e.units > 0 ? e.units : (unidadesEn(S, p.id, ultimoCorte(S), hoyISO()).unidades || p.units || null);
+  var medioFotos = u && e && e.inv > 0 ? precioMedio(S, p, hoyE) : null, cf = mz && mz.conflicto;
+  var chips = (cf ? '<button type="button" class="chip" data-h="pre:' + cf.precio + '">Tu ficha <span class="num">' + esc(precioTxt(cf.precio, mon)) + "</span></button>" : "") +
+    (medioFotos ? '<button type="button" class="chip" data-h="pre:' + medioFotos + '">Tus fotos <span class="num">' + esc(precioTxt(medioFotos, mon)) + "</span></button>" : "");
+  var cuerpo = '<p class="flujo-sub" style="margin-top:0">Pon lo que dice tu bróker de <b>' + esc(p.name) + "</b> hoy. Lo aportado pasará a participaciones × precio medio; el patrimonio no cambia.</p>" +
+    (mz && mz.sinUds.length ? '<p class="tiny">' + (mz.sinUds.length === 1 ? "Un movimiento anterior no tiene" : mz.sinUds.length + " movimientos anteriores no tienen") + " participaciones: se quedan como están en tu historial. Desde aquí, cada movimiento las llevará.</p>" : "") +
+    '<div class="dos">' + campo("Participaciones", '<input name="units" type="text" inputmode="decimal" value="' + esc(u ? numTexto(u).replace(/\./g, "") : "") + '">', "Las que tienes hoy") +
+    campo("Precio medio de compra", '<input class="importe" name="precio" type="text" inputmode="decimal" value="' + esc(cf ? precioCampo(cf.precio) : medioFotos ? precioCampo(medioFotos) : "") + '" placeholder="0,00">', "Lo que te costó cada una, de media") + "</div>" +
+    (chips ? '<div class="fm-chips" style="margin:-4px 0 12px">' + chips + "</div>" : "") +
+    '<p class="tiny num" id="partidaCuenta"></p>' + botonera("Fijar punto de partida");
+  var cuenta = function (form) {
+    var f = leerForm(form), uu = f.units ? parseUnidades(f.units) : 0, pr = f.precio ? aCentFino(f.precio) : 0, el = $("#partidaCuenta"); if (!el) return;
+    el.textContent = uu > 0 && pr > 0 ? "Aportado: " + numTexto(uu) + " × " + precioTxt(pr, mon) + " = " + dinero(Math.round(uu * pr), mon, 2) + (e ? " (ahora " + eur(e.inv, 2) + ")" : "") : "";
+  };
+  var okPrecio = false;
+  abrirHoja("Punto de partida", cuerpo, {
+    volver: volver || null,
+    alAccion: function (a, el, form) {
+      if (a === "__volver" && volver) return volver();
+      if (a.indexOf("pre:") === 0) { form.querySelector('[name="precio"]').value = precioCampo(Number(a.slice(4))); return cuenta(form); }
+    },
+    alCambiar: function (ev) { cuenta(ev.target.form); },
+    alEnviar: function (f, form) {
+      var uu = f.units ? parseUnidades(f.units) : 0, pr = f.precio ? aCentFino(f.precio) : 0;
+      if (!(uu > 0)) return avisar("Pon tus participaciones de hoy");
+      if (!(pr > 0)) return avisar("Pon tu precio medio de compra");
+      var vivo = precioVivo(p);
+      if (vivo && (!vivo.m || vivo.m === mon) && !okPrecio) { var q = pr / centFino(vivo.p); if (q > 4 || q < 0.25) { okPrecio = true; return avisar("¿Seguro? Pones " + precioTxt(pr, mon) + " y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa otra vez"); } }
+      cerrarHoja();
+      cambiar(function () { fijarPartida(S, p.id, uu, pr); }, "Punto de partida de " + p.name + ": " + numTexto(uu) + " × " + precioTxt(pr, mon));
+      if (volver) setTimeout(volver, 300);
+    }
+  });
+  setTimeout(function () { var fm = $("#hoja form"); if (fm) cuenta(fm); }, 0);
 }
 function leerPos(form) {
   var f = leerForm(form);
@@ -5533,8 +5624,13 @@ function hojaVerPos(id) {
     var ci = cuentaInfo(S, p, uc); if (!ci || !p.active) return "";
     var h = '<div class="nota cuenta-nota' + (ci.falta ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 16) + '<span>' + esc(ci.texto) + '</span>' +
       (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve Yahoo") + "</button>" : "") + "</div>";
-    var cf = conflictoCuenta(S, p, uc), mon = p.currency || base();
-    if (cf) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>No cuadra lo que pagaste.</b> Tu ficha: " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) +
+    var mz = mezclaDe(S, p, uc), cf = mz && mz.conflicto, mon = p.currency || base();
+    if (mz) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>Hay cifras con participaciones y sin ellas.</b> " +
+      (mz.sinUds.length ? (mz.sinUds.length === 1 ? "Un movimiento no las tiene" : mz.sinUds.length + " movimientos no las tienen") + (cf ? ", y " : ". ") : "") +
+      (cf ? (mz.sinUds.length ? "t" : "T") + "u ficha dice " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) + "</b> y tus fotos, <b class=\"num\">" + eur(cf.fotos, 2) + "</b>. " : "") +
+      "Fija una vez tu punto de partida con lo que dice tu bróker y desde ahí todo irá con participaciones." +
+      '<div class="botones" style="margin-top:8px"><button type="button" class="btn prim" data-h="partida">Fijar punto de partida</button></div></div></div>';
+    if (false) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>No cuadra lo que pagaste.</b> Tu ficha: " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) +
       "</b>. Tus fotos: <b class=\"num\">" + eur(cf.fotos, 2) + "</b>. ¿Cuál es el bueno? El patrimonio no cambia, solo lo aportado y el beneficio.<div class=\"botones\" style=\"margin-top:8px\">" +
       '<button type="button" class="btn" data-h="conf:ficha">' + eur(cf.ficha) + " (ficha)</button>" + '<button type="button" class="btn" data-h="conf:fotos">' + eur(cf.fotos) + " (fotos)</button>" +
       '<button type="button" class="btn" data-h="editar">Otra cifra</button></div></div></div>';
@@ -5578,6 +5674,7 @@ function hojaVerPos(id) {
         cambiar(function () { delete p.cuenta; }, p.name + ": la lleva Yahoo");
         return hojaVerPos(p.id);
       }
+      if (a === "partida") return hojaPartida(p, function () { hojaVerPos(p.id); });
       if (a === "conf:ficha" || a === "conf:fotos") {
         var cf = conflictoCuenta(S, p); if (!cf) return hojaVerPos(p.id);
         cambiar(function () { if (a === "conf:ficha") fijarAportado(S, p.id, cf.ficha); delete p.precio; }, "Aportado de " + p.name + ": " + eur(a === "conf:ficha" ? cf.ficha : cf.fotos));
@@ -5842,6 +5939,9 @@ function hojaMovimiento(kind, m, pre) {
       var gid = moveInv ? x.counterId : x.posId;
       /* En un traspaso guardamos igualmente la ganancia: es lo que dice qué parte es coste y viaja al fondo nuevo. */
       if (moveInv && f.unitsSrc) x.unitsSrc = parseUnidades(f.unitsSrc); else delete x.unitsSrc;
+      /* 2.10.2 · Nunca mezclar: si la posición va por participaciones, el movimiento las lleva (los antiguos sin ellas se pueden retocar). */
+      var fp = faltanParticipaciones(S, x);
+      if (fp && !(m && !(m.units > 0) && !(m.unitsSrc > 0))) { var dt = form.querySelector("details.mas-campos"); if (dt) dt.open = true; return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
       var uG2 = moveInv ? (x.unitsSrc || 0) : (x.units || 0);
       if (conGanancia || (moveInv && esTr)) x.gain = !f.gain ? gananciaPropuesta(S, gid, x.amount, uG2, x.date, m && m.id) : aCent(f.gain);
       if (d.kind === "move") { if (traspasable) { x.traspaso = esTr; recordarTraspaso(srcMov, esTr); } else delete x.traspaso; }
@@ -8780,7 +8880,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
+  var n = [["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
+    ["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
     ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Precios de mercado y el código se pone en la ficha de cada posición."],
     ["ojo", "Modo incógnito", "En la pantalla del cerrojo, enciende «Modo incógnito» y entra con las cifras de dinero como ****. Los porcentajes se ven. Se queda como lo dejes. Para verlas, «Ver cifras» bajo tu patrimonio (pide Face ID una vez). La copia y la mudanza salen siempre con las cifras reales."],
     ["hoja", "Plantas a su tamaño", "En el patio, la altura de cada planta es proporcional a lo que vale: el doble de euros, el doble de alta. El baremo de Ajustes › El patio decide solo si es brote, arbusto o árbol."],
@@ -12456,7 +12557,7 @@ function flujoCorte(soloIds) {
     var etiqueta = fUds ? "¿Cuántas participaciones tienes?" : aport ? "¿Cuánto has puesto en total" + (mon !== base() ? ", en " + base() : "") + "?" : conUnidades ? "Precio por participación hoy" : "¿Cuánto vale hoy?";
     var lineaUds = conUnidades ? '<div class="anterior uds">' + (r.unidadesCambio && r.unidadesAntes != null ?
         'Participaciones: <span class="num">' + numTexto(r.unidadesAntes) + " " + (r.unidadesCambio > 0 ? "+ " : "− ") + numTexto(Math.abs(r.unidadesCambio)) + " = " + numTexto(r.unidades) + "</span> <small>" + (r.unidadesEstimadas ? "≈ estimadas: algún movimiento no tenía participaciones. Corrígelas con lo que dice tu banco" : "por tus movimientos") + "</small>" :
-        'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button> · <button type="button" class="textlink" data-f="modoTotal">Escribir el total</button></div>' :
+        'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button></div>' :
       (!aport && !fUds && r.unidades > 0 ? '<div class="anterior uds">Participaciones: <span class="num">' + numTexto(r.unidades) + '</span> · <button type="button" class="textlink" data-f="modoTotal">Escribir el precio</button></div>' : "");
     var ref = "";
     if (aport) ref = '<div class="anterior">Lo que pagaste o metiste, sumado. Vale hoy <span class="num">' + dinero(F.entradas[p.id].nat, mon, 2) + "</span></div>";
@@ -13271,7 +13372,7 @@ function flujoMovimiento(kind, pre) {
     return lineas.map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
   }
   function campoTecla(nombre, etiqueta, valor, ayuda) {
-    return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">Opcional</span>') + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
+    return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">' + (udsObligatorias() && (nombre === "uds" || nombre === "udsSrc") ? "Hacen falta" : "Opcional") + "</span>") + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
       (ayuda ? "<small>" + ayuda + "</small>" : "") + "</button>";
   }
   /* Precio por participación (opcional): con dos de los tres datos (importe, participaciones, precio) se calcula el tercero. */
@@ -13289,6 +13390,12 @@ function flujoMovimiento(kind, pre) {
     var udsPuestas = u > 0 && !M.udsAuto, impPuesto = nat > 0 && !M.impAuto;
     if (nombre !== "imp" && udsPuestas && (!impPuesto || nombre === "precio" && M.impAuto) && M.paso !== "venta") { M.buf = centTexto(Math.round(pr * u * 100)).replace(/\./g, ""); M.impAuto = true; return; }
     if (nat > 0 && (!udsPuestas || nombre === "imp" && M.udsAuto)) { M.units = udsTexto(nat / 100 / pr); M.udsAuto = true; }
+  }
+  function udsObligatorias() {
+    if (!M.kind || !M.posId) return false;
+    var q = porId(S.posiciones, M.posId), c = M.counterId && porId(S.posiciones, M.counterId);
+    if (M.kind === "sell" || M.kind === "out") return porParticipaciones(S, q);
+    return porParticipaciones(S, q) || (M.kind === "move" && porParticipaciones(S, c));
   }
   function camposUdsMain() {
     var q = posP(), c = M.counterId && porId(S.posiciones, M.counterId), inf = infoHacienda(), h = "";
@@ -13351,6 +13458,8 @@ function flujoMovimiento(kind, pre) {
     var chip = M.kind ? '<div class="ap-tipo"><span class="chip-tipo">' + esc(chipTipo(inf)) + "</span>" +
       (inf.traspasable ? '<button type="button" class="interruptor ap-tr" role="switch" aria-checked="' + !!inf.esTr + '" data-f="traspaso"><span>' + (inf.esTr ? "Traspaso" : "Vender y comprar") + '</span><span class="pista"></span></button>' : "") + "</div>" : "";
     var ob = objetivosPosibles(), fuentes = S.fuentes.filter(function (f) { return !esFuenteAhorro(S, f.id); });
+    /* 2.10.2 · Si alguna de las dos va por participaciones, sus campos salen abiertos: hacen falta. */
+    if (udsObligatorias()) M.conUds = true;
     var opciones = '<div class="ap-chips ap-opciones">' +
       '<button type="button" class="chip" data-f="fecha">' + icono("reloj", 14) + esc(fechaChip()) + " ▾</button>" +
       '<button type="button" class="chip' + (M.nota ? " on" : "") + '" data-f="nota">' + icono("editar", 14) + (M.nota ? esc(M.nota.slice(0, 18)) + (M.nota.length > 18 ? "…" : "") : "Nota") + "</button>" +
@@ -13528,6 +13637,9 @@ function flujoMovimiento(kind, pre) {
       if (pre.volver) return pre.volver(true);
       if (nuevos.length) celebrarLogro(nuevos[0]);
     };
+    /* 2.10.2 · Nunca mezclar: una posición que va por participaciones no admite un movimiento sin ellas. */
+    var fp = faltanParticipaciones(S, x);
+    if (fp) { vibrar("ligero"); return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
     if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);

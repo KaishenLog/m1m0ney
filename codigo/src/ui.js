@@ -901,8 +901,8 @@ function filaPos(uc, total) {
 function lineaCuenta(p, uc) {
   if (!p.active || p.candidata) return "";
   var ci = cuentaInfo(S, p, uc); if (!ci) return "";
-  var cf = ci.yahoo && conflictoCuenta(S, p, uc);
-  return '<small class="cuenta-fila' + (ci.yahoo ? " yahoo" : "") + (ci.falta || cf ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 12) + esc(cf ? "Revisa lo aportado" : ci.corto) + "</small>";
+  var mz = mezclaDe(S, p, uc);
+  return '<small class="cuenta-fila' + (ci.yahoo ? " yahoo" : "") + (ci.falta || mz ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 12) + esc(mz ? "Revisa: punto de partida" : ci.corto) + "</small>";
 }
 function subPosiciones() {
   if (!S.posiciones.length) return vacio("patrimonio", "Sin posiciones", "Una posición es cada sitio donde tienes dinero: una cuenta, un fondo, una acción, una cripto.", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");

@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.10.1";
+var APP_VERSION = "2.10.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -331,7 +331,7 @@ function resumenAutos(autos) { var r = {}; Object.keys(autos).forEach(function (
 /* Lo que la ficha dice que pagaste frente a lo que dicen tus fotos. Solo con datos de antes de la 2.10.1: al resolverlo,
    el precio de compra deja de guardarse aparte. { ficha, fotos, units, precio } o null si cuadra. */
 function conflictoCuenta(S, p, hoyE) {
-  if (!cuentaYahoo(S, p) || !(p.precio > 0)) return null;
+  if (!porParticipaciones(S, p) || !(p.precio > 0)) return null;
   hoyE = hoyE || estadoAlDia(S);
   var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return null;
   var mon = p.currency || S.settings.base, nat = Math.round(p.precio * e.units);
@@ -339,11 +339,60 @@ function conflictoCuenta(S, p, hoyE) {
   var tol = Math.max(100, Math.round(Math.abs(e.inv) * 0.01));
   return Math.abs(ficha - e.inv) > tol ? { ficha: ficha, fotos: e.inv, units: e.units, precio: p.precio } : null;
 }
+/* ---------- 2.10.2 · Nunca mezclar cifras con participaciones y sin ellas (decisión de Joan, 18 dic 2026) ----------
+   Una inversión con participaciones va siempre con participaciones: sus movimientos las llevan y su foto es precio ×
+   participaciones. Una cuenta o una inversión sin participaciones va siempre en importes. Si ya había mezcla (como el
+   NASDAQ de Joan: 909 € aportados sin participaciones frente a 839 × 1,65 € en la ficha), Joan fija una vez un punto
+   de partida con lo que dice su bróker; desde ahí no se puede volver a mezclar. */
+function porParticipaciones(S, p) {
+  if (!p || esParado(S, p)) return false;
+  if (p.units > 0) return true;
+  var uc = ultimoCorte(S); return !!(uc && uc.v[p.id] && uc.v[p.id].units > 0);
+}
+/* Movimientos de una posición por participaciones que no las llevan (desde su punto de partida). */
+function movsSinParticipaciones(S, p) {
+  var desde = p.partida && p.partida.at || "";
+  return S.movimientos.filter(function (m) {
+    if (desde && (m.createdAt || m.date) <= desde) return false;
+    if (m.posId === p.id && (m.kind === "buy" || m.kind === "in" || m.kind === "move" || m.kind === "sell" || m.kind === "out")) return !(m.units > 0);
+    if (m.counterId === p.id && m.kind === "move") return !(m.unitsSrc > 0);
+    return false;
+  });
+}
+/* ¿Hay mezcla que pida un punto de partida? { sinUds: [movs], conflicto } o null. */
+function mezclaDe(S, p, hoyE) {
+  if (!porParticipaciones(S, p)) return null;
+  var sin = movsSinParticipaciones(S, p), cf = conflictoCuenta(S, p, hoyE);
+  return sin.length || cf ? { sinUds: sin, conflicto: cf } : null;
+}
+/* Antes de guardar un movimiento: ¿le faltan participaciones a una posición que va por participaciones? { pos, lado } o null. */
+function faltanParticipaciones(S, x) {
+  var ent = porId(S.posiciones, x.posId), sal = x.counterId ? porId(S.posiciones, x.counterId) : null;
+  if ((x.kind === "buy" || x.kind === "in" || x.kind === "move") && porParticipaciones(S, ent) && !(x.units > 0)) return { pos: ent, lado: "entran" };
+  if ((x.kind === "sell" || x.kind === "out") && porParticipaciones(S, ent) && !(x.units > 0)) return { pos: ent, lado: "salen" };
+  if (x.kind === "move" && porParticipaciones(S, sal) && !(x.unitsSrc > 0)) return { pos: sal, lado: "salen" };
+  return null;
+}
+/* Fija el punto de partida: participaciones y precio medio como dice el bróker hoy. El patrimonio no cambia. */
+function fijarPartida(S, posId, u, precio) {
+  var p = porId(S.posiciones, posId); if (!p || !(u > 0) || !(precio > 0)) return false;
+  var mon = p.currency || S.settings.base, uc = ultimoCorte(S);
+  if (uc && uc.v[posId]) {
+    fijarUnidades(S, posId, u);
+    var nat = Math.round(precio * u);
+    fijarAportado(S, posId, mon === S.settings.base ? nat : aBase(nat, cambioActual(S, mon) || 1));
+    delete p.precio;
+  } else p.precio = precio;
+  p.units = u;
+  p.partida = { f: hoyISO(), at: new Date().toISOString() };
+  return true;
+}
+
 /* Si el precio de compra de la ficha ya cuadra con lo aportado, deja de guardarse aparte (desde ahí sale de lo aportado). */
 function asentarCuentas(S) {
   var hoyE = null;
   S.posiciones.forEach(function (p) {
-    if (!cuentaYahoo(S, p) || !(p.precio > 0)) return;
+    if (!porParticipaciones(S, p) || !(p.precio > 0)) return;
     var uc = ultimoCorte(S); if (!uc || !uc.v[p.id]) return; /* sin foto todavía: el precio de la ficha hará falta para la primera */
     hoyE = hoyE || estadoAlDia(S);
     var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return;
@@ -1091,6 +1140,7 @@ function sanear(S) {
   });
   /* 2.10.1 · Quién lleva la cuenta: solo se guarda «mano»; sin nada, con código la lleva Yahoo. */
   S.posiciones.forEach(function (p) { if (p.cuenta !== "mano") delete p.cuenta; });
+  S.posiciones.forEach(function (p) { var x = p.partida; if (x != null && !(x && /^\d{4}-\d\d-\d\d$/.test(x.f || "") && typeof x.at === "string")) delete p.partida; else if (x) p.partida = { f: x.f, at: x.at.slice(0, 30) }; });
   var pu = S.settings.puente;
   if (pu != null) S.settings.puente = typeof pu === "object" && !Array.isArray(pu) && /^https:\/\/[a-z0-9.\-]+\.workers\.dev$/i.test(String(pu.url || "")) ?
     { on: !!pu.on, url: String(pu.url), clave: String(pu.clave || "").slice(0, 60) } : null;
@@ -1466,7 +1516,7 @@ function planDelMes(S, plan) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { periodo: periodo, finDePeriodo: finDePeriodo, fechaLimite: fechaLimite, progresoObjetivo: progresoObjetivo, revisarLogros: revisarLogros,
-    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, cuentaYahoo: cuentaYahoo, autoDe: autoDe, autosDe: autosDe, conflictoCuenta: conflictoCuenta, asentarCuentas: asentarCuentas, fijarAportado: fijarAportado, fijarUnidades: fijarUnidades, precioMedio: precioMedio, centFino: centFino, aCentFino: aCentFino, guardarPreciosVivos: guardarPreciosVivos, PRECIOS_VIVOS: PRECIOS_VIVOS, APP_VERSION: APP_VERSION });
+    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, cuentaYahoo: cuentaYahoo, autoDe: autoDe, autosDe: autosDe, conflictoCuenta: conflictoCuenta, asentarCuentas: asentarCuentas, fijarAportado: fijarAportado, fijarUnidades: fijarUnidades, precioMedio: precioMedio, centFino: centFino, aCentFino: aCentFino, guardarPreciosVivos: guardarPreciosVivos, porParticipaciones: porParticipaciones, mezclaDe: mezclaDe, faltanParticipaciones: faltanParticipaciones, fijarPartida: fijarPartida, movsSinParticipaciones: movsSinParticipaciones, PRECIOS_VIVOS: PRECIOS_VIVOS, APP_VERSION: APP_VERSION });
 }
 
 /* Rentabilidad anual de lo invertido (TIR de dinero ponderado). Solo cuentan las posiciones de inversión:

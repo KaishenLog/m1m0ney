@@ -72,11 +72,12 @@ async def main():
         await J("S.settings.ultimoPar={}; flujoMovimiento(null,{verbo:'movi'}); 0"); await pg.wait_for_timeout(250)
         await elegir("desde", "p-nom"); await elegir("hacia", "p-msci")
         for k in "300": await pg.click('#flujo [data-f="k:%s"]' % k)
+        await pg.click('#flujo [data-f="campo:uds"]'); await pg.click('#flujo [data-f="k:4"]')  # 2.10.2: por participaciones, siempre con ellas
         await pg.click("#apPrim"); await pg.wait_for_timeout(400)
         m1 = await J("(()=>{const m=S.movimientos[S.movimientos.length-1];return [m.kind,m.posId,m.counterId]})()")
         await J("flujoMovimiento(null,{verbo:'movi'}); 0"); await pg.wait_for_timeout(250); await pg.click('#flujo [data-f="intercambiar"]')
         for k in "500": await pg.click('#flujo [data-f="k:%s"]' % k)
-        await pg.click("#apPrim"); await pg.wait_for_timeout(250); await pg.click('#flujo [data-f="apuntar"]'); await pg.wait_for_timeout(400)
+        await pg.click("#apPrim"); await pg.wait_for_timeout(250); await pg.click('#flujo [data-f="campo:uds"]'); await pg.click('#flujo [data-f="k:6"]'); await pg.click('#flujo [data-f="apuntar"]'); await pg.wait_for_timeout(400)
         m2 = await J("(()=>{const m=S.movimientos[S.movimientos.length-1];return [m.kind,m.posId,m.counterId]})()")
         ni = await J("S.ingresos.length")
         await J("flujoMovimiento(null,{verbo:'entro', posId:'p-nom'}); 0"); await pg.wait_for_timeout(250)

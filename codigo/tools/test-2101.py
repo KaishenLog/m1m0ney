@@ -21,7 +21,7 @@ CONF = {"on": True, "url": PUENTE, "clave": ""}
 async def nueva(b, puente=CONF, prep=None):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.10.1"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.10.2"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107
@@ -62,20 +62,24 @@ async def main():
         ok("4 · la foto guardada no cambia (el pasado no se mueve)", foto["msci"]["val"] == 3661964, foto["msci"])
         await J("irA('patrimonio'); 0"); await pg.wait_for_timeout(700)
         filas = await J("Object.fromEntries([...document.querySelectorAll('.fila[data-a^=verPos]')].map(f=>[f.dataset.a.slice(7),(f.querySelector('.cuenta-fila')||{}).innerText||null]))")
-        ok("5 · en Patrimonio, la fila con datos que no cuadran dice «Revisa lo aportado»", filas.get("p-msci") == "Revisa lo aportado", filas)
+        ok("5 · en Patrimonio, la fila con cifras mezcladas dice «Revisa: punto de partida»", filas.get("p-msci") == "Revisa: punto de partida", filas)
         ok("6 · las demás inversiones dicen «A mano · 31 oct»; las cuentas (dinero parado), nada", filas.get("p-pp") == "A mano · 31 oct" and filas.get("p-nom") is None, filas)
         await pg.screenshot(path=SHOT + "1-patrimonio.png")
         # ---------- Ficha: conflicto ----------
         await J("hojaVerPos('p-msci'); 0"); await pg.wait_for_timeout(600)
         t = await J("document.querySelector('#hoja').innerText.replace(/\\s+/g,' ')")
         ok("7 · la ficha dice «Automático · Yahoo, precio del 17 dic»", "Automático · Yahoo, precio del 17 dic" in t, re.findall(r"Automático[^.]*", t))
-        ok("8 · y enseña las dos cifras que no cuadran: ficha 32.065,20 € y fotos 23.400,00 €", "No cuadra lo que pagaste" in t and "32.065,20" in t and "23.400,00" in t, re.findall(r"No cuadra.{0,200}", t))
+        ok("8 · y explica la mezcla: ficha 32.065,20 € frente a fotos 23.400,00 €, con «Fijar punto de partida»", "Hay cifras con participaciones y sin ellas" in t and "32.065,20" in t and "23.400,00" in t and "Fijar punto de partida" in t, re.findall(r"Hay cifras.{0,260}", t))
         await pg.screenshot(path=SHOT + "2-ficha-conflicto.png")
-        await pg.click('#hoja [data-h="conf:ficha"]'); await pg.wait_for_timeout(700)
+        await pg.click('#hoja [data-h="partida"]'); await pg.wait_for_timeout(600)
+        t = await J("[document.querySelector('#hoja').innerText.replace(/\\s+/g,' '), document.querySelector('#hoja [name=units]').value, document.querySelector('#hoja [name=precio]').value]")
+        ok("8b · «Punto de partida»: una pantalla con participaciones y precio medio, y botones con la cifra de la ficha y la de las fotos", "Punto de partida" in t[0] and t[1] == "493,3107" and t[2] == "65,00" and "Tus fotos" in t[0] and "Aportado: 493,3107 × 65,00" in t[0], t)
+        await pg.screenshot(path=SHOT + "2b-partida.png")
+        await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(900)
         e2 = await J(E)
-        ok("9 · al elegir la ficha, lo aportado pasa a 32.065,20 € y el patrimonio no cambia", e2["inv"] == INV_FICHA and e2["tv"] == e["tv"] and e2["val"] == VAL_AUTO, e2)
-        r = await J("[S.posiciones.find(p=>p.id==='p-msci').precio, conflictoCuenta(S,S.posiciones.find(p=>p.id==='p-msci'))]")
-        ok("10 · resuelto: el precio de compra deja de guardarse aparte y ya no hay conflicto", r == [None, None], r)
+        ok("9 · al fijarlo, lo aportado pasa a 32.065,20 € y el patrimonio no cambia", e2["inv"] == INV_FICHA and e2["tv"] == e["tv"] and e2["val"] == VAL_AUTO, e2)
+        r = await J("(()=>{const p=S.posiciones.find(p=>p.id==='p-msci');return [p.precio||null, mezclaDe(S,p), !!p.partida]})()")
+        ok("10 · resuelto: queda su punto de partida y ya no hay mezcla", r == [None, None, True], r)
         t = await J("document.querySelector('#hoja').innerText.replace(/\\s+/g,' ')")
         ok("11 · la ficha ya no avisa y enseña el coste medio con decimales (65,00 €)", "No cuadra" not in t and "coste medio 65,00 €" in t, re.findall(r"participaciones[^·]*·[^\n]{0,40}", t))
         # ---------- Editar: precio medio y participaciones ----------
@@ -117,6 +121,25 @@ async def main():
         r = await J("(()=>{const c=ultimoCorte(S),e=c.v['p-msci'];return [c.date,e.nat,e.units,e.unitPrice,e.inv]})()")
         ok("20 · al guardar, la foto guarda participaciones, precio con decimales y valor exactos", r == [FECHA[:10], 4006173, 500, 8012.345, 3453175], r)
         await J("cerrarFlujo(); pintar(); 0"); await pg.wait_for_timeout(300)
+        # ---------- 2.10.2 · Sin mezclar ----------
+        r = await J("hojaMovimiento('buy', null, {posId:'p-msci', counterId:'p-nom', amount:10000}); 0"); await pg.wait_for_timeout(500)
+        n0 = await J("S.movimientos.length")
+        await pg.fill('#hoja input[name="amount"]', "100"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
+        t = await J("[(document.getElementById('aviso')||{}).innerText||'', S.movimientos.length]")
+        ok("21b · una compra en una posición por participaciones sin decir cuántas no se guarda", "todo va con participaciones" in t[0] and t[1] == n0, t)
+        await pg.fill('#hoja input[name="units"]', "1,25"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(700)
+        r = await J("(()=>{const m=S.movimientos[S.movimientos.length-1];return [S.movimientos.length, m.units, mezclaDe(S,S.posiciones.find(p=>p.id==='p-msci'))]})()")
+        ok("21c · con las participaciones, sí; y no vuelve a haber mezcla", r[0] == n0 + 1 and r[1] == 1.25 and r[2] is None, r)
+        r = await J("[!!faltanParticipaciones(S,{kind:'sell',posId:'p-btc',counterId:'p-nom',amount:5000}), !!faltanParticipaciones(S,{kind:'sell',posId:'p-btc',counterId:'p-nom',amount:5000,units:0.01}), !!faltanParticipaciones(S,{kind:'in',posId:'p-nom',amount:5000}), !!faltanParticipaciones(S,{kind:'move',posId:'p-sp',counterId:'p-eth',amount:5000,units:0})]")
+        ok("21d · ventas y traspasos también: sin participaciones no; las cuentas y las posiciones en importes, sin cambios", r == [True, False, False, True], r)
+        await J("flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(900)
+        t = await J("document.getElementById('flujo').innerText")
+        ok("21e · en la foto ya no está «Escribir el total» en las que van por participaciones", "Escribir el total" not in t and "Corregir" in t, t[:160])
+        await J("cerrarFlujo(); hojaPosicion(S.posiciones.find(p=>p.id==='p-sp')); 0"); await pg.wait_for_timeout(500)
+        await pg.fill('#hoja input[name="precio"]', "12"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
+        t = await J("[(document.getElementById('aviso')||{}).innerText||'', S.posiciones.find(p=>p.id==='p-sp').precio||null]")
+        ok("21f · en una posición en importes, un precio de compra sin participaciones no se guarda", "pon también tus participaciones" in t[0] and t[1] is None, t)
+        await J("cerrarHoja(); 0")
         todos += errs; await c.close()
 
         # ---------- Nueva posición con código: lo aportado de la ficha ----------

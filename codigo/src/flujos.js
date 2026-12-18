@@ -308,7 +308,7 @@ function flujoCorte(soloIds) {
     var etiqueta = fUds ? "¿Cuántas participaciones tienes?" : aport ? "¿Cuánto has puesto en total" + (mon !== base() ? ", en " + base() : "") + "?" : conUnidades ? "Precio por participación hoy" : "¿Cuánto vale hoy?";
     var lineaUds = conUnidades ? '<div class="anterior uds">' + (r.unidadesCambio && r.unidadesAntes != null ?
         'Participaciones: <span class="num">' + numTexto(r.unidadesAntes) + " " + (r.unidadesCambio > 0 ? "+ " : "− ") + numTexto(Math.abs(r.unidadesCambio)) + " = " + numTexto(r.unidades) + "</span> <small>" + (r.unidadesEstimadas ? "≈ estimadas: algún movimiento no tenía participaciones. Corrígelas con lo que dice tu banco" : "por tus movimientos") + "</small>" :
-        'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button> · <button type="button" class="textlink" data-f="modoTotal">Escribir el total</button></div>' :
+        'Participaciones: <span class="num">' + numTexto(r.unidades) + "</span>") + ' · <button type="button" class="textlink" data-f="uds">Corregir</button></div>' :
       (!aport && !fUds && r.unidades > 0 ? '<div class="anterior uds">Participaciones: <span class="num">' + numTexto(r.unidades) + '</span> · <button type="button" class="textlink" data-f="modoTotal">Escribir el precio</button></div>' : "");
     var ref = "";
     if (aport) ref = '<div class="anterior">Lo que pagaste o metiste, sumado. Vale hoy <span class="num">' + dinero(F.entradas[p.id].nat, mon, 2) + "</span></div>";
@@ -1123,7 +1123,7 @@ function flujoMovimiento(kind, pre) {
     return lineas.map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
   }
   function campoTecla(nombre, etiqueta, valor, ayuda) {
-    return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">Opcional</span>') + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
+    return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">' + (udsObligatorias() && (nombre === "uds" || nombre === "udsSrc") ? "Hacen falta" : "Opcional") + "</span>") + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
       (ayuda ? "<small>" + ayuda + "</small>" : "") + "</button>";
   }
   /* Precio por participación (opcional): con dos de los tres datos (importe, participaciones, precio) se calcula el tercero. */
@@ -1141,6 +1141,12 @@ function flujoMovimiento(kind, pre) {
     var udsPuestas = u > 0 && !M.udsAuto, impPuesto = nat > 0 && !M.impAuto;
     if (nombre !== "imp" && udsPuestas && (!impPuesto || nombre === "precio" && M.impAuto) && M.paso !== "venta") { M.buf = centTexto(Math.round(pr * u * 100)).replace(/\./g, ""); M.impAuto = true; return; }
     if (nat > 0 && (!udsPuestas || nombre === "imp" && M.udsAuto)) { M.units = udsTexto(nat / 100 / pr); M.udsAuto = true; }
+  }
+  function udsObligatorias() {
+    if (!M.kind || !M.posId) return false;
+    var q = porId(S.posiciones, M.posId), c = M.counterId && porId(S.posiciones, M.counterId);
+    if (M.kind === "sell" || M.kind === "out") return porParticipaciones(S, q);
+    return porParticipaciones(S, q) || (M.kind === "move" && porParticipaciones(S, c));
   }
   function camposUdsMain() {
     var q = posP(), c = M.counterId && porId(S.posiciones, M.counterId), inf = infoHacienda(), h = "";
@@ -1203,6 +1209,8 @@ function flujoMovimiento(kind, pre) {
     var chip = M.kind ? '<div class="ap-tipo"><span class="chip-tipo">' + esc(chipTipo(inf)) + "</span>" +
       (inf.traspasable ? '<button type="button" class="interruptor ap-tr" role="switch" aria-checked="' + !!inf.esTr + '" data-f="traspaso"><span>' + (inf.esTr ? "Traspaso" : "Vender y comprar") + '</span><span class="pista"></span></button>' : "") + "</div>" : "";
     var ob = objetivosPosibles(), fuentes = S.fuentes.filter(function (f) { return !esFuenteAhorro(S, f.id); });
+    /* 2.10.2 · Si alguna de las dos va por participaciones, sus campos salen abiertos: hacen falta. */
+    if (udsObligatorias()) M.conUds = true;
     var opciones = '<div class="ap-chips ap-opciones">' +
       '<button type="button" class="chip" data-f="fecha">' + icono("reloj", 14) + esc(fechaChip()) + " ▾</button>" +
       '<button type="button" class="chip' + (M.nota ? " on" : "") + '" data-f="nota">' + icono("editar", 14) + (M.nota ? esc(M.nota.slice(0, 18)) + (M.nota.length > 18 ? "…" : "") : "Nota") + "</button>" +
@@ -1380,6 +1388,9 @@ function flujoMovimiento(kind, pre) {
       if (pre.volver) return pre.volver(true);
       if (nuevos.length) celebrarLogro(nuevos[0]);
     };
+    /* 2.10.2 · Nunca mezclar: una posición que va por participaciones no admite un movimiento sin ellas. */
+    var fp = faltanParticipaciones(S, x);
+    if (fp) { vibrar("ligero"); return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
     if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);
