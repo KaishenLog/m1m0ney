@@ -29,7 +29,7 @@ async def main():
         await pg.screenshot(path=SHOT + "hud-1-vertical.png")
         # 8 · Consulta con un dedo: la foto más cercana en x y sus cifras exactas
         g = await J("(()=>{const r=document.querySelector('.hud-graf').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
-        x, y = g[0] + g[2] * 0.37, g[1] + g[3] * 0.6
+        x, y = g[0] + g[2] * 0.43, g[1] + g[3] * 0.62  # 2.11: gráfico a todo el ancho; lejos de las etiquetas de objetivos
         await toque(cdp, "touchStart", [(x, y)]); await pg.wait_for_timeout(60)
         await toque(cdp, "touchMove", [(x + 3, y)]); await pg.wait_for_timeout(60); await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(120)
         r = await J("""((x)=>{const G=HUD.G, gr=document.querySelector('.hud-graf').getBoundingClientRect(), lx=x-gr.left, t=G.tDeX(lx);
@@ -123,7 +123,7 @@ async def main():
         nota = await J("document.querySelector('.hud-nota').textContent")
         await J("document.querySelector('[data-hud=\"cerrarHoja\"]').click(); 0"); await pg.wait_for_timeout(250)
         ll = await J("(document.querySelector('.hud-llegas')||{}).innerText||''")
-        cap = await J("document.querySelector('[data-hud=\"capas\"]').textContent")
+        cap = await J("(()=>{const b=document.querySelector('[data-hud=\"capas\"]');return (b.getAttribute('aria-label')||b.textContent).split(' (')[0]})()")  # 2.11: el asa de capas lo dice en su nombre accesible
         ok("Capas · cuatro «Pronto» desactivadas; la proyección pone «Todo + futuro», el cono y «cuándo llegas»; la nota dice «No es una previsión»", len(pronto) == 4 and all("Pronto" in x for x in pronto) and "No es una previsión" in nota and "CUÁNDO LLEGAS" in ll.upper() and "Con la media" in ll and cap == "Capas · 6" and await J("!!document.querySelector('.hud-cono') && !!document.querySelector('.hud-futuro')"), [pronto, ll.replace("\n", " · "), cap])
         await pg.screenshot(path=SHOT + "hud-6-proyeccion.png")
         await J("cerrarHud(true); 0"); await pg.wait_for_timeout(200)

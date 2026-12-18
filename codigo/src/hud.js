@@ -175,6 +175,9 @@ function hudResize() { if (HUD) hudPintar(); }
 var ICO_GIRAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 9a9 9 0 0 1 3-4M3 5v4h4M21 15a9 9 0 0 1-3 4M21 19v-4h-4"/></svg>';
 var ICO_VERTICAL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>';
 var ICO_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+var ICO_COMPARAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 20l6-3 4 1 8-5" opacity=".55"/></svg>';
+var ICO_ARRIBA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+var ICO_ABAJO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 function hudMontar() {
   var el = HUD.el;
   el.addEventListener("click", hudClick);
@@ -203,7 +206,11 @@ function hudCabecera() {
   var capas = hudBtn("capas", "Capas · " + hudNCapas(), { aria: 'aria-pressed="' + (HUD.hoja === "capas") + '"' });
   var rangos = hudRangos();
   var dibOn = !!(HUD.dib && HUD.dib.on), dibujar = HUD.vista === "grafico" ? hudBtn("dibujar", ICO_LAPIZ + (g ? "" : "<span>Dibujar</span>"), { cls: "dib-btn" + (g ? " hud-ico" : ""), aria: 'aria-pressed="' + dibOn + '" aria-label="Dibujar en el gráfico (D)"' }) : "";
-  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2">' + vista + '<div class="hud-fila2-d">' + dibujar + capas + "</div></div>" + hudSegPos() + "</header>";
+  /* 2.11 · «Tu mezcla»: asa para cerrar, la serie a la izquierda y Comparar y Girar a la derecha. Dibujar, Tabla y Capas bajan al pie. */
+  if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button>' +
+    '<div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' +
+    hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"', dis: typeof abrirComparar !== "function" }) +
+    hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + hudSegPos() + "</header>";
   var tabla = hudBtn("vista:" + (HUD.vista === "tabla" ? "grafico" : "tabla"), HUD.vista === "tabla" ? "Gráfico" : "Tabla", { aria: 'aria-pressed="' + (HUD.vista === "tabla") + '"' });
   return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + dibujar + capas + tabla + girar + "</header>";
 }
@@ -232,21 +239,33 @@ function hudPintar() {
   }
   el.classList.toggle("comparando", !!HUD.cmp);
   if (HUD.cmp) return hudCmpPintar();
+  var mapa = '<div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
   var cuerpo = HUD.vista === "tabla" ? '<div class="hud-tabla-caja">' + hudTabla() + "</div>" :
-    '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div><div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
+    '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' + (g ? mapa : "");
+  /* 2.11 · Pie en vertical: rangos, minimapa con el lápiz al lado y «↑ Tabla»; las capas, en el borde derecho */
+  var pieV = "";
+  if (!g && HUD.vista === "tabla") pieV = '<div class="hud-pie2">' + hudBtn("vista:grafico", ICO_ABAJO + "<span>Gráfico</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Volver al gráfico"' }) + "</div>";
+  else if (!g) {
+    var dibOnV = !!(HUD.dib && HUD.dib.on), pocas = HUD.d.val.length < 2;
+    pieV = (pocas ? "" : hudRangos()) +
+      '<div class="hud-pie">' + (pocas ? '<p class="hud-ayuda">Con dos fotos ya verás la línea.</p>' : mapa) +
+      (pocas ? "" : hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + dibOnV + '" aria-label="Dibujar (D)" title="Dibujar"' })) + "</div>" +
+      '<div class="hud-pie2">' + hudBtn("vista:tabla", ICO_ARRIBA + "<span>Tabla</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Ver la tabla"' }) + "</div>" +
+      '<button type="button" class="hud-borde-der" data-hud="capas" aria-pressed="' + (HUD.hoja === "capas") + '" aria-label="Capas · ' + hudNCapas() + ' (serie y capas)"><i></i><i></i></button>';
+  }
   el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' +
     hudCabecera() +
     '<div class="hud-cuerpo' + (HUD.vista === "tabla" ? " con-tabla" : "") + '">' + (HUD.vista === "tabla" ? "" : '<div class="hud-lect hud-panel" aria-hidden="true"></div>') + cuerpo +
     (g && HUD.vista !== "tabla" ? '<aside class="hud-lado"></aside>' + (HUD.modo === "precio" ? '<div class="hud-lats">' + hudLaterales() + "</div>" : "") : "") + "</div>" +
-    (g ? "" : HUD.vista === "tabla" ? "" : hudRangos()) +
-    (HUD.vista === "tabla" ? "" : '<p class="hud-ayuda">' + (HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar") + "</p>") +
+    pieV +
+    (g && HUD.vista !== "tabla" ? '<p class="hud-ayuda">' + (HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar") + "</p>" : "") +
     (HUD.hoja ? hudHoja() : "") +
     '<div class="hud-vivo" aria-live="polite"></div>';
   if (g && HUD.fuente.tipo === "posicion") { var lado = el.querySelector(".hud-lado"); if (lado) lado.insertAdjacentHTML("afterbegin", hudSegPos()); }
   /* 2.9 · Dibujar: barra de herramientas debajo del gráfico (en vertical) o arriba del lateral (girado) */
   if (HUD.vista === "grafico" && HUD.dib && HUD.dib.on) {
     if (g) { var lado2 = el.querySelector(".hud-lado"); if (lado2) lado2.insertAdjacentHTML("afterbegin", dibDockHtml()); }
-    else { var mp = el.querySelector(".hud-mapa"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
+    else { var mp = el.querySelector(".hud-rangos") || el.querySelector(".hud-pie"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
   }
   if (HUD.vista === "grafico") {
     hudDibujar(); hudGestos(); hudLectura(); if (typeof dibAyuda === "function" && HUD.dib && HUD.dib.on) dibAyuda();
@@ -271,7 +290,7 @@ function hudResumen() {
 function hudGeo() {
   var g = HUD.el.querySelector(".hud-graf"); if (!g) return null;
   var W = Math.max(120, g.clientWidth), H = Math.max(120, g.clientHeight), pr = HUD.modo === "precio";
-  var G = { W: W, H: H, pl: 6, pr: 56, pt: 16, pb: 24 }, w = HUD.win, d = HUD.d;
+  var G = { W: W, H: H, pl: 12, pr: 60, pt: 18, pb: 26 }, w = HUD.win, d = HUD.d; /* 2.11 · márgenes de «Tu mezcla» */
   G.x = function (t) { return G.pl + (t - w.t0) / (w.t1 - w.t0 || 1) * (W - G.pl - G.pr); };
   G.tDeX = function (x) { return w.t0 + (x - G.pl) / (W - G.pl - G.pr) * (w.t1 - w.t0); };
   var vis = hudVisibles(), lo = Infinity, hi = -Infinity, mete = function (v) { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } };
@@ -461,13 +480,17 @@ function hudCambio(ka, kb) {
 }
 function hudLectValor(sel) {
   var d = HUD.d, k = sel != null ? sel : d.val[d.val.length - 1], p = d.pts[k], k0 = hudPrimeroVisible();
-  var et = (sel == null ? "Última foto · " : "") + hudFechaEt(p.fecha) + " · Foto " + (k + 1);
+  var et = (sel == null ? "Última foto · " : "Foto · ") + hudFechaEt(p.fecha);
   var h = '<div class="hud-et">' + et + '</div><div class="hud-cifra hud-grande" data-v="' + p.vale + '">' + eur(p.vale, 2) + "</div>";
-  if (!d.plana) h += '<div class="hud-l2"><span><i class="hud-pt tuyo"></i>Pusiste <b class="hud-cifra">' + eur(p.pusiste) + '</b></span><span><i class="hud-pt mercado"></i>Del mercado <b class="hud-cifra ' + hudCls(p.mercado) + '">' + eurS(p.mercado) + "</b></span></div>";
+  /* 2.11 · Tres celdas: Pusiste, Del mercado y el cambio del rango que ves */
+  var celda = function (k1, v, cls, sub) { return '<div class="hud-celda"><span class="hud-celda-k">' + k1 + '</span><b class="hud-cifra ' + (cls || "") + '">' + v + "</b>" + (sub ? "<small class=\"hud-cifra\">" + sub + "</small>" : "") + "</div>"; };
+  var celdas = "";
+  if (!d.plana) celdas += celda("Pusiste", eur(p.pusiste)) + celda("Del mercado", eurS(p.mercado), "hud-acento");
   if (k0 != null && k0 !== k && d.pts[k0]) {
-    var ch = hudCambio(k0, k);
-    h += '<div class="hud-l3">Desde ' + hudMes(d.pts[k0].fecha) + ': <b class="hud-cifra ' + hudCls(ch.total) + '">' + eurS(ch.total) + "</b>" + (d.plana ? "" : ' · tuyos <b class="hud-cifra">' + eurS(ch.tuyo) + '</b> · mercado <b class="hud-cifra ' + hudCls(ch.mercado) + '">' + eurS(ch.mercado) + "</b>") + "</div>";
+    var ch = hudCambio(k0, k), base0 = d.pts[k0].vale, etR = !HUD.libre && HUD.rango ? (RANGOS_HUD.filter(function (r) { return r[0] === HUD.rango; })[0] || [0, ""])[1] : "desde " + hudMes(d.pts[k0].fecha);
+    celdas += celda("Cambio " + etR, eurS(ch.total), "", base0 ? pctSigno(ch.total / base0 * 100) : "");
   }
+  if (celdas) h += '<div class="hud-celdas">' + celdas + "</div>";
   if (p.sinActualizar && HUD.fuente.tipo === "posicion") h += '<div class="hud-l3 hud-tenue">No se actualizó en esta foto: es el valor de la anterior.</div>';
   if (d.plana) h += '<div class="hud-l3 hud-tenue">Dinero parado: lo que pusiste es lo que vale.</div>';
   return h;
@@ -1288,7 +1311,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
+  var n = [["grafica", "Gráficos «Tu mezcla»", "El gráfico a pantalla completa estrena aspecto: siempre oscuro sobre la foto de tu cielo, línea blanca, lo del mercado en violeta y un panel con Pusiste, Del mercado y el cambio del rango que miras. El gráfico ocupa todo el ancho, con el eje a la derecha. Arriba, la serie, Comparar y Girar; abajo, los rangos, el minimapa, el lápiz para dibujar y «Tabla». Las capas, en el asa del borde derecho. Para cerrar, el asa de arriba."],
+    ["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
     ["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
     ["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
     ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Precios de mercado y el código se pone en la ficha de cada posición."],

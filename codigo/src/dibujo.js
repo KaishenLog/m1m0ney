@@ -4,7 +4,7 @@
    Cada dibujo se guarda en fecha y valor (no en píxeles): sigue en su sitio al acercar, mover o girar.
    Se guardan por serie y modo en S.dibujos y viajan en la copia y la mudanza.
    ========================================================================= */
-var DIB_COL = ["#8FE3FF", "#FFD68C", "#5FD99A", "#EDB8F7", "#FF9C93"];
+var DIB_COL = ["#C9A7FF", "#FFD27A", "#8FE3C0", "#FF9FB5", "#FFFFFF"]; /* 2.11 · violeta, oro, menta, rosa y blanco */
 var DIB_HERR = [
   ["cursor", "Mover", "Esc", '<path d="M6 3l12 9-6 1.2L9.5 20z"/>'],
   ["tendencia", "Tendencia", "T", '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],

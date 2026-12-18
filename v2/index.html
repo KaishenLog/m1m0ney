@@ -1232,13 +1232,13 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
    2.5 · Modo HUD (siempre oscuro, sin backdrop-filter: los paneles son tinte, no cristal)
    ========================================================================= */
 .hud {
-  --hud-cian:#8FE3FF; --hud-cian-et:rgba(143,227,255,.88);
+  --hud-cian:#C9A7FF; --hud-cian-et:rgba(201,167,255,.88);
   --hud-texto:#E7F8FF; --hud-texto-2:rgba(231,248,255,.72);
-  --hud-rejilla:rgba(143,227,255,.06); --hud-borde:rgba(143,227,255,.38); --hud-borde-btn:rgba(143,227,255,.32);
-  --hud-panel:rgba(8,13,20,.74); --hud-btn:rgba(8,13,20,.55); --hud-btn-on:rgba(143,227,255,.18);
-  --hud-esquina:rgba(143,227,255,.65); --hud-objetivo:#FFD68C; --hud-compra:#5FD99A;
+  --hud-rejilla:rgba(201,167,255,.06); --hud-borde:rgba(201,167,255,.38); --hud-borde-btn:rgba(201,167,255,.32);
+  --hud-panel:rgba(8,13,20,.74); --hud-btn:rgba(8,13,20,.55); --hud-btn-on:rgba(201,167,255,.18);
+  --hud-esquina:rgba(201,167,255,.65); --hud-objetivo:#FFD68C; --hud-compra:#5FD99A;
   --hud-tuyo:#8CBBFF; --hud-mercado:#EDB8F7; --hud-positivo:#5FD99A; --hud-negativo:#FF9C93; --hud-aviso:#FF9F5A;
-  --cmp-1:#8FE3FF; --cmp-2:#FFB86B; --cmp-3:#C9A2FF; --cmp-4:#5FD99A; --cmp-infl:#B3BDC9; --cmp-esp:#FFD68C;
+  --cmp-1:#C9A7FF; --cmp-2:#FFB86B; --cmp-3:#C9A2FF; --cmp-4:#5FD99A; --cmp-infl:#B3BDC9; --cmp-esp:#FFD68C;
   position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #03060a; color: var(--hud-texto); font-family: var(--f-texto);
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; color-scheme: dark;
 }
@@ -1256,12 +1256,12 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
 .hud-esq.e2 { top: calc(var(--ut) + 10px); right: calc(var(--ur) + 10px); border-top-width: 1.5px; border-right-width: 1.5px; transform-origin: 100% 0; }
 .hud-esq.e3 { bottom: calc(var(--ub) + 10px); left: calc(var(--ul) + 10px); border-bottom-width: 1.5px; border-left-width: 1.5px; transform-origin: 0 100%; }
 .hud-esq.e4 { bottom: calc(var(--ub) + 10px); right: calc(var(--ur) + 10px); border-bottom-width: 1.5px; border-right-width: 1.5px; transform-origin: 100% 100%; }
-.hud-util > *:not(.hud-esq):not(.hud-hoja):not(.hud-aviso):not(.hud-vivo) { position: relative; z-index: 1; }
+.hud-util > *:not(.hud-esq):not(.hud-hoja):not(.hud-aviso):not(.hud-vivo):not(.hud-borde-der) { position: relative; z-index: 1; }
 .hud-panel { background: var(--hud-panel); border: 1px solid var(--hud-borde);
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .hud-btn { min-width: 44px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--hud-borde-btn); background: var(--hud-btn); color: var(--hud-texto);
   font: 600 13px var(--f-texto); display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; cursor: pointer; }
-.hud-btn[aria-pressed="true"], .hud-btn[aria-selected="true"] { background: var(--hud-btn-on); border-color: rgba(143,227,255,.7); color: #fff; }
+.hud-btn[aria-pressed="true"], .hud-btn[aria-selected="true"] { background: var(--hud-btn-on); border-color: rgba(201,167,255,.7); color: #fff; }
 .hud-btn:disabled { opacity: .42; cursor: default; }
 .hud-btn small { font: 600 9.5px var(--f-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--hud-cian-et); }
 .hud-btn:focus-visible, .hud-op:focus-visible, .hud-fila:focus-visible, .hud tr:focus-visible { outline: 2px solid var(--hud-cian); outline-offset: 2px; }
@@ -1284,7 +1284,7 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
 .hud-futuro { display: flex; align-items: center; height: 44px; padding: 0 10px; }
 .hud-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .hud-lect { padding: 12px 14px; min-height: 132px; }
-.hud-grande { font: 600 30px/1.12 var(--f-cifra); font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(143,227,255,.45); margin: 4px 0 6px; color: #fff; white-space: nowrap; }
+.hud-grande { font: 600 30px/1.12 var(--f-cifra); font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(201,167,255,.45); margin: 4px 0 6px; color: #fff; white-space: nowrap; }
 .hud-grande.pos { color: var(--hud-positivo); text-shadow: 0 0 18px rgba(95,217,154,.35); } .hud-grande.neg { color: var(--hud-negativo); text-shadow: 0 0 18px rgba(255,156,147,.35); }
 .hud-grande small { font-size: 14px; color: var(--hud-texto-2); text-shadow: none; }
 .hud-l2 { display: flex; flex-wrap: wrap; gap: 2px 14px; font: 13px/19px var(--f-texto); color: var(--hud-texto-2); }
@@ -1296,15 +1296,15 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
 .hud-pt.tuyo { background: var(--hud-tuyo); } .hud-pt.mercado { background: var(--hud-mercado); }
 .hud-graf { flex: 1; min-height: 150px; position: relative; touch-action: none; }
 .hud-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.hud-mapa { height: 36px; flex-shrink: 0; touch-action: none; border: 1px solid rgba(143,227,255,.16); border-radius: 8px; background: rgba(8,13,20,.45); }
+.hud-mapa { height: 36px; flex-shrink: 0; touch-action: none; border: 1px solid rgba(201,167,255,.16); border-radius: 8px; background: rgba(8,13,20,.45); }
 .hud-mapa svg { display: block; }
-.hud-mapa-l { fill: none; stroke: rgba(143,227,255,.55); stroke-width: 1.2; }
-.hud-mapa-v { fill: rgba(143,227,255,.12); stroke: rgba(143,227,255,.6); stroke-width: 1; }
+.hud-mapa-l { fill: none; stroke: rgba(201,167,255,.55); stroke-width: 1.2; }
+.hud-mapa-v { fill: rgba(201,167,255,.12); stroke: rgba(201,167,255,.6); stroke-width: 1; }
 .hud-mapa-b { stroke: var(--hud-cian); stroke-width: 3; stroke-linecap: round; }
 .hud-ayuda { margin: 0; font: 12px/16px var(--f-texto); color: var(--hud-texto-2); text-align: center; }
 /* Piezas del gráfico */
 .hud-eje { fill: rgba(231,248,255,.7); font: 11px var(--f-cifra); font-variant-numeric: tabular-nums; }
-.hud-eje-l { stroke: rgba(143,227,255,.07); stroke-width: 1; }
+.hud-eje-l { stroke: rgba(201,167,255,.07); stroke-width: 1; }
 .hud-halo { fill: none; stroke: var(--hud-cian); stroke-width: 8; opacity: .22; stroke-linejoin: round; stroke-linecap: round; }
 .hud-linea { fill: none; stroke: var(--hud-cian); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .hud-tramo { fill: none; stroke: var(--hud-cian); stroke-width: 2.6; stroke-linejoin: round; }
@@ -1325,9 +1325,9 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
 .hud-logro, .hud-compra { cursor: pointer; }
 .hud-compra .pt { fill: var(--hud-compra); stroke: rgba(3,8,12,.85); stroke-width: 1; }
 .hud-zona { fill: var(--hud-cian); fill-opacity: .07; }
-.hud-guia-v { stroke: rgba(143,227,255,.75); stroke-width: 1; }
-.hud-guia-h { stroke: rgba(143,227,255,.35); stroke-width: 1; stroke-dasharray: 2 3; }
-.r-punto { fill: rgba(143,227,255,.18); stroke: var(--hud-cian); stroke-width: 1.5; }
+.hud-guia-v { stroke: rgba(201,167,255,.75); stroke-width: 1; }
+.hud-guia-h { stroke: rgba(201,167,255,.35); stroke-width: 1; stroke-dasharray: 2 3; }
+.r-punto { fill: rgba(201,167,255,.18); stroke: var(--hud-cian); stroke-width: 1.5; }
 .r-centro { fill: #fff; }
 .r-anillo { fill: none; stroke: var(--hud-cian); stroke-width: 1; stroke-dasharray: 3 4; opacity: .85; transform-box: fill-box; transform-origin: center; animation: hudGira 8s linear infinite; }
 .r-marcas { stroke: var(--hud-cian); stroke-width: 1.2; }
@@ -1351,7 +1351,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .hud-hoja-cuerpo { overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 2px; overscroll-behavior: contain; }
 .hud-op { min-height: 44px; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; border: 1px solid transparent;
   background: transparent; color: var(--hud-texto); font: 500 14px var(--f-texto); text-align: left; cursor: pointer; }
-.hud-op.on { background: var(--hud-btn-on); border-color: rgba(143,227,255,.5); }
+.hud-op.on { background: var(--hud-btn-on); border-color: rgba(201,167,255,.5); }
 .hud-op small { color: var(--hud-texto-2); font-size: 11px; }
 .hud-op:disabled { opacity: .45; }
 .hud-sec { margin: 12px 4px 4px; }
@@ -1361,7 +1361,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .hud-tabla-bar { display: flex; justify-content: space-between; align-items: center; }
 .hud-tabla-scroll { flex: 1; min-height: 0; overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; border: 1px solid var(--hud-borde); background: var(--hud-panel); }
 .hud-tabla { width: 100%; border-collapse: collapse; font: 12.5px var(--f-cifra); font-variant-numeric: tabular-nums; }
-.hud-tabla th, .hud-tabla td { height: 44px; padding: 0 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(143,227,255,.08); }
+.hud-tabla th, .hud-tabla td { height: 44px; padding: 0 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(201,167,255,.08); }
 .hud-tabla thead th { position: sticky; top: 0; z-index: 1; background: rgb(8,13,20); font: 600 11px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--hud-cian-et); }
 .hud-tabla thead th:first-child, .hud-tabla th[scope="row"] { text-align: left; }
 .hud-tabla th[scope="row"] { padding: 0; font-weight: 400; }
@@ -1387,7 +1387,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .hud-lat .hud-l3 { grid-column: 1 / -1; margin: 0; font-size: 11.5px; line-height: 15px; }
 .hud-media { font: 600 16px/1.2 var(--f-cifra); }
 /* Botón ⤢ de las tarjetas */
-.hud-abre { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(143,227,255,.4); background: rgba(143,227,255,.1); color: #8FE3FF;
+.hud-abre { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(201,167,255,.4); background: rgba(201,167,255,.1); color: #C9A7FF;
   display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; margin: -8px 0; }
 .mini-tend[data-hudabre] { cursor: pointer; }
 .det-hud { display: flex; justify-content: flex-end; margin-top: 10px; }
@@ -1403,7 +1403,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .cmp-borde { fill: none; stroke-width: 1.5; }
 .cmp-obj { stroke: var(--hud-objetivo); stroke-width: 1.2; stroke-dasharray: 6 5; }
 .cmp-obj-et { fill: var(--hud-objetivo); font: 600 11px var(--f-texto); }
-.hud-guia-v.gb { stroke: rgba(143,227,255,.75); }
+.hud-guia-v.gb { stroke: rgba(201,167,255,.75); }
 .cmp-lect { min-height: 0; padding: 10px 12px; }
 .cmp-filas { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-top: 6px; }
 .cmp-filas.cmp-anios { grid-template-columns: 1fr; }
@@ -1421,18 +1421,18 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .cmp-valor .cmp-rank-cab, .cmp-valor .cmp-rfila { grid-template-columns: minmax(0, 1fr) 96px; }
 .cmp-rank-cab { font: 600 10px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--hud-texto-2); margin: 6px 0 2px; }
 .cmp-rank-cab span:not(:first-child), .cmp-rfila > :not(:first-child) { text-align: right; }
-.cmp-rfila { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-top: 1px solid rgba(143,227,255,.08); color: var(--hud-texto); font: 13px var(--f-texto); text-align: left; cursor: pointer; }
+.cmp-rfila { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-top: 1px solid rgba(201,167,255,.08); color: var(--hud-texto); font: 13px var(--f-texto); text-align: left; cursor: pointer; }
 .cmp-rfila[aria-pressed="true"] { background: var(--hud-btn-on); }
 .cmp-rfila.tenue { opacity: .3; } .cmp-rfila.ref .cmp-rn span { font-style: italic; }
 .cmp-rfila b.pos { color: var(--hud-positivo); } .cmp-rfila b.neg { color: var(--hud-negativo); }
 .cmp-rn { display: flex; align-items: center; gap: 7px; min-width: 0; } .cmp-rn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-tabla { width: 100%; border-collapse: collapse; font: 12.5px var(--f-cifra); margin-top: 4px; }
-.cmp-tabla th, .cmp-tabla td { height: 36px; padding: 0 4px; text-align: right; border-top: 1px solid rgba(143,227,255,.08); white-space: nowrap; }
+.cmp-tabla th, .cmp-tabla td { height: 36px; padding: 0 4px; text-align: right; border-top: 1px solid rgba(201,167,255,.08); white-space: nowrap; }
 .cmp-tabla thead th { font: 600 10px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--hud-texto-2); border: 0; height: 24px; }
 .cmp-tabla th[scope="row"], .cmp-tabla thead th:first-child { text-align: left; } .cmp-tabla th[scope="row"] .cmp-ico { vertical-align: -2px; margin-right: 6px; }
-.cmp-objf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(143,227,255,.08); font: 13px var(--f-texto); }
+.cmp-objf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(201,167,255,.08); font: 13px var(--f-texto); }
 .cmp-objn { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cmp-desv { position: relative; height: 6px; border-radius: 3px; background: rgba(143,227,255,.1); }
+.cmp-desv { position: relative; height: 6px; border-radius: 3px; background: rgba(201,167,255,.1); }
 .cmp-desv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(231,248,255,.5); }
 .cmp-desv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
 .cmp-objf small { font-size: 11.5px; color: var(--hud-texto-2); text-align: right; }
@@ -1450,7 +1450,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 .cmp-lleno { margin: 4px 2px 0; font: 600 12px var(--f-texto); color: var(--hud-aviso); }
 .cmp-nocuenta { font: 500 10px var(--f-texto); letter-spacing: 0; text-transform: none; color: var(--hud-texto-2); margin-left: 6px; }
 .cmp-nivel .hud-btn { font-size: 12px; }
-.cmp-pie { display: flex; gap: 8px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid rgba(143,227,255,.12); margin-top: 8px; }
+.cmp-pie { display: flex; gap: 8px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid rgba(201,167,255,.12); margin-top: 8px; }
 .cmp-ir { background: var(--hud-cian) !important; color: #03121A !important; border-color: var(--hud-cian) !important; flex: 1; }
 .cmp-ir:disabled { opacity: .4; }
 .hud.comparando.girado .hud-cuerpo, .hud.comparando.girado-neg .hud-cuerpo { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "graf lado"; grid-template-rows: minmax(0, 1fr); }
@@ -1463,7 +1463,7 @@ html[data-movimiento="reducido"] .r-anillo { animation: none; }
 
 /* ===================== 2.6 · El patio (diseño de Claude Design) ===================== */
 .campo-btn { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 12px 14px; border-radius: 20px; text-align: left; color: var(--ink);
-  background: linear-gradient(135deg, rgba(93,255,160,.14), rgba(143,227,255,.08)); border: 1px solid rgba(93,255,160,.32); }
+  background: linear-gradient(135deg, rgba(93,255,160,.14), rgba(201,167,255,.08)); border: 1px solid rgba(93,255,160,.32); }
 .campo-btn .campo-ico { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(93,255,160,.2); color: #5dffa0; }
 .campo-btn .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .campo-btn small { color: var(--ink-2, rgba(255,255,255,.7)); font-size: 12px; }
@@ -1574,9 +1574,9 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .dib-dock::-webkit-scrollbar { display: none; }
 .dib-h { flex-direction: column; gap: 2px; min-width: 54px; height: 54px; padding: 4px 6px; border-radius: 14px; }
 .dib-h small { font-size: 8.5px; letter-spacing: .06em; }
-.dib-h.on, .dib-h[aria-pressed="true"] { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); color: #fff; box-shadow: 0 0 14px rgba(143,227,255,.25); }
+.dib-h.on, .dib-h[aria-pressed="true"] { background: var(--hud-btn-on); border-color: rgba(201,167,255,.8); color: #fff; box-shadow: 0 0 14px rgba(201,167,255,.25); }
 .dib-h.on small { color: #fff; }
-.dib-sep { flex: none; width: 1px; margin: 6px 2px; background: rgba(143,227,255,.25); }
+.dib-sep { flex: none; width: 1px; margin: 6px 2px; background: rgba(201,167,255,.25); }
 .hud.girado .dib-dock, .hud.girado-neg .dib-dock { flex-wrap: wrap; overflow: visible; }
 .hud.girado .dib-h, .hud.girado-neg .dib-h { min-width: 48px; height: 50px; }
 .hud-dib text { font: 600 11px var(--f-cifra); font-variant-numeric: tabular-nums; }
@@ -1594,7 +1594,7 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .dib-texto { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 86%); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .dib-texto input { height: 44px; border-radius: 10px; border: 1px solid var(--hud-borde-btn); background: rgba(8,13,20,.7); color: var(--hud-texto); padding: 0 12px; font: 15px var(--f-texto); }
 .dib-texto-b { display: flex; justify-content: flex-end; gap: 8px; }
-.dib-ok { background: var(--hud-btn-on); border-color: rgba(143,227,255,.8); }
+.dib-ok { background: var(--hud-btn-on); border-color: rgba(201,167,255,.8); }
 @media (prefers-reduced-motion: reduce) { .dib-asa.pend { animation: none; } }
 /* 2.9 · El Campo: rueda con planta en la cabecera de Patrimonio */
 .campo-rueda { position: absolute; z-index: 2; right: 0; top: calc(var(--safe-t) + 18px); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; background: none; border: 0; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1655,6 +1655,81 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .fila .txt strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fm-evento small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
+/* =========================================================================
+   2.11 · Gráficos a pantalla completa «Tu mezcla» (fase 1: sistema visual y esqueleto)
+   Siempre oscuro; la franja solo cambia la foto y su oscurecido. Violeta #C9A7FF, línea blanca, cristal.
+   ========================================================================= */
+.hud {
+  --mz-ac:#C9A7FF; --mz-sobre:#160B2E; --mz-oro:#FFD27A;
+  --hud-cian:#C9A7FF; --hud-cian-et:#C9A7FF; --hud-texto:#FFFFFF; --hud-texto-2:rgba(255,255,255,.72);
+  --hud-rejilla:rgba(255,255,255,.08); --hud-borde:rgba(201,167,255,.22); --hud-borde-btn:transparent;
+  --hud-panel:rgba(22,12,40,.62); --hud-btn:rgba(255,255,255,.12); --hud-btn-on:#C9A7FF;
+  --hud-esquina:transparent; --hud-objetivo:#FFD27A; --hud-tuyo:rgba(255,255,255,.62); --hud-mercado:#C9A7FF;
+  --cmp-1:#FFFFFF; --cmp-2:#FFD27A; --cmp-3:#C9A7FF; --cmp-4:#8FE3C0; --cmp-esp:#FFD27A;
+  background: #0A0614; font-family: Geist, var(--f-texto);
+}
+.hud-fondo { filter: saturate(.85); }
+.hud-velo { background: linear-gradient(180deg, rgba(10,6,20,.58) 0%, rgba(10,6,20,.74) 45%, rgba(10,6,20,.86) 100%); }
+[data-franja="dia"] .hud-velo, .franja-dia .hud-velo { background: linear-gradient(180deg, rgba(10,6,20,.66) 0%, rgba(10,6,20,.80) 45%, rgba(10,6,20,.90) 100%); }
+.hud-rejilla, .hud-esq { display: none; }
+.hud-util { padding-left: calc(var(--ul) + 16px); padding-right: calc(var(--ur) + 16px); gap: 10px; }
+.hud-panel { border-radius: 22px; clip-path: none; border: 1px solid var(--hud-borde); }
+.hud-btn { border-radius: 22px; border: 0; background: var(--hud-btn); font: 600 13px Geist, var(--f-texto); color: #fff; }
+.hud-btn[aria-pressed="true"], .hud-btn[aria-selected="true"] { background: var(--mz-ac); color: var(--mz-sobre); border-color: transparent; }
+.hud-btn:focus-visible, .hud-op:focus-visible, .hud-fila:focus-visible, .hud tr:focus-visible { outline: 2px solid var(--mz-ac); outline-offset: 3px; }
+.hud-et { font: 500 11px/14px "Geist Mono", var(--f-cifra); letter-spacing: 2px; color: var(--mz-ac); }
+.hud .pos { color: #8FE3C0; } .hud .neg { color: #FF9FB5; }
+/* Cabecera vertical: asa, serie, Comparar y Girar */
+.hud-cab-v { gap: 2px; }
+.hud-asa { align-self: center; width: 80px; height: 44px; margin: -14px 0 -10px; border: 0; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.hud-asa span { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); }
+.hud-asa:focus-visible { outline: 2px solid var(--mz-ac); outline-offset: 2px; border-radius: 12px; }
+.hud-cab-v .hud-fila1 { gap: 8px; }
+.hud-cab-v .hud-selector { flex: 0 1 auto; background: transparent; padding: 0 4px; font: 600 16px Geist, var(--f-texto); letter-spacing: 0; text-transform: none; color: #fff; }
+.hud-hueco { flex: 1; }
+.hud-cab-v .hud-ico { width: 44px; }
+/* Panel de lectura */
+.hud-lect { padding: 14px 16px; min-height: 0; display: flex; flex-direction: column; gap: 8px; font-family: "Geist Mono", var(--f-cifra); font-variant-numeric: tabular-nums; }
+.hud-grande { font: 600 36px/1 "Geist Mono", var(--f-cifra); letter-spacing: -1px; text-shadow: none; margin: 0; color: #fff; }
+.hud-grande.pos, .hud-grande.neg { text-shadow: none; }
+.hud-celdas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hud-celda { min-width: 0; display: flex; flex-direction: column; }
+.hud-celda-k { font: 500 10px/13px "Geist Mono", var(--f-cifra); letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-celda b { font: 500 13px/18px "Geist Mono", var(--f-cifra); margin-top: 3px; color: #fff; white-space: nowrap; }
+.hud-celda small { font: 11px/14px "Geist Mono", var(--f-cifra); color: rgba(255,255,255,.7); }
+.hud-celda b.hud-acento, .hud-acento { color: var(--mz-ac); }
+.hud-l2, .hud-l3 { font-family: Geist, var(--f-texto); }
+/* Gráfico a todo el ancho */
+.hud-util > .hud-cuerpo .hud-graf { margin: 0 calc(-16px - var(--ur)) 0 calc(-16px - var(--ul)); }
+.hud.girado .hud-util > .hud-cuerpo .hud-graf, .hud.girado-neg .hud-util > .hud-cuerpo .hud-graf { margin: 0; }
+.hud-halo { display: none; }
+.hud-linea, .hud-tramo { stroke: #fff; stroke-width: 2.6; }
+.hud-pusiste { stroke: rgba(255,255,255,.55); stroke-width: 1.6; stroke-dasharray: 3 5; stroke-linecap: round; }
+.hud-area-mercado { fill: var(--mz-ac); fill-opacity: .14; }
+.hud-eje { fill: rgba(255,255,255,.72); font: 11px "Geist Mono", var(--f-cifra); }
+.hud-eje-l { stroke: rgba(255,255,255,.08); stroke-dasharray: 1 4; stroke-linecap: round; }
+/* Rangos, minimapa, lápiz y tabla */
+.hud-util > .hud-rangos .hud-rango { font: 500 13px "Geist Mono", var(--f-cifra); }
+.hud-pie { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.hud-pie .hud-mapa { flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--hud-borde); background: var(--hud-panel); overflow: hidden; }
+.hud-pie .hud-ayuda { flex: 1; text-align: left; }
+.hud-mapa-l { stroke: rgba(255,255,255,.6); } .hud-mapa-v { fill: rgba(201,167,255,.16); stroke: var(--mz-ac); } .hud-mapa-b { stroke: var(--mz-ac); }
+.hud-fab { width: 64px; min-width: 64px; height: 64px; border-radius: 32px; padding: 0; background: var(--mz-ac); color: var(--mz-sobre); box-shadow: 0 10px 26px -8px rgba(201,167,255,.65); }
+.hud-fab svg { width: 26px; height: 26px; }
+.hud-fab[aria-pressed="true"] { background: #fff; color: var(--mz-sobre); }
+.hud-pie2 { display: flex; align-items: center; min-height: 44px; }
+.hud-asa-tabla { background: transparent; padding: 0 8px; font: 500 13px Geist, var(--f-texto); color: rgba(255,255,255,.8); }
+.hud-borde-der { position: absolute; right: 0; top: 40%; width: 44px; height: 96px; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; cursor: pointer; z-index: 2; }
+.hud-borde-der i { width: 4px; height: 44px; border-radius: 2px; margin-right: 6px; background: rgba(255,255,255,.42); }
+.hud-borde-der i + i { display: none; }
+.hud-borde-der[aria-pressed="true"] i { background: var(--mz-ac); }
+.hud-borde-der:focus-visible { outline: 2px solid var(--mz-ac); outline-offset: -2px; border-radius: 10px; }
+.hud-hoja { background: rgba(20,12,38,.97); border-radius: 28px; }
+@media (prefers-reduced-motion: reduce) { .hud-fab { box-shadow: none; } }
+.hud-util > .hud-borde-der { position: absolute; z-index: 2; }
+
+.hud-grande small { font: 500 14px Geist, var(--f-texto); letter-spacing: 0; }
+
 </style>
 </head>
 <body>
@@ -1682,7 +1757,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.10.3";
+var APP_VERSION = "2.11.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -7776,6 +7851,9 @@ function hudResize() { if (HUD) hudPintar(); }
 var ICO_GIRAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 9a9 9 0 0 1 3-4M3 5v4h4M21 15a9 9 0 0 1-3 4M21 19v-4h-4"/></svg>';
 var ICO_VERTICAL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>';
 var ICO_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+var ICO_COMPARAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 20l6-3 4 1 8-5" opacity=".55"/></svg>';
+var ICO_ARRIBA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+var ICO_ABAJO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 function hudMontar() {
   var el = HUD.el;
   el.addEventListener("click", hudClick);
@@ -7804,7 +7882,11 @@ function hudCabecera() {
   var capas = hudBtn("capas", "Capas · " + hudNCapas(), { aria: 'aria-pressed="' + (HUD.hoja === "capas") + '"' });
   var rangos = hudRangos();
   var dibOn = !!(HUD.dib && HUD.dib.on), dibujar = HUD.vista === "grafico" ? hudBtn("dibujar", ICO_LAPIZ + (g ? "" : "<span>Dibujar</span>"), { cls: "dib-btn" + (g ? " hud-ico" : ""), aria: 'aria-pressed="' + dibOn + '" aria-label="Dibujar en el gráfico (D)"' }) : "";
-  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2">' + vista + '<div class="hud-fila2-d">' + dibujar + capas + "</div></div>" + hudSegPos() + "</header>";
+  /* 2.11 · «Tu mezcla»: asa para cerrar, la serie a la izquierda y Comparar y Girar a la derecha. Dibujar, Tabla y Capas bajan al pie. */
+  if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button>' +
+    '<div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' +
+    hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"', dis: typeof abrirComparar !== "function" }) +
+    hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + hudSegPos() + "</header>";
   var tabla = hudBtn("vista:" + (HUD.vista === "tabla" ? "grafico" : "tabla"), HUD.vista === "tabla" ? "Gráfico" : "Tabla", { aria: 'aria-pressed="' + (HUD.vista === "tabla") + '"' });
   return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + dibujar + capas + tabla + girar + "</header>";
 }
@@ -7833,21 +7915,33 @@ function hudPintar() {
   }
   el.classList.toggle("comparando", !!HUD.cmp);
   if (HUD.cmp) return hudCmpPintar();
+  var mapa = '<div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
   var cuerpo = HUD.vista === "tabla" ? '<div class="hud-tabla-caja">' + hudTabla() + "</div>" :
-    '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div><div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
+    '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' + (g ? mapa : "");
+  /* 2.11 · Pie en vertical: rangos, minimapa con el lápiz al lado y «↑ Tabla»; las capas, en el borde derecho */
+  var pieV = "";
+  if (!g && HUD.vista === "tabla") pieV = '<div class="hud-pie2">' + hudBtn("vista:grafico", ICO_ABAJO + "<span>Gráfico</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Volver al gráfico"' }) + "</div>";
+  else if (!g) {
+    var dibOnV = !!(HUD.dib && HUD.dib.on), pocas = HUD.d.val.length < 2;
+    pieV = (pocas ? "" : hudRangos()) +
+      '<div class="hud-pie">' + (pocas ? '<p class="hud-ayuda">Con dos fotos ya verás la línea.</p>' : mapa) +
+      (pocas ? "" : hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + dibOnV + '" aria-label="Dibujar (D)" title="Dibujar"' })) + "</div>" +
+      '<div class="hud-pie2">' + hudBtn("vista:tabla", ICO_ARRIBA + "<span>Tabla</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Ver la tabla"' }) + "</div>" +
+      '<button type="button" class="hud-borde-der" data-hud="capas" aria-pressed="' + (HUD.hoja === "capas") + '" aria-label="Capas · ' + hudNCapas() + ' (serie y capas)"><i></i><i></i></button>';
+  }
   el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' +
     hudCabecera() +
     '<div class="hud-cuerpo' + (HUD.vista === "tabla" ? " con-tabla" : "") + '">' + (HUD.vista === "tabla" ? "" : '<div class="hud-lect hud-panel" aria-hidden="true"></div>') + cuerpo +
     (g && HUD.vista !== "tabla" ? '<aside class="hud-lado"></aside>' + (HUD.modo === "precio" ? '<div class="hud-lats">' + hudLaterales() + "</div>" : "") : "") + "</div>" +
-    (g ? "" : HUD.vista === "tabla" ? "" : hudRangos()) +
-    (HUD.vista === "tabla" ? "" : '<p class="hud-ayuda">' + (HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar") + "</p>") +
+    pieV +
+    (g && HUD.vista !== "tabla" ? '<p class="hud-ayuda">' + (HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar") + "</p>" : "") +
     (HUD.hoja ? hudHoja() : "") +
     '<div class="hud-vivo" aria-live="polite"></div>';
   if (g && HUD.fuente.tipo === "posicion") { var lado = el.querySelector(".hud-lado"); if (lado) lado.insertAdjacentHTML("afterbegin", hudSegPos()); }
   /* 2.9 · Dibujar: barra de herramientas debajo del gráfico (en vertical) o arriba del lateral (girado) */
   if (HUD.vista === "grafico" && HUD.dib && HUD.dib.on) {
     if (g) { var lado2 = el.querySelector(".hud-lado"); if (lado2) lado2.insertAdjacentHTML("afterbegin", dibDockHtml()); }
-    else { var mp = el.querySelector(".hud-mapa"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
+    else { var mp = el.querySelector(".hud-rangos") || el.querySelector(".hud-pie"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
   }
   if (HUD.vista === "grafico") {
     hudDibujar(); hudGestos(); hudLectura(); if (typeof dibAyuda === "function" && HUD.dib && HUD.dib.on) dibAyuda();
@@ -7872,7 +7966,7 @@ function hudResumen() {
 function hudGeo() {
   var g = HUD.el.querySelector(".hud-graf"); if (!g) return null;
   var W = Math.max(120, g.clientWidth), H = Math.max(120, g.clientHeight), pr = HUD.modo === "precio";
-  var G = { W: W, H: H, pl: 6, pr: 56, pt: 16, pb: 24 }, w = HUD.win, d = HUD.d;
+  var G = { W: W, H: H, pl: 12, pr: 60, pt: 18, pb: 26 }, w = HUD.win, d = HUD.d; /* 2.11 · márgenes de «Tu mezcla» */
   G.x = function (t) { return G.pl + (t - w.t0) / (w.t1 - w.t0 || 1) * (W - G.pl - G.pr); };
   G.tDeX = function (x) { return w.t0 + (x - G.pl) / (W - G.pl - G.pr) * (w.t1 - w.t0); };
   var vis = hudVisibles(), lo = Infinity, hi = -Infinity, mete = function (v) { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } };
@@ -8062,13 +8156,17 @@ function hudCambio(ka, kb) {
 }
 function hudLectValor(sel) {
   var d = HUD.d, k = sel != null ? sel : d.val[d.val.length - 1], p = d.pts[k], k0 = hudPrimeroVisible();
-  var et = (sel == null ? "Última foto · " : "") + hudFechaEt(p.fecha) + " · Foto " + (k + 1);
+  var et = (sel == null ? "Última foto · " : "Foto · ") + hudFechaEt(p.fecha);
   var h = '<div class="hud-et">' + et + '</div><div class="hud-cifra hud-grande" data-v="' + p.vale + '">' + eur(p.vale, 2) + "</div>";
-  if (!d.plana) h += '<div class="hud-l2"><span><i class="hud-pt tuyo"></i>Pusiste <b class="hud-cifra">' + eur(p.pusiste) + '</b></span><span><i class="hud-pt mercado"></i>Del mercado <b class="hud-cifra ' + hudCls(p.mercado) + '">' + eurS(p.mercado) + "</b></span></div>";
+  /* 2.11 · Tres celdas: Pusiste, Del mercado y el cambio del rango que ves */
+  var celda = function (k1, v, cls, sub) { return '<div class="hud-celda"><span class="hud-celda-k">' + k1 + '</span><b class="hud-cifra ' + (cls || "") + '">' + v + "</b>" + (sub ? "<small class=\"hud-cifra\">" + sub + "</small>" : "") + "</div>"; };
+  var celdas = "";
+  if (!d.plana) celdas += celda("Pusiste", eur(p.pusiste)) + celda("Del mercado", eurS(p.mercado), "hud-acento");
   if (k0 != null && k0 !== k && d.pts[k0]) {
-    var ch = hudCambio(k0, k);
-    h += '<div class="hud-l3">Desde ' + hudMes(d.pts[k0].fecha) + ': <b class="hud-cifra ' + hudCls(ch.total) + '">' + eurS(ch.total) + "</b>" + (d.plana ? "" : ' · tuyos <b class="hud-cifra">' + eurS(ch.tuyo) + '</b> · mercado <b class="hud-cifra ' + hudCls(ch.mercado) + '">' + eurS(ch.mercado) + "</b>") + "</div>";
+    var ch = hudCambio(k0, k), base0 = d.pts[k0].vale, etR = !HUD.libre && HUD.rango ? (RANGOS_HUD.filter(function (r) { return r[0] === HUD.rango; })[0] || [0, ""])[1] : "desde " + hudMes(d.pts[k0].fecha);
+    celdas += celda("Cambio " + etR, eurS(ch.total), "", base0 ? pctSigno(ch.total / base0 * 100) : "");
   }
+  if (celdas) h += '<div class="hud-celdas">' + celdas + "</div>";
   if (p.sinActualizar && HUD.fuente.tipo === "posicion") h += '<div class="hud-l3 hud-tenue">No se actualizó en esta foto: es el valor de la anterior.</div>';
   if (d.plana) h += '<div class="hud-l3 hud-tenue">Dinero parado: lo que pusiste es lo que vale.</div>';
   return h;
@@ -8889,7 +8987,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
+  var n = [["grafica", "Gráficos «Tu mezcla»", "El gráfico a pantalla completa estrena aspecto: siempre oscuro sobre la foto de tu cielo, línea blanca, lo del mercado en violeta y un panel con Pusiste, Del mercado y el cambio del rango que miras. El gráfico ocupa todo el ancho, con el eje a la derecha. Arriba, la serie, Comparar y Girar; abajo, los rangos, el minimapa, el lápiz para dibujar y «Tabla». Las capas, en el asa del borde derecho. Para cerrar, el asa de arriba."],
+    ["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
     ["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
     ["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
     ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Precios de mercado y el código se pone en la ficha de cada posición."],
@@ -8922,7 +9021,7 @@ ACC_EXTRA.novedades = function () {
    Cada dibujo se guarda en fecha y valor (no en píxeles): sigue en su sitio al acercar, mover o girar.
    Se guardan por serie y modo en S.dibujos y viajan en la copia y la mudanza.
    ========================================================================= */
-var DIB_COL = ["#8FE3FF", "#FFD68C", "#5FD99A", "#EDB8F7", "#FF9C93"];
+var DIB_COL = ["#C9A7FF", "#FFD27A", "#8FE3C0", "#FF9FB5", "#FFFFFF"]; /* 2.11 · violeta, oro, menta, rosa y blanco */
 var DIB_HERR = [
   ["cursor", "Mover", "Esc", '<path d="M6 3l12 9-6 1.2L9.5 20z"/>'],
   ["tendencia", "Tendencia", "T", '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],
