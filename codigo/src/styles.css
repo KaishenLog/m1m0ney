@@ -1613,3 +1613,17 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .fila-mercado .txt strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila-mercado .txt small { opacity: .75; }
 .fila-mercado .btn { min-height: 44px; }
+
+/* 2.10.1 · Quién lleva la cuenta */
+.fila .txt small.cuenta-fila { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+.fila .txt small.cuenta-fila.yahoo { color: var(--acento, var(--accent)); }
+.fila .txt small.cuenta-fila.aviso { color: var(--aviso, #E0A030); }
+.fila .txt small.cuenta-fila svg { flex: none; }
+.cuenta-nota { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.cuenta-nota > span { flex: 1 1 60%; min-width: 0; }
+.cuenta-nota .textlink { min-height: 44px; }
+.conflicto-cuenta { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; }
+.conflicto-cuenta .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.conflicto-cuenta .btn { min-height: 44px; }
+.fm-autos { margin: 14px 0 0; }
+.fm-autos .fm-rev small { display: block; }

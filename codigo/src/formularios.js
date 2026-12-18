@@ -110,14 +110,13 @@ function hojaPosicion(p, borrador) {
   var tipos = S.tipos.map(function (t) { return { v: t.id, t: t.nombre, ic: insignia(t.icono, t.forma, t.color, 22) }; });
   var cuerpo = campo("¿Qué es?", texto("name", d.name, "Fondo indexado, cuenta del banco, bitcoin…", ' required maxlength="60"')) +
     campo("Tipo", selector("tipoId", tipos, d.tipoId, '<button type="button" data-h="nuevoTipo">' + icono("mas", 16) + "Nuevo tipo</button>")) +
-    '<details class="mas-campos"' + (nuevo ? "" : " open") + "><summary>Más detalles (opcional)</summary>" +
+    '<details class="mas-campos"' + (nuevo && !borrador ? "" : " open") + "><summary>Más detalles (opcional)</summary>" +
     campo("Dónde está", selector("providerId", [{ v: "", t: "Sin indicar" }].concat(S.proveedores.map(function (x) { return { v: x.id, t: x.nombre }; })), d.providerId || "",
       '<button type="button" data-h="nuevoProv">' + icono("mas", 16) + "Nuevo</button>")) +
     campo("Moneda", selector("currency", S.settings.monedas.map(function (m) { return { v: m, t: m }; }), d.currency || base(),
       '<button type="button" data-h="monedas">' + icono("mas", 16) + "Otra</button>")) +
     campo("¿Cada cuánto la actualizas?", selector("cada", CADA.map(function (c) { return { v: c[0], t: c[1] }; }), d.cada || "mes"), "Las que cambian poco (un plan de pensiones, un depósito) se las salta la foto del mes hasta que les toque") +
-    '<div class="dos">' + campo("Precio de compra", importe("precio", d.precio, null, d.currency), "Lo que pagaste, en su moneda") + campo("Participaciones", numero("units", d.units, "Opcional"), "Acciones, participaciones…") + "</div>" +
-    campoMercado(d) +
+    campoMercado(d) + campoCuenta(d) + camposCompra(d, p) +
     campo("Por qué la tienes", '<textarea name="motivo" placeholder="Ej.: para dentro de 20 años, sin tocar">' + esc(d.motivo || "") + "</textarea>", "Te lo recordará al vender y en la revisión anual") +
     campo("Descripción", '<textarea name="desc" placeholder="ISIN, condiciones, notas…">' + esc(d.desc || "") + "</textarea>") +
     campo("Tributa", '<select name="regla"><option value="">Como su tipo</option>' + perfil.reglas.map(function (r) {
@@ -135,7 +134,7 @@ function hojaPosicion(p, borrador) {
   abrirHoja(nuevo ? "Nueva posición" : "Editar posición", cuerpo, {
     foco: nuevo ? 'input[name="name"]' : null,
     alAccion: function (a, el, form) {
-      var x = Object.assign(d, leerPos(form));
+      var x = Object.assign(d, leerPos(form)); x._compra = true;
       if (a === "nuevoTipo") return hojaTipo(null, function () { hojaPosicion(p, x); });
       if (a === "nuevoProv") return hojaProveedor(null, function () { hojaPosicion(p, x); });
       if (a === "monedas") return hojaMonedas(function () { hojaPosicion(p, x); });
@@ -143,26 +142,98 @@ function hojaPosicion(p, borrador) {
       if (a.indexOf("fotox:") === 0) { x.fotos = x.fotos.filter(function (f) { return f !== a.slice(6); }); return hojaPosicion(p, x); }
       if (a === "borrar") return borrarPosicion(p);
       if (a === "mercado") return hojaBuscarMercado(x, function () { hojaPosicion(p, x); });
-      if (a === "mercadoX") { delete x.mercado; return hojaPosicion(p, x); }
+      if (a === "mercadoX") { delete x.mercado; delete x.cuenta; return hojaPosicion(p, x); }
+      if (a.indexOf("sel:cuenta:") === 0) { x._okPrecio = false; return hojaPosicion(p, x); }
     },
     alEnviar: function (f, form) {
       var x = Object.assign(d, leerPos(form));
       if (!x.name.trim()) { form.querySelector('[name="name"]').focus(); return avisar("Ponle un nombre"); }
       if (!x.tipoId) { avisar("Elige un tipo, o crea uno"); return; }
+      var cu = revisarCompra(p, x, form); if (cu.error) return avisar(cu.error);
       cerrarHoja();
       cambiar(function () {
         x.name = x.name.trim();
+        delete x._okPrecio; delete x._compra; delete x._precioTxt; delete x._unitsTxt; if (x.cuenta !== "mano") delete x.cuenta;
         if (nuevo) { x.id = uid("p"); x.createdAt = new Date().toISOString(); S.posiciones.push(x); }
         else reemplazarPorId(S.posiciones, p.id, x);
         if (x.currency !== base() && S.settings.monedas.indexOf(x.currency) < 0) S.settings.monedas.push(x.currency);
-      }, nuevo ? "Posición añadida: " + x.name : "Guardado");
+        if (cu.aplicar) cu.aplicar(x);
+      }, nuevo ? "Posición añadida: " + x.name : cu.mensaje || "Guardado");
     }
   });
+}
+/* ---------- 2.10.1 · Quién lleva la cuenta: Yahoo o a mano ---------- */
+function tipoParado(d) { var t = porId(S.tipos, d.tipoId); return !!(t && t.parado); }
+function campoCuenta(d) {
+  if (!d.mercado || !d.mercado.s || tipoParado(d)) return "";
+  var v = d.cuenta === "mano" ? "mano" : "yahoo";
+  return campo("¿Quién lleva la cuenta?", selector("cuenta", [{ v: "yahoo", t: "Yahoo" }, { v: "mano", t: "A mano" }], v),
+    v === "yahoo" ? "Automático: vale tus participaciones × su último precio y se ajusta solo cada vez que abres la app. Lo aportado sale de tu precio medio de compra" :
+      "Tú tecleas su valor en la foto del mes; el precio de Yahoo solo se te propone");
+}
+/* Estado de compra de una posición existente: participaciones y precio medio de hoy, y si hay conflicto con las fotos. */
+function compraHoy(p) {
+  if (!p) return null;
+  var hoyE = estadoAlDia(S), uc = ultimoCorte(S);
+  if (!uc || !uc.v[p.id] || !hoyE || !hoyE.v[p.id] || esParado(S, p)) return null;
+  var e = hoyE.v[p.id], ud = e.units > 0 ? e.units : (unidadesEn(S, p.id, uc, hoyISO()).unidades || null);
+  return { e: e, units: ud, medio: ud ? precioMedio(S, p, hoyE) : null, conflicto: conflictoCuenta(S, p, hoyE) };
+}
+function camposCompra(d, p) {
+  var yahoo = d.mercado && d.mercado.s && d.cuenta !== "mano" && !tipoParado(d);
+  var ch = yahoo ? compraHoy(p) : null, mon = d.currency || base();
+  var vPrecio = d._precioTxt != null && d._compra ? d._precioTxt : ch && !ch.conflicto && ch.medio != null ? precioCampo(ch.medio) : d.precio != null ? precioCampo(d.precio) : "";
+  var vUds = d._unitsTxt != null && d._compra ? d._unitsTxt : ch && ch.units ? numTexto(ch.units).replace(/\./g, "") : d.units != null ? numTexto(d.units).replace(/\./g, "") : "";
+  var inPrecio = '<input class="importe" name="precio" type="text" inputmode="decimal" value="' + esc(vPrecio) + '" placeholder="0,00"' + (mon !== base() ? ' data-unidad="' + esc((MONEDAS[mon] || {}).simbolo || mon) + '"' : "") + ">";
+  var inUds = '<input name="units" type="text" inputmode="decimal" value="' + esc(vUds) + '" placeholder="' + (yahoo ? "Hacen falta" : "Opcional") + '">';
+  var aviso = "";
+  if (ch && ch.conflicto) aviso = '<div class="nota aviso">' + icono("aviso", 16) + " No cuadra: con este precio pagaste " + eur(ch.conflicto.ficha, 2) + " y tus fotos dicen " + eur(ch.conflicto.fotos, 2) + ". Si cambias el precio, lo aportado pasa a participaciones × precio. Si no lo tocas, todo se queda como está y te lo preguntará la ficha.</div>";
+  return '<div class="dos">' + campo(yahoo ? "Precio medio de compra" : "Precio de compra", inPrecio, yahoo ? (ch ? "Lo aportado ÷ tus participaciones. Cámbialo y cambia lo aportado" : "Lo que te costó cada una, de media") : "Lo que pagaste, en su moneda") +
+    campo("Participaciones", inUds, yahoo && ch ? "Las de hoy, con tus movimientos" : "Acciones, participaciones…") + "</div>" + aviso;
+}
+/* Antes de guardar: validar que Yahoo pueda llevarla y preparar los cambios de aportado y participaciones. */
+function revisarCompra(p, x, form) {
+  var f = leerForm(form), yahoo = x.mercado && x.mercado.s && x.cuenta !== "mano" && !tipoParado(x);
+  if (!x.mercado) delete x.cuenta;
+  if (x.cuenta !== "mano") delete x.cuenta;
+  if (!yahoo) return {};
+  var mon = x.currency || base();
+  if (x.mercado.m && x.mercado.m !== mon) return { error: "Yahoo la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
+  var ch = compraHoy(p);
+  var uds = f.units ? parseUnidades(f.units) : null;
+  if (!(uds > 0) && !(ch && ch.units > 0)) return { error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
+  var precio = f.precio ? aCentFino(f.precio) : null;
+  /* Tope contra erratas: un precio de compra muy lejos del de mercado se confirma con un segundo toque. */
+  var vivo = precioVivo(x);
+  if (precio > 0 && vivo && (!vivo.m || vivo.m === mon) && !x._okPrecio) {
+    var q = precio / centFino(vivo.p);
+    if (q > 4 || q < 0.25) { x._okPrecio = true; return { error: "¿Seguro? Pones " + precioTxt(precio, mon) + " por participación y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa Guardar otra vez" }; }
+  }
+  if (!ch) return {}; /* sin foto todavía: precio y participaciones de la ficha valen para la primera */
+  var udsCambian = uds > 0 && Math.abs(uds - ch.units) > 1e-6;
+  var precioOriginal = !ch.conflicto && ch.medio != null ? precioCampo(ch.medio) : p.precio != null ? precioCampo(p.precio) : "";
+  var precioCambia = precio > 0 && String(f.precio).replace(/\./g, "").trim() !== precioOriginal;
+  var conflictoSigue = ch.conflicto && !precioCambia;
+  return {
+    mensaje: precioCambia || udsCambian ? "Guardado: " + (udsCambian ? "participaciones " + numTexto(uds) : "") + (udsCambian && precioCambia ? " · " : "") + (precioCambia ? "precio medio " + precioTxt(precio, mon) : "") : null,
+    aplicar: function (pos) {
+      pos.units = uds > 0 ? uds : pos.units;
+      if (udsCambian) fijarUnidades(S, pos.id, uds);
+      var u = uds > 0 ? uds : ch.units;
+      if (precioCambia) {
+        var nat = Math.round(precio * u);
+        fijarAportado(S, pos.id, mon === base() ? nat : aBase(nat, cambioActual(S, mon) || 1));
+        delete pos.precio;
+      } else if (conflictoSigue) pos.precio = p.precio;
+      else delete pos.precio; /* desde ahora, el precio medio sale de lo aportado */
+    }
+  };
 }
 function leerPos(form) {
   var f = leerForm(form);
   return { name: f.name, tipoId: f.tipoId || null, providerId: f.providerId || null, currency: f.currency || base(),
-    precio: f.precio ? Math.max(0, aCent(f.precio)) : null, units: f.units ? parseUnidades(f.units) : null, motivo: f.motivo, desc: f.desc, cada: f.cada && f.cada !== "mes" ? f.cada : null,
+    precio: f.precio ? Math.max(0, aCentFino(f.precio)) : null, units: f.units ? parseUnidades(f.units) : null, motivo: f.motivo, desc: f.desc, cada: f.cada && f.cada !== "mes" ? f.cada : null,
+    cuenta: f.cuenta === "mano" ? "mano" : undefined, _precioTxt: f.precio || "", _unitsTxt: f.units || "",
     regla: f.regla || null, icono: f.icono || null, forma: f.forma || null,
     color: f.color ? Number(f.color) : null, candidata: !!f.candidata, practica: !!f.practica };
 }
@@ -205,13 +276,27 @@ function hojaVerPos(id) {
   var udsP = esParado(S, p) ? null : unidadesEn(S, p.id, uc, hoyISO());
   function cabUds() {
     if (!udsP || !(udsP.unidades > 0)) return "";
-    var medio = e && e.inv > 0 ? e.inv / udsP.unidades : null;
-    return '<div class="tiny num ficha-uds">' + numTexto(udsP.unidades) + " participaciones" + (medio ? " · coste medio " + eur(Math.round(medio), 2) : "") + "</div>";
+    var medio = e && e.inv > 0 ? precioMedio(S, p, uc) : null, ax = cuentaYahoo(S, p) ? autoDe(S, p, ultimoCorte(S), hoyISO()) : null;
+    if (ax && ax.falta) ax = null;
+    return '<div class="tiny num ficha-uds">' + numTexto(udsP.unidades) + " participaciones" + (ax ? " × " + precioTxt(centFino(ax.p), p.currency || base()) : "") + (medio ? " · coste medio " + precioTxt(medio, p.currency || base()) : "") + "</div>";
+  }
+  /* 2.10.1 · Quién lleva la cuenta, y el aviso si la ficha y las fotos no cuadran */
+  function bloqueCuenta() {
+    var ci = cuentaInfo(S, p, uc); if (!ci || !p.active) return "";
+    var h = '<div class="nota cuenta-nota' + (ci.falta ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 16) + '<span>' + esc(ci.texto) + '</span>' +
+      (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve Yahoo") + "</button>" : "") + "</div>";
+    var cf = conflictoCuenta(S, p, uc), mon = p.currency || base();
+    if (cf) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>No cuadra lo que pagaste.</b> Tu ficha: " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) +
+      "</b>. Tus fotos: <b class=\"num\">" + eur(cf.fotos, 2) + "</b>. ¿Cuál es el bueno? El patrimonio no cambia, solo lo aportado y el beneficio.<div class=\"botones\" style=\"margin-top:8px\">" +
+      '<button type="button" class="btn" data-h="conf:ficha">' + eur(cf.ficha) + " (ficha)</button>" + '<button type="button" class="btn" data-h="conf:fotos">' + eur(cf.fotos) + " (fotos)</button>" +
+      '<button type="button" class="btn" data-h="editar">Otra cifra</button></div></div></div>';
+    return h;
   }
   var cuerpo = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">' + identidadPos(p) + '<div><div class="tiny">' +
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
     (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
     '<button type="button" class="icobtn ficha-mas" data-h="mas" aria-label="Más opciones">' + icono("puntos", 18) + "</button></div>";
+  cuerpo += bloqueCuenta();
   if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí. Úsala como referencia en Comparar.</div>';
   var resAp = textoApartados(p.id);
   if (resAp) cuerpo += '<p class="tiny" style="margin:-6px 2px 12px">' + esc(resAp.texto) + "</p>" + (resAp.exceso ? '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(resAp.exceso) + "</div>" : "");
@@ -237,6 +322,19 @@ function hojaVerPos(id) {
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
       if (a === "editar") return hojaPosicion(p);
+      if (a === "cuenta") {
+        if (cuentaYahoo(S, p)) return cambiar(function () { p.cuenta = "mano"; }, p.name + ": la llevas tú, a mano") || hojaVerPos(p.id);
+        var mon = p.currency || base(), u = udsP && udsP.unidades;
+        if (p.mercado.m && p.mercado.m !== mon) return avisar("Yahoo la da en " + p.mercado.m + " y la posición está en " + mon + ". Cambia su código en Editar");
+        if (!(u > 0)) { avisar("Para que la lleve Yahoo, pon tus participaciones"); return hojaPosicion(p); }
+        cambiar(function () { delete p.cuenta; }, p.name + ": la lleva Yahoo");
+        return hojaVerPos(p.id);
+      }
+      if (a === "conf:ficha" || a === "conf:fotos") {
+        var cf = conflictoCuenta(S, p); if (!cf) return hojaVerPos(p.id);
+        cambiar(function () { if (a === "conf:ficha") fijarAportado(S, p.id, cf.ficha); delete p.precio; }, "Aportado de " + p.name + ": " + eur(a === "conf:ficha" ? cf.ficha : cf.fotos));
+        return hojaVerPos(p.id);
+      }
       if (a === "actualizar") { cerrarHoja(); return flujoCorte([p.id]); }
       if (a === "vender") { cerrarHoja(); var nat = e.nat != null ? e.nat : e.val; return flujoMovimiento(esParado(S, p) ? "out" : "sell", { posId: p.id, buf: centTexto(nat).replace(/\./g, ""), total: nat, units: e.units || null }); }
       if (a === "reabrir") { cerrarHoja(); return cambiar(function () { p.active = true; }, "Posición activa de nuevo: " + p.name); }

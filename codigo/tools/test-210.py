@@ -21,7 +21,7 @@ BUSCAR = {"IE00B4L5Y983": [{"s": "IWDA.L", "n": "iShares Core MSCI World", "x": 
 async def nueva(b, puente=None, caido=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.9.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.10.1"
     if puente: d["settings"]["puente"] = puente
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}")
     pedidas = []
@@ -51,7 +51,7 @@ async def main():
         b = await p.chromium.launch(); todos = []
         # ---------- Apagado de serie: nada sale ----------
         c, pg, errs, ped = await nueva(b); J = pg.evaluate
-        await J("S.posiciones.find(p=>p.id==='p-btc').mercado={s:'BTC-EUR',n:'Bitcoin EUR',m:'EUR',x:'CCC'}; guardar(); 0")
+        await J("S.posiciones.find(p=>p.id==='p-btc').mercado={s:'BTC-EUR',n:'Bitcoin EUR',m:'EUR',x:'CCC'}; S.posiciones.find(p=>p.id==='p-btc').cuenta='mano'; guardar(); 0")
         await J("flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(800)
         ok("1 · apagado de serie: al abrir la foto no se llama a nada", len(ped) == 0 and not await J("!!S.settings.puente&&S.settings.puente.on"), ped)
         r = await J("document.getElementById('pantalla').textContent")
@@ -93,7 +93,8 @@ async def main():
         await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(600)
         r = await J("S.posiciones.find(p=>p.id==='p-msci').mercado")
         ok("10 · al guardar la ficha, la posición guarda su código", r and r["s"] == "IWDA.AS" and r["m"] == "EUR", r)
-        ok("11 · invariante: vincular un código no cambia el patrimonio ni lo aportado", await J(TOT) == antes, [antes])
+        tt = await J(TOT)
+        ok("11 · 2.10.1: al vincular el código la lleva Yahoo (493,3107 × 117,20 €); lo aportado no cambia", tt[1] == antes[1] and tt[0] - antes[0] == 5781601 - 3661964, [antes, tt])
         urls = " ".join(x["url"] for x in ped)
         ok("12 · al puente solo viajan códigos: ni importes ni participaciones", "/buscar?q=IE00B4L5Y983" in urls and not re.search(r"(val|inv|units|amount|nat)=", urls), urls[:200])
         todos += errs; await c.close()
@@ -101,7 +102,7 @@ async def main():
         # ---------- La foto del mes ----------
         c, pg, errs, ped = await nueva(b, conf); J = pg.evaluate
         await J("""(()=>{const m={'p-btc':{s:'BTC-EUR',n:'Bitcoin EUR',m:'EUR',x:'CCC'},'p-etf':{s:'SPY',n:'SPDR',m:'USD',x:'NYSEArca'},'p-eth':{s:'ETH-USD',n:'Ethereum USD',m:'USD',x:'CCC'},'p-pp':{s:'0P00000RQC.F',n:'Vanguard',m:'EUR',x:'Frankfurt'},'p-sp':{s:'NOEXISTE',n:'x',m:'EUR',x:''}};
-          S.posiciones.forEach(p=>{if(m[p.id])p.mercado=m[p.id]}); guardar(); return 0})()""")
+          S.posiciones.forEach(p=>{if(m[p.id]){p.mercado=m[p.id];p.cuenta='mano'}}); guardar(); return 0})()""")
         antes = await J(TOT)
         await J("flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(900)
         ped_precios = [x for x in ped if "/precios" in x["url"] and x["metodo"] == "GET"]
@@ -141,7 +142,7 @@ async def main():
 
         # ---------- Puente caído ----------
         c, pg, errs, ped = await nueva(b, conf, caido=True); J = pg.evaluate
-        await J("S.posiciones.find(p=>p.id==='p-btc').mercado={s:'BTC-EUR',n:'Bitcoin EUR',m:'EUR',x:'CCC'}; guardar(); flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(1200)
+        await J("S.posiciones.find(p=>p.id==='p-btc').mercado={s:'BTC-EUR',n:'Bitcoin EUR',m:'EUR',x:'CCC'}; S.posiciones.find(p=>p.id==='p-btc').cuenta='mano'; guardar(); flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(1200)
         r = await J("[document.getElementById('pantalla').textContent, (document.getElementById('aviso')||document.body).innerText]")
         ok("22 · con el puente caído, avisa y la foto se teclea como siempre", "42.799" not in r[0] and "Sin precios de mercado" in r[1], [r[0], re.findall(r"Sin precios[^\n]*", r[1])])
         await pg.click('#flujo [data-f="k:5"]'); await pg.wait_for_timeout(100)

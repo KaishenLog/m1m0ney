@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.10.0";
+var APP_VERSION = "2.10.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -65,6 +65,8 @@ function parseUnidades(v) {
 /* Texto tecleado → céntimos. Redondeo bancario no hace falta: half-up basta para importes. */
 function aCent(v) { return Math.round(parseNum(v) * 100); }
 function deCent(c) { return (c || 0) / 100; }
+/* 2.10.1 · Precio por participación con hasta cuatro decimales de céntimo: «1,59355» → 159,355. */
+function aCentFino(v) { return Math.round(parseNum(v) * 1e6) / 1e4; }
 
 /* ---------- Estado inicial (arranca vacía: cero importes) ---------- */
 
@@ -271,16 +273,117 @@ function flujosDesde(S, corte, hasta, excluirId, corteFin) {
 function estadoAlDia(S) {
   var uc = ultimoCorte(S); if (!uc) return null;
   var pend = movimientosPendientes(S).filter(function (m) { return m.date <= hoyISO(); });
-  if (!pend.length) return uc;
-  var hoy = hoyISO() < uc.date ? uc.date : hoyISO(), ent = {};
+  var hoy = hoyISO() < uc.date ? uc.date : hoyISO(), autos = autosDe(S, uc, hoy), cambia = 0;
+  /* 2.10.1 · Las que lleva Yahoo valen hoy participaciones × su último precio, aunque no haya foto nueva. */
+  Object.keys(autos).forEach(function (id) { var e = uc.v[id]; if (!e || (e.nat != null ? e.nat : e.val) !== autos[id].nat || e.units !== autos[id].units) cambia++; });
+  if (!pend.length && !cambia) return uc;
+  var ent = {};
   propuestaCorte(S, hoy).forEach(function (r) {
+    var a = autos[r.pos.id];
+    if (a) { ent[r.pos.id] = { nat: a.nat, rate: r.rate, inv: r.inv, units: a.units, unitPrice: a.unitPrice }; return; }
     if (!r.anterior && !r.natSugerido && !r.inv) return;
     ent[r.pos.id] = { nat: r.natSugerido, rate: (r.anterior && r.anterior.rate) || r.rate, inv: r.inv };
   });
   var c = construirCorte(S, hoy, ent, { createdAt: new Date().toISOString() });
-  Object.keys(c.v).forEach(function (id) { var a = uc.v[id]; if (a && a.stale) c.v[id].stale = true; });
-  c.provisional = true; c.pendientes = pend.length; c.base = uc;
+  Object.keys(c.v).forEach(function (id) { var a = uc.v[id]; if (a && a.stale && !autos[id]) c.v[id].stale = true; });
+  c.provisional = true; c.pendientes = pend.length; c.base = uc; c.auto = resumenAutos(autos); c.autoCambia = cambia;
   return c;
+}
+
+/* ---------- 2.10.1 · Quién lleva la cuenta (decisión de Joan, 18 dic 2026) ----------
+   Una posición con código de mercado la lleva Yahoo salvo que Joan elija «A mano» (p.cuenta = "mano").
+   Si la lleva Yahoo, vale hoy participaciones × su último precio (con todos sus decimales) y la foto del mes la guarda
+   sin preguntar. Su aportado es el de la ficha (participaciones × precio medio de compra): la ficha enseña el precio
+   medio que sale de lo aportado, y cambiarlo cambia lo aportado, así que no puede haber dos verdades.
+   Los precios se guardan en su propia clave (m1m0ney2.precios): son una caché, no viajan en copias ni mudanzas. */
+var KEY_PRECIOS = "m1m0ney2.precios";
+var PRECIOS_VIVOS = (function () { try { var x = JSON.parse(localStorage.getItem(KEY_PRECIOS) || "{}"); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } catch (e) { return {}; } })();
+function guardarPreciosVivos(m) {
+  var ahora = new Date().toISOString();
+  Object.keys(m || {}).forEach(function (id) { var x = m[id]; if (!x || x.error || !(Number(x.p) > 0) || !x.s) return; PRECIOS_VIVOS[x.s] = { p: Number(x.p), m: x.m || null, f: x.f || null, at: ahora }; });
+  try { localStorage.setItem(KEY_PRECIOS, JSON.stringify(PRECIOS_VIVOS)); } catch (e) {}
+}
+function cuentaYahoo(S, p) { return !!(p && p.mercado && p.mercado.s && p.cuenta !== "mano" && !esParado(S, p)); }
+function precioVivo(p) { var x = p && p.mercado && PRECIOS_VIVOS[p.mercado.s]; return x && Number(x.p) > 0 ? x : null; }
+/* Céntimos por participación con cuatro decimales de céntimo: 1,59355 € → 159,355. */
+function centFino(precio) { return Math.round(Number(precio) * 1e6) / 1e4; }
+/* Lo que pone Yahoo hoy para una posición que lleva: { nat, unitPrice, units, f, p } o { falta } si no puede. */
+function autoDe(S, p, prev, fecha) {
+  if (!cuentaYahoo(S, p)) return null;
+  var x = precioVivo(p), mon = p.currency || S.settings.base, pu = S.settings.puente;
+  if (!pu || !pu.on) return { falta: "apagado" };
+  if (!x) return { falta: "sin precio" };
+  if (x.m && x.m !== mon) return { falta: "otra moneda", m: x.m };
+  var ud = unidadesEn(S, p.id, prev, fecha || hoyISO());
+  if (!(ud.unidades > 0)) return { falta: "sin participaciones" };
+  var up = centFino(x.p);
+  return { nat: Math.round(up * ud.unidades), unitPrice: up, units: ud.unidades, f: x.f, p: Number(x.p) };
+}
+function autosDe(S, prev, fecha) {
+  var out = {};
+  S.posiciones.forEach(function (p) {
+    if (!p.active || p.candidata) return;
+    var a = autoDe(S, p, prev, fecha); if (a && !a.falta) out[p.id] = a;
+  });
+  return out;
+}
+function resumenAutos(autos) { var r = {}; Object.keys(autos).forEach(function (id) { r[id] = { f: autos[id].f, p: autos[id].p, units: autos[id].units }; }); return r; }
+/* Lo que la ficha dice que pagaste frente a lo que dicen tus fotos. Solo con datos de antes de la 2.10.1: al resolverlo,
+   el precio de compra deja de guardarse aparte. { ficha, fotos, units, precio } o null si cuadra. */
+function conflictoCuenta(S, p, hoyE) {
+  if (!cuentaYahoo(S, p) || !(p.precio > 0)) return null;
+  hoyE = hoyE || estadoAlDia(S);
+  var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return null;
+  var mon = p.currency || S.settings.base, nat = Math.round(p.precio * e.units);
+  var ficha = mon === S.settings.base ? nat : aBase(nat, e.rate || cambioActual(S, mon) || 1);
+  var tol = Math.max(100, Math.round(Math.abs(e.inv) * 0.01));
+  return Math.abs(ficha - e.inv) > tol ? { ficha: ficha, fotos: e.inv, units: e.units, precio: p.precio } : null;
+}
+/* Si el precio de compra de la ficha ya cuadra con lo aportado, deja de guardarse aparte (desde ahí sale de lo aportado). */
+function asentarCuentas(S) {
+  var hoyE = null;
+  S.posiciones.forEach(function (p) {
+    if (!cuentaYahoo(S, p) || !(p.precio > 0)) return;
+    var uc = ultimoCorte(S); if (!uc || !uc.v[p.id]) return; /* sin foto todavía: el precio de la ficha hará falta para la primera */
+    hoyE = hoyE || estadoAlDia(S);
+    var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0)) return;
+    if (!conflictoCuenta(S, p, hoyE)) delete p.precio;
+  });
+}
+/* Fija lo aportado de hoy de una posición (en céntimos base) corrigiendo su última foto: el patrimonio no cambia. */
+function fijarAportado(S, posId, inv) {
+  var uc = ultimoCorte(S), hoyE = estadoAlDia(S);
+  if (!uc || !uc.v[posId] || !hoyE || !hoyE.v[posId] || esParado(S, porId(S.posiciones, posId))) return false;
+  uc.v[posId].inv = Math.max(0, uc.v[posId].inv + (Math.max(0, Math.round(inv)) - hoyE.v[posId].inv));
+  return true;
+}
+/* Fija las participaciones de hoy corrigiendo las de la última foto (los movimientos posteriores se respetan). */
+function fijarUnidades(S, posId, u) {
+  var uc = ultimoCorte(S); if (!uc || !uc.v[posId] || !(u > 0)) return false;
+  var ud = unidadesEn(S, posId, uc, hoyISO());
+  uc.v[posId].units = Math.max(0, Math.round((u - (ud.unidades != null && uc.v[posId].units != null ? ud.unidades - uc.v[posId].units : 0)) * 1e6) / 1e6);
+  return true;
+}
+/* Quién lleva la cuenta de una posición, para los avisos: { yahoo, texto, corto, falta } */
+function cuentaInfo(S, p, hoyE) {
+  if (esParado(S, p)) return null;
+  hoyE = hoyE || estadoAlDia(S);
+  var ult = ultimaActualizacion(S, p.id);
+  var mano = { yahoo: false, texto: "A mano" + (ult ? " · foto del " + fechaCorta(ult) : "") + ". Solo cambia cuando la actualizas tú", corto: "A mano" + (ult ? " · " + fechaCorta(ult) : "") };
+  if (!cuentaYahoo(S, p)) return mano;
+  var a = autoDe(S, p, ultimoCorte(S), hoyISO());
+  if (!a || a.falta) {
+    var por = !a ? "" : a.falta === "apagado" ? "los precios de mercado están apagados (Ajustes)" : a.falta === "otra moneda" ? "Yahoo la da en " + a.m + " y la posición está en " + (p.currency || S.settings.base) : a.falta === "sin participaciones" ? "faltan tus participaciones" : "todavía no hay precio de hoy";
+    return { yahoo: true, falta: a ? a.falta : "sin precio", texto: "Automático · Yahoo, pero " + por + ". Mientras, vale lo de tu última foto", corto: "Yahoo · " + (a && a.falta === "sin participaciones" ? "sin participaciones" : a && a.falta === "otra moneda" ? "otra moneda" : a && a.falta === "apagado" ? "apagado" : "sin precio") };
+  }
+  return { yahoo: true, texto: "Automático · Yahoo" + (a.f ? ", precio del " + fechaCorta(a.f) : "") + ". Se ajusta solo cada vez que abres la app", corto: "Yahoo" + (a.f ? " · " + fechaCorta(a.f) : ""), f: a.f };
+}
+/* Precio medio de compra de hoy (céntimos con decimales, en la moneda de la posición) o null. */
+function precioMedio(S, p, hoyE) {
+  hoyE = hoyE || estadoAlDia(S);
+  var e = hoyE && hoyE.v[p.id]; if (!e || !(e.units > 0) || !(e.inv > 0)) return null;
+  var mon = p.currency || S.settings.base, inv = mon === S.settings.base ? e.inv : deBase(e.inv, e.rate || cambioActual(S, mon) || 1);
+  return Math.round(inv / e.units * 100) / 100; /* cuatro decimales de euro */
 }
 
 /* ¿Hay de dónde sacar? Un movimiento no puede dejar una posición en negativo: ni pagar desde el banco más de lo
@@ -400,6 +503,8 @@ function propuestaCorte(S, fecha) {
     var rate = cambioActual(S, p.currency) || (ant && ant.rate) || 1;
     var natAnt = ant ? (ant.nat != null ? ant.nat : ant.val) : 0;
     var ud = parado ? { unidades: null, cambio: 0 } : unidadesEn(S, p.id, prev, fecha);
+    /* 2.10.1 · Primera foto de una que lleva Yahoo sin movimientos: lo aportado sale de la ficha (participaciones × precio de compra). */
+    if (!ant && !(fl[p.id] > 0) && p.precio > 0 && ud.unidades > 0 && cuentaYahoo(S, p)) inv = aBase(Math.round(p.precio * ud.unidades), rate);
     /* Con participaciones y precio de la foto anterior, la sugerencia es participaciones de hoy × ese precio. */
     var sug = ant ? natAnt + deBase(fv[p.id] || 0, rate) : deBase(parado ? (fv[p.id] || 0) : (fl[p.id] || 0), rate);
     if (ant && ant.unitPrice && ud.unidades > 0 && ud.cambio) sug = Math.round(ant.unitPrice * ud.unidades);
@@ -984,6 +1089,8 @@ function sanear(S) {
     if (typeof m !== "object" || !/^[A-Za-z0-9.^=\-]{1,24}$/.test(String(m.s || ""))) { delete p.mercado; return; }
     p.mercado = { s: String(m.s), n: String(m.n || m.s).slice(0, 80), m: /^[A-Z]{3}$/.test(m.m || "") ? m.m : null, x: String(m.x || "").slice(0, 30) };
   });
+  /* 2.10.1 · Quién lleva la cuenta: solo se guarda «mano»; sin nada, con código la lleva Yahoo. */
+  S.posiciones.forEach(function (p) { if (p.cuenta !== "mano") delete p.cuenta; });
   var pu = S.settings.puente;
   if (pu != null) S.settings.puente = typeof pu === "object" && !Array.isArray(pu) && /^https:\/\/[a-z0-9.\-]+\.workers\.dev$/i.test(String(pu.url || "")) ?
     { on: !!pu.on, url: String(pu.url), clave: String(pu.clave || "").slice(0, 60) } : null;
@@ -1060,6 +1167,15 @@ function pctSigno(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + pct(Math.abs(
 var _fNum = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 6 });
 function numTexto(n) { return n == null ? "" : _fNum.format(n); }
 function centTexto(c) { return c == null ? "" : numES(deCent(c), 2); }
+var _fPrecio = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+/* Precio por participación con sus decimales: 159,355 → «1,59355 €». */
+function precioTxt(c, moneda) {
+  moneda = moneda || "EUR";
+  var sim = moneda === "EUR" ? "€" : ((MONEDAS[moneda] || {}).simbolo || moneda);
+  if (incognito()) return INCOG_MASCARA + "\u202f" + sim;
+  return _fPrecio.format(deCent(c)) + "\u202f" + sim;
+}
+function precioCampo(c) { return c == null ? "" : _fPrecio.format(deCent(c)).replace(/\./g, ""); }
 function fecha(iso) {
   if (!iso) return "";
   var p = iso.slice(0, 10).split("-");
@@ -1350,7 +1466,7 @@ function planDelMes(S, plan) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { periodo: periodo, finDePeriodo: finDePeriodo, fechaLimite: fechaLimite, progresoObjetivo: progresoObjetivo, revisarLogros: revisarLogros,
-    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, APP_VERSION: APP_VERSION });
+    simularIdea: simularIdea, planDelMes: planDelMes, serie: serie, tirFuente: tirFuente, flujosFuente: flujosFuente, idsDeFuente: idsDeFuente, caidaMaxima: caidaMaxima, tirTramo: tirTramo, serieAnio: serieAnio, inflacionAcumulada: inflacionAcumulada, esPractica: esPractica, usoObjetivo: usoObjetivo, repartoReservas: repartoReservas, duenoEntera: duenoEntera, libreParaApartar: libreParaApartar, flujoObjetivo: flujoObjetivo, aplicarMovObjetivo: aplicarMovObjetivo, avisosApartados: avisosApartados, llevaManual: llevaManual, filasCorte: filasCorte, valorFuente: valorFuente, invertidoEntre: invertidoEntre, valorFuente: valorFuente, semanaISO: semanaISO, cuentaYahoo: cuentaYahoo, autoDe: autoDe, autosDe: autosDe, conflictoCuenta: conflictoCuenta, asentarCuentas: asentarCuentas, fijarAportado: fijarAportado, fijarUnidades: fijarUnidades, precioMedio: precioMedio, centFino: centFino, aCentFino: aCentFino, guardarPreciosVivos: guardarPreciosVivos, PRECIOS_VIVOS: PRECIOS_VIVOS, APP_VERSION: APP_VERSION });
 }
 
 /* Rentabilidad anual de lo invertido (TIR de dinero ponderado). Solo cuentan las posiciones de inversión:

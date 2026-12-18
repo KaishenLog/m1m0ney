@@ -159,6 +159,8 @@ function exportarCSVs(S) {
   if (st.patio) filasAj.push(["datos:patio", JSON.stringify(st.patio)]);
   var merc = {}; S.posiciones.forEach(function (p) { if (p.mercado) merc[p.id] = p.mercado; });
   if (Object.keys(merc).length) filasAj.push(["datos:mercado", JSON.stringify(merc)]);
+  var cuen = {}; S.posiciones.forEach(function (p) { if (p.cuenta === "mano") cuen[p.id] = "mano"; });
+  if (Object.keys(cuen).length) filasAj.push(["datos:cuenta", JSON.stringify(cuen)]);
   if (st.puente) filasAj.push(["datos:puente", JSON.stringify(st.puente)]);
   if (S.dibujos && Object.keys(S.dibujos).length) filasAj.push(["datos:dibujos", JSON.stringify(S.dibujos)]);
   archivos.push({ nombre: "12 ajustes.csv", texto: csvTexto(["Ajuste", "Valor"], filasAj) });
@@ -335,6 +337,7 @@ function importarCSVs(archivos) {
   if (aj["datos:patio"]) { try { st.patio = JSON.parse(aj["datos:patio"]); } catch (e) {} delete S.patio; }
   if (aj["datos:puente"]) { try { st.puente = JSON.parse(aj["datos:puente"]); } catch (e) {} delete S.puente; }
   if (aj["datos:mercado"]) { try { var mm = JSON.parse(aj["datos:mercado"]); S.posiciones.forEach(function (p) { if (mm[p.id]) p.mercado = mm[p.id]; }); } catch (e) {} delete S.mercado; }
+  if (aj["datos:cuenta"]) { try { var cc = JSON.parse(aj["datos:cuenta"]); S.posiciones.forEach(function (p) { if (cc[p.id] === "mano") p.cuenta = "mano"; }); } catch (e) {} }
   var objs = busca("objetivos.csv");
   if (objs) {
     var bits = {}; (busca("bitácora.csv") || busca("bitacora.csv") || []).forEach(function (r) { (bits[r.objetivo_id] = bits[r.objetivo_id] || []).push({ f: lFecha(r["Fecha"]) || r["Fecha"], t: r["Nota"] }); });

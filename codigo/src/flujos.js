@@ -131,7 +131,7 @@ function cerrarFlujo() { var f = $("#flujo"); f.hidden = true; f.innerHTML = "";
 var _corteActual = null;
 function flujoCorte(soloIds) {
   if (!S.posiciones.some(function (p) { return p.active && !p.candidata; })) return avisar("Primero añade una posición");
-  var F = { fecha: hoyISO(), i: 0, entradas: {}, buf: "", fase: "valor", atras: false, todas: false, practica: true, fx: {}, fxOk: {}, fxOrigen: {}, post: null, llevo: {}, vida: {} };
+  var F = { fecha: hoyISO(), i: 0, entradas: {}, mano: {}, autos: [], buf: "", fase: "valor", atras: false, todas: false, practica: true, fx: {}, fxOk: {}, fxOrigen: {}, post: null, llevo: {}, vida: {} };
   var umbral = function () { var u = S.settings.umbralAviso || {}; return { inv: u.inv > 0 ? u.inv : 15, parado: u.parado > 0 ? u.parado : 50 }; };
   var natDe = function (c) { return c ? (c.nat != null ? c.nat : c.val) : null; };
   var monDe = function (r) { return r.pos.currency || base(); };
@@ -151,10 +151,19 @@ function flujoCorte(soloIds) {
     var actual = F.pasos && F.pasos[F.i] ? F.pasos[F.i] : null;
     var todas = propuestaCorte(S, F.fecha).filter(function (r) { return !soloIds || soloIds.indexOf(r.pos.id) >= 0; });
     if (!F.practica && !soloIds) todas = todas.filter(function (r) { return !esPractica(S, r.pos); });
+    /* 2.10.1 · Las que lleva Yahoo se apuntan solas (participaciones × su último precio) y no se preguntan. */
+    var prevA = cortePrevioA(S, F.fecha);
+    F.autos = [];
+    todas = todas.filter(function (r) {
+      var a = F.mano[r.pos.id] ? null : autoDe(S, r.pos, prevA, F.fecha);
+      if (a && !a.falta) { F.autos.push({ r: r, a: a }); F.entradas[r.pos.id] = { nat: a.nat, units: a.units, unitPrice: a.unitPrice, auto: true }; return false; }
+      if (F.entradas[r.pos.id] && F.entradas[r.pos.id].auto) delete F.entradas[r.pos.id];
+      return true;
+    });
     /* Las trimestrales o anuales a las que no les toca se quedan como estaban (se pueden incluir desde «Lista»). */
     F.saltadas = soloIds || F.todas ? [] : todas.filter(function (r) { return !tocaActualizar(S, r, F.fecha); });
     F.filas = ordenar(todas.filter(function (r) { return F.saltadas.indexOf(r) < 0; }));
-    if (!F.filas.length && todas.length) { F.filas = ordenar(todas); F.saltadas = []; }
+    if (!F.filas.length && todas.length && !F.autos.length) { F.filas = ordenar(todas); F.saltadas = []; }
     F.pasos = []; var pedidas = {};
     F.filas.forEach(function (r) {
       var m = r.pos.currency;
@@ -177,12 +186,15 @@ function flujoCorte(soloIds) {
     F.mercadoEstado = "cargando";
     var alLlegar = function () {
       if (_corteActual !== F || $("#flujo").hidden || !$("#flujo").classList.contains("fm")) return;
+      /* La que tienes en pantalla se queda en pantalla aunque ahora pueda llevarla Yahoo. */
+      var r0 = filaActual(); if (r0 && cuentaYahoo(S, r0.pos)) F.mano[r0.pos.id] = true;
+      if (!F.post) { F.corte = null; cargarFilas(); if (!paso() && !F.post) return pintarF(); }
       var r = filaActual();
       if (r && F.fase === "valor" && !F.buf && !F.entradas[r.pos.id]) prefijar();
       if (r && F.fase === "valor") pintarF();
     };
     preciosDe(conCod).then(function (m) {
-      F.mercado = m; F.mercadoEstado = "ok";
+      F.mercado = m; F.mercadoEstado = "ok"; guardarPreciosVivos(m);
       var n = Object.keys(m).filter(function (k) { return !m[k].error; }).length;
       if (n < conCod.length) avisar(n ? "Precios de mercado: " + n + " de " + conCod.length + ". Los demás, tecléalos" : "Hoy no hay precios de mercado: tecléalos como siempre");
       alLlegar();
@@ -197,6 +209,11 @@ function flujoCorte(soloIds) {
   function textoBufMercado(x) { return centTexto(x.precio).replace(/\./g, ""); }
   function lineaMercado(r) {
     if (!r.pos.mercado || F.fase !== "valor") return "";
+    var aviso = r.pos.cuenta === "mano" ? '<div class="fm-mercado">' + icono("editar", 14) + "<span>A mano: vale lo que teclees. Yahoo solo te propone el precio</span></div>" :
+      cuentaYahoo(S, r.pos) && F.mercadoEstado !== "cargando" && !mercadoUsable(r) ? '<div class="fm-mercado aviso">' + icono("rayo", 14) + "<span>La lleva Yahoo, pero hoy " + (porUnidad(r) ? "no hay precio" : "faltan tus participaciones") + ": tecléalo tú esta vez</span></div>" : "";
+    return aviso + lineaMercadoPrecio(r);
+  }
+  function lineaMercadoPrecio(r) {
     if (F.mercadoEstado === "cargando") return '<div class="fm-mercado" role="status">' + icono("rayo", 14) + "<span>Trayendo el precio de mercado…</span></div>";
     var x = mercadoDe(r), mon = monDe(r);
     if (!x) return F.mercadoEstado ? '<div class="fm-mercado">' + icono("rayo", 14) + "<span>Sin precio de mercado hoy. Tecléalo como siempre</span></div>" : "";
@@ -426,6 +443,11 @@ function flujoCorte(soloIds) {
       }
     });
     var ef = efecto(x.corte);
+    var autos = F.autos.length ? '<div class="k fm-rev-t">Automáticas · Yahoo · ' + F.autos.length + '</div><div class="fm-revs fm-autos">' + F.autos.map(function (z) {
+      var mon = monDe(z.r);
+      return '<div class="fm-rev"><div><b>' + esc(z.r.pos.name) + ' · <span class="num">' + dinero(z.a.nat, mon, 2) + "</span></b><small>" + esc(numTexto(z.a.units) + " × " + precioTxt(z.a.unitPrice, mon) + (z.a.f ? " · precio del " + fechaCorta(z.a.f) : "")) + "</small></div>" +
+        '<button type="button" class="btn" data-f="mano:' + z.r.pos.id + '">A mano</button></div>';
+    }).join("") + '</div><p class="tiny fm-nota">Se ajustan solas con el precio de Yahoo. «A mano» te deja teclear esta vez.</p>' : "";
     return cab() + '<div class="fm-cuerpo arriba"><div class="paso cierre fm-cierre">' +
       '<div class="k">' + (soloIds ? "Actualizar valor" : "Foto de " + mesDeFoto(F.fecha)) + " · " + esc(fm) + "</div>" +
       '<div class="cifra-grande" id="cifraCierre">' + cifraPartida(x.tN.val) + "</div>" +
@@ -434,9 +456,9 @@ function flujoCorte(soloIds) {
       (x.maximo ? '<p><span class="etiqueta neutra">Máximo histórico</span></p>' : "") +
       (revisa.length ? '<div class="k fm-rev-t">Revisa antes de guardar · ' + revisa.length + '</div><div class="fm-revs">' + revisa.join("") + "</div>" +
         '<p class="tiny fm-nota">Si todo es correcto, guarda: ese cambio contará como mercado.</p>' : "") +
-      (ef ? '<p class="fm-efecto">' + ef + "</p>" : "") +
+      autos + (ef ? '<p class="fm-efecto">' + ef + "</p>" : "") +
       '<button class="btn prim ancho hap-exito" data-f="guardar">' + icono("check", 18) + "Guardar la foto</button>" +
-      '<button class="btn ancho" data-f="revisar" style="margin-top:10px">Revisar una a una</button></div></div>';
+      (F.filas.length ? '<button class="btn ancho" data-f="revisar" style="margin-top:10px">Revisar una a una</button>' : "") + "</div></div>";
   }
   /* Después de guardar: tres tiempos [M5] */
   function celebracion() {
@@ -597,6 +619,7 @@ function flujoCorte(soloIds) {
     if (a === "pegar") { var b = $("#flujo .fm-pegar"); if (b) b.remove(); return pegar(); }
     if (a.indexOf("k:") === 0) return tecla(a.slice(2));
     if (a.indexOf("ir:") === 0) return irPos(a.slice(3));
+    if (a.indexOf("mano:") === 0) { var idm = a.slice(5); F.mano[idm] = true; delete F.entradas[idm]; F.corte = null; cargarFilas(); return irPos(idm); }
     if (a === "sugerirFx") {
       var m = paso().m, falso = { querySelector: function () { return { set value(v) { F.buf = String(v).replace(/\./g, ""); refrescar(); }, get value() { return F.buf; }, dataset: { set origen(o) { F.fxOrigen[m] = o; } } }; } };
       return sugerirCambio(m, falso, el);
@@ -1598,6 +1621,7 @@ function arrancar() {
     try { localStorage.removeItem(KEY_DESHACER); } catch (e) {}
     limpiarFotos();
     if (S.onboarded && revisarLogros(S).length) guardar();
+    setTimeout(function () { refrescarPreciosVivos(true); }, 900);
     if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes → Copia"); }, 1200);
   };
   vigilarCerrojo(); vigilarHapticos();

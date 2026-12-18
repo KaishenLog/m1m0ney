@@ -43,6 +43,7 @@ function cambiar(fn, mensaje, sinDeshacer) {
   var antes = JSON.stringify(S);
   var r = fn();
   if (r === false) return;
+  try { asentarCuentas(S); } catch (e) {}
   guardar(); pintar();
   if (mensaje) avisar(mensaje, sinDeshacer ? null : function () { S = sanear(JSON.parse(antes)); guardar(); pintar(); avisar("Deshecho"); });
 }
@@ -890,12 +891,19 @@ function filaPos(uc, total) {
     var ap = textoApartados(p.id);
     return '<button type="button" class="fila' + (p.practica ? " practica" : "") + '" data-a="verPos:' + p.id + '">' + identidadPos(p) +
       '<span class="txt"><strong>' + esc(p.name) + (r.stale ? ' <span class="etiqueta">sin actualizar</span>' : "") + (p.practica ? ' <span class="etiqueta practica">práctica</span>' : "") + "</strong><small>" +
-      (ap ? esc(ap.texto) : esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt) + "</small></span>" +
+      (ap ? esc(ap.texto) : esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt) + "</small>" + lineaCuenta(p, uc) + "</span>" +
       '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + (r.parado || esParado(S, p) ? "" : sgn(r.ben)) + '">' + (r.parado || esParado(S, p) ? "—" : eurS(r.ben)) + "</small>" +
       (total ? '<span class="barra fina peso" title="' + pct(r.val / total * 100) + ' del total"><i style="width:' + Math.min(100, r.val / total * 100).toFixed(1) + '%"></i></span>' : "") + "</span></button>";
   };
 }
 
+/* 2.10.1 · En cada fila: quién lleva la cuenta (Yahoo o a mano) y si lo aportado no cuadra con la ficha. */
+function lineaCuenta(p, uc) {
+  if (!p.active || p.candidata) return "";
+  var ci = cuentaInfo(S, p, uc); if (!ci) return "";
+  var cf = ci.yahoo && conflictoCuenta(S, p, uc);
+  return '<small class="cuenta-fila' + (ci.yahoo ? " yahoo" : "") + (ci.falta || cf ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 12) + esc(cf ? "Revisa lo aportado" : ci.corto) + "</small>";
+}
 function subPosiciones() {
   if (!S.posiciones.length) return vacio("patrimonio", "Sin posiciones", "Una posición es cada sitio donde tienes dinero: una cuenta, un fondo, una acción, una cripto.", '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir posición</button>");
   var uc = estadoAlDia(S), t = totales(S, uc);
@@ -1064,7 +1072,9 @@ function hojaDesglose(clave, extra) {
   if (clave === "patrimonio") {
     titulo = "Patrimonio";
     cuerpo = tabla(filas.slice().sort(function (a, b) { return b.val - a.val; }).map(function (r) { return [nombreF(r), eur(r.val)]; }), ["Total", eur(t.val)]);
-    pie = uc.provisional ? "Tu foto del " + fecha(uc.base.date) + " más los " + uc.pendientes + " movimientos que has apuntado después: el dinero que movió ya está donde lo pusiste. Lo que haga el mercado lo verás en la próxima foto." :
+    var nAuto = uc.auto ? Object.keys(uc.auto).length : 0;
+    pie = uc.provisional ? "Tu foto del " + fecha(uc.base.date) + (uc.pendientes ? " más " + (uc.pendientes === 1 ? "el movimiento que has apuntado" : "los " + uc.pendientes + " movimientos que has apuntado") + " después: el dinero que movió ya está donde lo pusiste." : ".") +
+      (nAuto ? " " + (nAuto === 1 ? "Una posición la lleva" : nAuto + " posiciones las lleva") + " Yahoo: valen hoy sus participaciones × su último precio." : " Lo que haga el mercado lo verás en la próxima foto.") :
       "La suma de lo que vale cada cosa en tu foto del " + fecha(uc.date) + ", en euros al cambio guardado en esa foto (el pasado no se mueve con la divisa de hoy).";
   } else if (clave === "aportado") {
     titulo = "Aportado";

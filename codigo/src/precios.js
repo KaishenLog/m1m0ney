@@ -42,6 +42,22 @@ function preciosDe(posiciones) {
     return out;
   });
 }
+/* 2.10.1 · Al abrir la app (y al volver a ella), las que lleva Yahoo traen su último precio. Como mucho, cada 20 minutos. */
+var _preciosPedidosEn = 0;
+function refrescarPreciosVivos(forzar) {
+  if (!S || !puenteConf()) return Promise.resolve(false);
+  var lleva = S.posiciones.filter(function (p) { return p.active && cuentaYahoo(S, p); });
+  if (!lleva.length || (!forzar && Date.now() - _preciosPedidosEn < 20 * 60000)) return Promise.resolve(false);
+  _preciosPedidosEn = Date.now();
+  var antes = JSON.stringify(PRECIOS_VIVOS);
+  return preciosDe(lleva).then(function (m) {
+    guardarPreciosVivos(m);
+    var cambia = JSON.stringify(PRECIOS_VIVOS) !== antes;
+    if (cambia && $("#flujo").hidden && $("#hoja").hidden) pintar();
+    return cambia;
+  }, function () { _preciosPedidosEn = Date.now() - 15 * 60000; return false; }); /* sin conexión: se reintenta en 5 minutos */
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(function () { refrescarPreciosVivos(); }, 400); });
 function diasEntre(a, b) { return Math.round(Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5); }
 function textoPrecioMercado(x, mon) { return dinero(x.precio, x.m || mon, 2) + (x.f ? " del " + fechaCorta(x.f) : ""); }
 
@@ -95,7 +111,7 @@ function campoMercado(d) {
     '<button type="button" class="btn ancho" data-h="mercado">' + icono("lupa", 16) + "Buscar por ISIN o ticker</button>";
   var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Precios de mercado" :
     m && m.m && d.currency && m.m !== d.currency ? "Ojo: cotiza en " + esc(m.m) + " y esta posición está en " + esc(d.currency) + ". Elige otro mercado o cambia su moneda" :
-    "La foto del mes te propondrá su último precio";
+    d.cuenta === "mano" ? "La foto del mes te propondrá su último precio" : "Su último precio, para que Yahoo lleve la cuenta (abajo eliges)";
   return '<div class="campo"><span>Precio de mercado</span>' + dentro + "<small>" + ayuda + "</small></div>";
 }
 function hojaBuscarMercado(d, volver) {
@@ -123,6 +139,7 @@ function hojaBuscarMercado(d, volver) {
         if (a.indexOf("elegir:") === 0) {
           var r = resultados[Number(a.slice(7))]; if (!r) return;
           d.mercado = { s: r.s, n: String(r.n || r.s).slice(0, 80), m: r.m || null, x: String(r.x || "").slice(0, 30) };
+          if (r.p > 0) { var g = {}; g.x = { p: r.p, m: r.m, f: r.f, s: r.s }; guardarPreciosVivos(g); }
           return volver();
         }
       },
