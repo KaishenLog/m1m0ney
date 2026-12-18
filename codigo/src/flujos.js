@@ -1390,7 +1390,13 @@ function flujoMovimiento(kind, pre) {
     };
     /* 2.10.2 · Nunca mezclar: una posición que va por participaciones no admite un movimiento sin ellas. */
     var fp = faltanParticipaciones(S, x);
-    if (fp) { vibrar("ligero"); return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
+    if (fp) {
+      vibrar("ligero");
+      /* El teclado salta solo al campo que falta. */
+      M.campo = x.kind === "move" && fp.lado === "salen" ? "udsSrc" : "uds"; M.conUds = true;
+      if (typeof pintarM === "function") { pintarM._mantener = true; pintarM(); }
+      return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado);
+    }
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
     if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);

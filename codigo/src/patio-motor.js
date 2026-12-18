@@ -1480,8 +1480,8 @@
         nota: st.motivo === "traspaso" ? "Un traspaso entre fondos conserva el coste. No tributa." : "" }; }
       var mer = st.v - st.c, ren = st.c > 0 ? mer / st.c * 100 : 0, lista = plantas || E_.pos, vmx = 1, totK = 0;
       lista.forEach(function (q) { q.v.forEach(function (v) { if (v) vmx = Math.max(vmx, v); }); var sq = Hs.estado(q, k); if (sq.fase !== "nada" && sq.fase !== "tocon") totK += q.v[k] || 0; });
-      var NV = Hs.NIVELES[st.nivel], como = st.fase === "semilla" ? "Recién plantada" : NV.n + " · " + (st.nivel > 0 ? "beneficio " : "pérdida ") + Math.abs(st.nivel) + " de 5";
-      var f = [{ k: "Cómo va", v: como, tono: st.fase === "semilla" ? null : st.nivel > 0 ? "pos" : "neg" }, { k: "Tamaño", v: Hs.TAM[Hs.tamano(st.v, vmx)] + " · " + (totK ? (st.v / totK * 100).toFixed(0) : "0") + " % de lo invertido" }, { k: "Vale", v: eur(st.v) }, { k: "Pusiste", v: eur(st.c) }, { k: "Del mercado", v: (mer >= 0 ? "+" : "") + eur(mer), tono: mer >= 0 ? "pos" : "neg" }, { k: "Rentabilidad sobre lo puesto", v: pct(ren), tono: ren >= 0 ? "pos" : "neg" },
+      var NV = Hs.NIVELES[st.nivel], plana = Math.abs(st.gan) < 0.0005, como = st.fase === "semilla" ? "Recién plantada" : plana ? NV.n + " · ni gana ni pierde" : NV.n + " · " + (st.nivel > 0 ? "beneficio " : "pérdida ") + Math.abs(st.nivel) + " de 5";
+      var f = [{ k: "Cómo va", v: como, tono: st.fase === "semilla" || plana ? null : st.nivel > 0 ? "pos" : "neg" }, { k: "Tamaño", v: Hs.TAM[Hs.tamano(st.v, vmx)] + " · " + (totK ? (st.v / totK * 100).toFixed(0) : "0") + " % de tus inversiones" }, { k: "Vale", v: eur(st.v) }, { k: "Pusiste", v: eur(st.c) }, { k: "Del mercado", v: (mer >= 0 ? "+" : "") + eur(mer), tono: mer >= 0 ? "pos" : "neg" }, { k: "Rentabilidad sobre lo puesto", v: pct(ren), tono: ren >= 0 ? "pos" : "neg" },
         { k: "Ese mes (" + M.c + ")", v: st.sinFoto ? "sin dato" : pct((p.r[k] || 0) * 100), tono: (p.r[k] || 0) >= 0 ? "pos" : "neg" }, { k: "Desde su máximo", v: st.dd < 0.005 ? "en su máximo" : "−" + (st.dd * 100).toFixed(0) + " %" }, { k: "Meses invertida", v: String(st.meses) }];
       var nota = st.sinFoto ? "Sin dato este mes." : p.nueva ? "Inversión nueva: 100 € desde la liquidez." : "";
       return { k: fam.n + " · " + M.c, t: p.n, planta: true, filas: f, nota: nota };
@@ -1512,7 +1512,7 @@
     var ratios = geo.filter(function (A) { return A.H > 20; }).map(function (A) { return (A.arriba || A.H) / A.H; }).sort(), rA = ratios.length ? ratios[ratios.length >> 1] : 1.1;
     var f = Math.min(1.7, (G - 26) / arrMax);
     var gm = canvas.getContext("2d"); gm.font = "600 8.4px 'Geist Mono', ui-monospace, monospace";
-    var anchos = geo.map(function (A) { var st = A.st, NV = Hs.NIVELES[st.nivel], gan = st.c > 0 ? (st.v - st.c) / st.c * 100 : 0, txt = st.fase === "semilla" ? "Recién plantada" : NV.n + " · +" + Math.abs(gan).toFixed(1) + " %"; return Math.max(96, gm.measureText(txt).width + 18, 2 * (A.lateral || 20) * f + 14); });
+    var anchos = geo.map(function (A) { var st = A.st, NV = Hs.NIVELES[st.nivel], gan = st.c > 0 ? (st.v - st.c) / st.c * 100 : 0, txt = st.fase === "semilla" ? "Recién plantada" : NV.n + " · " + (gan >= 0 ? "+" : "−") + Math.abs(gan).toFixed(1).replace(".", ",") + " %"; return Math.max(96, gm.measureText(txt).width + 18, 2 * (A.lateral || 20) * f + 14); });
     var Wc = Math.max(op.minAncho || 340, izq + anchos.reduce(function (a, b) { return a + b; }, 0) + 16);
     canvas.width = Math.round(Wc * dpr); canvas.height = Math.round(Hc * dpr); canvas.style.width = Wc + "px"; canvas.style.height = Hc + "px";
     var g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);

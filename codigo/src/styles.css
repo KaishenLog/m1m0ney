@@ -1627,3 +1627,12 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .conflicto-cuenta .btn { min-height: 44px; }
 .fm-autos { margin: 14px 0 0; }
 .fm-autos .fm-rev small { display: block; }
+
+/* 2.10.3 · Primer barrido de detalles */
+/* Los subtítulos de las filas pasan a dos líneas en vez de cortarse con «…» */
+.fila .txt small:not(.cuenta-fila) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Toques de al menos 44 px: chips del Laboratorio y la × de las notas de la bitácora */
+.lab-dims .chip { min-height: 44px; }
+.bit .icobtn.mini { width: 44px; min-width: 44px; height: 44px; }
+.fila .txt strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fm-evento small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

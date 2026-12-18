@@ -124,7 +124,13 @@ function labHacienda(uc) {
 
 /* ---------- Calculadora de interés compuesto ---------- */
 var CALC_MODOS = [["cuanto", "¿Cuánto tendré?"], ["tiempo", "¿Cuánto tiempo?"], ["aporte", "¿Cuánto al mes?"], ["rent", "¿Qué rentabilidad?"]];
+/* 2.10.3 · La calculadora recuerda lo último que pusiste (en su propia clave, en este móvil: no viaja en copias). */
+var KEY_CALC = "m1m0ney2.calc";
+function guardarCalc() { try { localStorage.setItem(KEY_CALC, JSON.stringify(ui.calc)); } catch (e) {} }
 function calcEstado() {
+  if (!ui.calc) {
+    try { var g = JSON.parse(localStorage.getItem(KEY_CALC) || "null"); if (g && typeof g === "object" && CALC_MODOS.some(function (m) { return m[0] === g.modo; })) { ui.calc = {}; ["modo", "capital", "aporte", "rent", "anios", "objetivo", "infl", "crece"].forEach(function (k) { ui.calc[k] = String(g[k] == null ? "" : g[k]).slice(0, 20); }); ui.calc.hacienda = g.hacienda !== false; } } catch (e) {}
+  }
   if (!ui.calc) {
     var st = S.settings;
     ui.calc = { modo: "cuanto", capital: "10.000", aporte: "300", rent: String((st.rentab && st.rentab.media) || 5).replace(".", ","), anios: "20", objetivo: "100.000",
@@ -251,20 +257,20 @@ function calcTabla(s, p) {
   return '<details class="calc-tabla"><summary>Tabla por año (' + a.length + ")</summary><div class=\"panel\"><table class=\"tabla\"><tr><th>Año</th><th class=\"num\">Pones</th><th class=\"num\">Intereses</th><th class=\"num\">Total</th><th class=\"num\">De hoy</th></tr>" +
     a.map(function (d) { return "<tr><td>" + (d.m % 12 ? (d.m / 12).toFixed(1).replace(".", ",") : d.m / 12) + '</td><td class="num">' + eur(d.puesto) + '</td><td class="num pos">' + eur(d.total - d.puesto) + '</td><td class="num">' + eur(d.total) + '</td><td class="num">' + eur(d.real) + "</td></tr>"; }).join("") + "</table></div></details>";
 }
-ACC_EXTRA.calcModo = function (m) { calcEstado().modo = m; pintar(); };
+ACC_EXTRA.calcModo = function (m) { calcEstado().modo = m; guardarCalc(); pintar(); };
 ACC_EXTRA.calcMis = function (k) {
   var c = calcEstado(), uc = estadoAlDia(S); if (!uc) return;
   var txt = function (v) { return centTexto(v).replace(/,00$/, ""); };
   if (k === "inv") c.capital = txt(filasVisibles(S, uc).filter(function (r) { return !esParado(S, r.pos); }).reduce(function (a, r) { return a + r.val; }, 0));
   if (k === "todo") c.capital = txt(totales(S, uc).val);
   if (k === "aporte") c.aporte = txt(Math.max(0, mediaInvertida(S, 12)));
-  pintar();
+  guardarCalc(); pintar();
 };
 /* Escribir no repinta la página (no se pierde el foco): solo los resultados */
 function montarLaboratorio() {
   var f = $("#calcForm");
   if (f) {
-    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; var r = $("#calcRes"); if (r) r.innerHTML = calcResultado(); };
+    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; guardarCalc(); var r = $("#calcRes"); if (r) r.innerHTML = calcResultado(); };
     f.onchange = f.oninput;
     var d = f.querySelector(".calc-mas"); if (d) d.ontoggle = function () { ui.calcMas = d.open; };
   }

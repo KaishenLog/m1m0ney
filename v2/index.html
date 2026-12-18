@@ -1646,6 +1646,15 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .fm-autos { margin: 14px 0 0; }
 .fm-autos .fm-rev small { display: block; }
 
+/* 2.10.3 · Primer barrido de detalles */
+/* Los subtítulos de las filas pasan a dos líneas en vez de cortarse con «…» */
+.fila .txt small:not(.cuenta-fila) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Toques de al menos 44 px: chips del Laboratorio y la × de las notas de la bitácora */
+.lab-dims .chip { min-height: 44px; }
+.bit .icobtn.mini { width: 44px; min-width: 44px; height: 44px; }
+.fila .txt strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fm-evento small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
 </style>
 </head>
 <body>
@@ -1673,7 +1682,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.10.2";
+var APP_VERSION = "2.10.3";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -8880,7 +8889,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
+  var n = [["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
+    ["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
     ["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
     ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Precios de mercado y el código se pone en la ficha de cada posición."],
     ["ojo", "Modo incógnito", "En la pantalla del cerrojo, enciende «Modo incógnito» y entra con las cifras de dinero como ****. Los porcentajes se ven. Se queda como lo dejes. Para verlas, «Ver cifras» bajo tu patrimonio (pide Face ID una vez). La copia y la mudanza salen siempre con las cifras reales."],
@@ -11241,8 +11251,8 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
         nota: st.motivo === "traspaso" ? "Un traspaso entre fondos conserva el coste. No tributa." : "" }; }
       var mer = st.v - st.c, ren = st.c > 0 ? mer / st.c * 100 : 0, lista = plantas || E_.pos, vmx = 1, totK = 0;
       lista.forEach(function (q) { q.v.forEach(function (v) { if (v) vmx = Math.max(vmx, v); }); var sq = Hs.estado(q, k); if (sq.fase !== "nada" && sq.fase !== "tocon") totK += q.v[k] || 0; });
-      var NV = Hs.NIVELES[st.nivel], como = st.fase === "semilla" ? "Recién plantada" : NV.n + " · " + (st.nivel > 0 ? "beneficio " : "pérdida ") + Math.abs(st.nivel) + " de 5";
-      var f = [{ k: "Cómo va", v: como, tono: st.fase === "semilla" ? null : st.nivel > 0 ? "pos" : "neg" }, { k: "Tamaño", v: Hs.TAM[Hs.tamano(st.v, vmx)] + " · " + (totK ? (st.v / totK * 100).toFixed(0) : "0") + " % de lo invertido" }, { k: "Vale", v: eur(st.v) }, { k: "Pusiste", v: eur(st.c) }, { k: "Del mercado", v: (mer >= 0 ? "+" : "") + eur(mer), tono: mer >= 0 ? "pos" : "neg" }, { k: "Rentabilidad sobre lo puesto", v: pct(ren), tono: ren >= 0 ? "pos" : "neg" },
+      var NV = Hs.NIVELES[st.nivel], plana = Math.abs(st.gan) < 0.0005, como = st.fase === "semilla" ? "Recién plantada" : plana ? NV.n + " · ni gana ni pierde" : NV.n + " · " + (st.nivel > 0 ? "beneficio " : "pérdida ") + Math.abs(st.nivel) + " de 5";
+      var f = [{ k: "Cómo va", v: como, tono: st.fase === "semilla" || plana ? null : st.nivel > 0 ? "pos" : "neg" }, { k: "Tamaño", v: Hs.TAM[Hs.tamano(st.v, vmx)] + " · " + (totK ? (st.v / totK * 100).toFixed(0) : "0") + " % de tus inversiones" }, { k: "Vale", v: eur(st.v) }, { k: "Pusiste", v: eur(st.c) }, { k: "Del mercado", v: (mer >= 0 ? "+" : "") + eur(mer), tono: mer >= 0 ? "pos" : "neg" }, { k: "Rentabilidad sobre lo puesto", v: pct(ren), tono: ren >= 0 ? "pos" : "neg" },
         { k: "Ese mes (" + M.c + ")", v: st.sinFoto ? "sin dato" : pct((p.r[k] || 0) * 100), tono: (p.r[k] || 0) >= 0 ? "pos" : "neg" }, { k: "Desde su máximo", v: st.dd < 0.005 ? "en su máximo" : "−" + (st.dd * 100).toFixed(0) + " %" }, { k: "Meses invertida", v: String(st.meses) }];
       var nota = st.sinFoto ? "Sin dato este mes." : p.nueva ? "Inversión nueva: 100 € desde la liquidez." : "";
       return { k: fam.n + " · " + M.c, t: p.n, planta: true, filas: f, nota: nota };
@@ -11273,7 +11283,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     var ratios = geo.filter(function (A) { return A.H > 20; }).map(function (A) { return (A.arriba || A.H) / A.H; }).sort(), rA = ratios.length ? ratios[ratios.length >> 1] : 1.1;
     var f = Math.min(1.7, (G - 26) / arrMax);
     var gm = canvas.getContext("2d"); gm.font = "600 8.4px 'Geist Mono', ui-monospace, monospace";
-    var anchos = geo.map(function (A) { var st = A.st, NV = Hs.NIVELES[st.nivel], gan = st.c > 0 ? (st.v - st.c) / st.c * 100 : 0, txt = st.fase === "semilla" ? "Recién plantada" : NV.n + " · +" + Math.abs(gan).toFixed(1) + " %"; return Math.max(96, gm.measureText(txt).width + 18, 2 * (A.lateral || 20) * f + 14); });
+    var anchos = geo.map(function (A) { var st = A.st, NV = Hs.NIVELES[st.nivel], gan = st.c > 0 ? (st.v - st.c) / st.c * 100 : 0, txt = st.fase === "semilla" ? "Recién plantada" : NV.n + " · " + (gan >= 0 ? "+" : "−") + Math.abs(gan).toFixed(1).replace(".", ",") + " %"; return Math.max(96, gm.measureText(txt).width + 18, 2 * (A.lateral || 20) * f + 14); });
     var Wc = Math.max(op.minAncho || 340, izq + anchos.reduce(function (a, b) { return a + b; }, 0) + 16);
     canvas.width = Math.round(Wc * dpr); canvas.height = Math.round(Hc * dpr); canvas.style.width = Wc + "px"; canvas.style.height = Hc + "px";
     var g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -11943,7 +11953,13 @@ function labHacienda(uc) {
 
 /* ---------- Calculadora de interés compuesto ---------- */
 var CALC_MODOS = [["cuanto", "¿Cuánto tendré?"], ["tiempo", "¿Cuánto tiempo?"], ["aporte", "¿Cuánto al mes?"], ["rent", "¿Qué rentabilidad?"]];
+/* 2.10.3 · La calculadora recuerda lo último que pusiste (en su propia clave, en este móvil: no viaja en copias). */
+var KEY_CALC = "m1m0ney2.calc";
+function guardarCalc() { try { localStorage.setItem(KEY_CALC, JSON.stringify(ui.calc)); } catch (e) {} }
 function calcEstado() {
+  if (!ui.calc) {
+    try { var g = JSON.parse(localStorage.getItem(KEY_CALC) || "null"); if (g && typeof g === "object" && CALC_MODOS.some(function (m) { return m[0] === g.modo; })) { ui.calc = {}; ["modo", "capital", "aporte", "rent", "anios", "objetivo", "infl", "crece"].forEach(function (k) { ui.calc[k] = String(g[k] == null ? "" : g[k]).slice(0, 20); }); ui.calc.hacienda = g.hacienda !== false; } } catch (e) {}
+  }
   if (!ui.calc) {
     var st = S.settings;
     ui.calc = { modo: "cuanto", capital: "10.000", aporte: "300", rent: String((st.rentab && st.rentab.media) || 5).replace(".", ","), anios: "20", objetivo: "100.000",
@@ -12070,20 +12086,20 @@ function calcTabla(s, p) {
   return '<details class="calc-tabla"><summary>Tabla por año (' + a.length + ")</summary><div class=\"panel\"><table class=\"tabla\"><tr><th>Año</th><th class=\"num\">Pones</th><th class=\"num\">Intereses</th><th class=\"num\">Total</th><th class=\"num\">De hoy</th></tr>" +
     a.map(function (d) { return "<tr><td>" + (d.m % 12 ? (d.m / 12).toFixed(1).replace(".", ",") : d.m / 12) + '</td><td class="num">' + eur(d.puesto) + '</td><td class="num pos">' + eur(d.total - d.puesto) + '</td><td class="num">' + eur(d.total) + '</td><td class="num">' + eur(d.real) + "</td></tr>"; }).join("") + "</table></div></details>";
 }
-ACC_EXTRA.calcModo = function (m) { calcEstado().modo = m; pintar(); };
+ACC_EXTRA.calcModo = function (m) { calcEstado().modo = m; guardarCalc(); pintar(); };
 ACC_EXTRA.calcMis = function (k) {
   var c = calcEstado(), uc = estadoAlDia(S); if (!uc) return;
   var txt = function (v) { return centTexto(v).replace(/,00$/, ""); };
   if (k === "inv") c.capital = txt(filasVisibles(S, uc).filter(function (r) { return !esParado(S, r.pos); }).reduce(function (a, r) { return a + r.val; }, 0));
   if (k === "todo") c.capital = txt(totales(S, uc).val);
   if (k === "aporte") c.aporte = txt(Math.max(0, mediaInvertida(S, 12)));
-  pintar();
+  guardarCalc(); pintar();
 };
 /* Escribir no repinta la página (no se pierde el foco): solo los resultados */
 function montarLaboratorio() {
   var f = $("#calcForm");
   if (f) {
-    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; var r = $("#calcRes"); if (r) r.innerHTML = calcResultado(); };
+    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; guardarCalc(); var r = $("#calcRes"); if (r) r.innerHTML = calcResultado(); };
     f.onchange = f.oninput;
     var d = f.querySelector(".calc-mas"); if (d) d.ontoggle = function () { ui.calcMas = d.open; };
   }
@@ -13639,7 +13655,13 @@ function flujoMovimiento(kind, pre) {
     };
     /* 2.10.2 · Nunca mezclar: una posición que va por participaciones no admite un movimiento sin ellas. */
     var fp = faltanParticipaciones(S, x);
-    if (fp) { vibrar("ligero"); return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
+    if (fp) {
+      vibrar("ligero");
+      /* El teclado salta solo al campo que falta. */
+      M.campo = x.kind === "move" && fp.lado === "salen" ? "udsSrc" : "uds"; M.conUds = true;
+      if (typeof pintarM === "function") { pintarM._mantener = true; pintarM(); }
+      return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado);
+    }
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
     if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);
