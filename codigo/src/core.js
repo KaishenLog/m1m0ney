@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.12.0";
+var APP_VERSION = "2.13.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -205,11 +205,87 @@ function esPosterior(m, corte) {
   return m.createdAt.slice(0, 10) > m.date; /* apuntado otro día que su fecha: atrasado de verdad (las importaciones llevan la misma fecha) */
 }
 
-/* Coste que sale de una posición de inversión al vender, sacar o mover: importe menos ganancia,
+/* ---------- 2.13 · Comisiones ----------
+   m.fee (céntimos base) es lo que te cobran por ese movimiento; m.amount sigue siendo lo que entra o sale de la inversión.
+   Si el dinero sale de una cuenta o de fuera, la comisión se paga aparte (sale importe + comisión y cuenta como aportado).
+   Si sale de una inversión, se descuenta de lo que llega. Un cargo (m.cargo: custodia, mantenimiento) no es dinero que sacas. */
+function comisionDe(m) { return m && m.fee > 0 ? m.fee : 0; }
+function paradoEn(S, id) { var p = id && porId(S.posiciones, id); return !!(p && esParado(S, p)); }
+function pagaAparte(S, m) { return (m.kind === "in" || m.kind === "buy" || m.kind === "move") && (m.kind === "in" || !m.counterId || !porId(S.posiciones, m.counterId) || paradoEn(S, m.counterId)); }
+/* El dinero del movimiento visto desde fuera de la inversión: lo que pagas al comprar, lo que recibes al vender. */
+function flujoMov(S, m) {
+  if (m.cargo) return 0;
+  var f = comisionDe(m); if (!f) return m.amount;
+  if (pagaAparte(S, m)) return m.amount + f;
+  if (m.kind === "sell" || m.kind === "out" || (m.kind === "move" && paradoEn(S, m.posId))) return Math.max(0, m.amount - f);
+  return m.amount;
+}
+/* Lo que llega al destino (en valor) y lo que sale del origen. */
+function llegaMov(S, m) { var f = comisionDe(m); return !f || pagaAparte(S, m) ? m.amount : Math.max(0, m.amount - f); }
+function saleMov(S, m) { var f = comisionDe(m); return f && m.kind !== "in" && pagaAparte(S, m) ? m.amount + f : m.amount; }
+/* Comisión según la regla de la posición: fijo + % del importe, con mínimo y máximo. null si no hay regla. */
+function calcComision(r, importe) {
+  if (!r || !(r.pct > 0 || r.fijo > 0 || r.min > 0)) return null;
+  var c = (r.fijo || 0) + Math.round(Math.max(0, importe || 0) * (r.pct || 0) / 100);
+  if (r.min > 0) c = Math.max(c, r.min);
+  if (r.max > 0) c = Math.min(c, r.max);
+  return Math.max(0, c);
+}
+function comisionPropuesta(pos, lado, importe) { return pos && pos.com ? calcComision(pos.com[lado], importe) : null; }
+/* Lo que costaría vender hoy todo lo invertido, según las reglas de venta. */
+function comisionSalida(S, corte) {
+  var t = 0; filasCorte(S, corte).forEach(function (r) { if (!esParado(S, r.pos) && r.val > 0) t += comisionPropuesta(r.pos, "venta", r.val) || 0; });
+  return t;
+}
+/* Comisiones pagadas entre dos fechas (desde, hasta]: las de los movimientos y los cargos. */
+function comisionesEntre(S, desde, hasta, posId) {
+  return S.movimientos.reduce(function (a, m) {
+    if ((desde && m.date <= desde) || (hasta && m.date > hasta)) return a;
+    var id = m.cargo ? (m.comPos || m.posId) : m.posId;
+    if (posId ? id !== posId && !(m.counterId === posId && !m.cargo) : esPractica(S, id)) return a;
+    return a + (m.cargo ? m.amount : comisionDe(m));
+  }, 0);
+}
+/* Cobros periódicos (custodia, mantenimiento): la fecha que toca y cuánto sería. */
+function sumaMesesDia(iso, n) {
+  var y = +iso.slice(0, 4), mm = +iso.slice(5, 7) - 1 + n, d = +iso.slice(8, 10);
+  y += Math.floor(mm / 12); mm = ((mm % 12) + 12) % 12;
+  return y + "-" + String(mm + 1).padStart(2, "0") + "-" + String(Math.min(d, new Date(y, mm + 1, 0).getDate())).padStart(2, "0");
+}
+function importeCargo(S, pos, hoyE) {
+  var c = pos.com && pos.com.cargo; if (!c) return 0;
+  var e = (hoyE || estadoAlDia(S) || { v: {} }).v[pos.id], val = e ? e.val || 0 : 0;
+  var x = (c.fijo || 0) + Math.round(val * (c.pct || 0) / 100 * c.cada / 12);
+  return Math.max(c.min || 0, x);
+}
+function cargosPendientes(S, hoy) {
+  hoy = hoy || hoyISO(); var hoyE = null, l = [];
+  S.posiciones.forEach(function (p) {
+    var c = p.com && p.com.cargo; if (!p.active || p.candidata || !c || !(c.cada > 0) || !c.desde || c.desde > hoy) return;
+    var f = c.desde, k = 1; while (sumaMesesDia(c.desde, c.cada * k) <= hoy) { f = sumaMesesDia(c.desde, c.cada * k); k++; }
+    if (c.hechas && c.hechas[f]) return;
+    var antes = sumaMesesDia(f, -1);
+    if (S.movimientos.some(function (m) { return m.cargo && m.comPos === p.id && m.date > antes && m.date <= hoy; })) return;
+    if (!hoyE) hoyE = estadoAlDia(S);
+    var de = c.de && porId(S.posiciones, c.de); if (!de || !de.active) de = p;
+    var imp = importeCargo(S, p, hoyE);
+    if (imp > 0) l.push({ pos: p, de: de, fecha: f, importe: imp });
+  });
+  return l;
+}
+function responderCargo(S, posId, fecha, resp) {
+  var p = porId(S.posiciones, posId), c = p && p.com && p.com.cargo; if (!c) return false;
+  c.hechas = c.hechas || {};
+  if (resp) c.hechas[fecha] = resp; else delete c.hechas[fecha];
+  Object.keys(c.hechas).sort().slice(0, -24).forEach(function (k) { delete c.hechas[k]; });
+  return true;
+}
+/* Coste que sale de una posición de inversión al vender, sacar o mover: lo que sale menos la ganancia,
    sin pasar de lo aportado que le queda. En dinero parado el coste es el importe. */
-function costeSaliente(m, invActual, parado) {
+function costeSaliente(m, invActual, parado, flujo) {
   if (parado) return m.amount;
-  return Math.min(Math.max(0, m.amount - (m.gain || 0)), Math.max(0, invActual || 0));
+  if (m.cargo) return 0; /* un cargo no te devuelve coste: es una pérdida */
+  return Math.min(Math.max(0, (flujo != null ? flujo : m.amount) - (m.gain || 0)), Math.max(0, invActual || 0));
 }
 /* ¿Este movimiento traslada el coste sin tributar? Solo un traspaso entre fondos (España) entre dos
    posiciones de inversión. Lo que va a una cuenta parada es un reembolso: tributa. */
@@ -241,27 +317,27 @@ function flujosDesde(S, corte, hasta, excluirId, corteFin) {
     if (hasta && m.date > hasta) return;
     if (corteFin && esPosterior(m, corteFin)) return;
     if (excluirId && m.id === excluirId) return;
-    var a = m.amount, c;
-    if (m.kind === "buy") { suma(m.posId, a); suma(m.counterId, -a); }
-    else if (m.kind === "in") suma(m.posId, a);
+    var F = flujoMov(S, m), c;
+    if (m.kind === "buy") { suma(m.posId, F); suma(m.counterId, -F); }
+    else if (m.kind === "in") suma(m.posId, F);
     else if (m.kind === "move") {
-      if (!m.counterId || par[m.counterId] || par[m.counterId] == null) { suma(m.posId, a); suma(m.counterId, -a); }
+      if (!m.counterId || par[m.counterId] || par[m.counterId] == null) { suma(m.posId, F); suma(m.counterId, -F); }
       else {
-        c = costeSaliente(m, inv[m.counterId], false);
+        c = costeSaliente(m, inv[m.counterId], false, F);
         suma(m.counterId, -c);
         if (esTraspaso(S, m)) suma(m.posId, c);
-        else { suma(m.posId, a); if (!esPractica(S, m.posId)) realizado += a - c; }
+        else { suma(m.posId, F); if (!esPractica(S, m.posId)) realizado += F - c; }
       }
     }
     else if (m.kind === "out") {
-      c = costeSaliente(m, inv[m.posId], par[m.posId]);
+      c = costeSaliente(m, inv[m.posId], par[m.posId], F);
       suma(m.posId, -c);
-      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
+      if ((m.cargo || !par[m.posId]) && !esPractica(S, m.posId)) realizado += F - c;
     }
     else if (m.kind === "sell") {
-      c = costeSaliente(m, inv[m.posId], par[m.posId]);
-      suma(m.posId, -c); suma(m.counterId, a);
-      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += a - c;
+      c = costeSaliente(m, inv[m.posId], par[m.posId], F);
+      suma(m.posId, -c); suma(m.counterId, F);
+      if (!par[m.posId] && !esPractica(S, m.posId)) realizado += F - c;
     }
   });
   return { inv: inv, delta: delta, realizado: realizado };
@@ -446,7 +522,8 @@ function comprobarSaldo(S, x, excluirId) {
   var S2 = excluirId ? Object.assign({}, S, { movimientos: S.movimientos.filter(function (m) { return m.id !== excluirId; }) }) : S;
   var hoy = estadoAlDia(S2), e = hoy && hoy.v[origen];
   var hay = e ? e.val : (flujosValorDesde(S2, null, hoyISO())[origen] || 0);
-  if (x.amount > hay + 0) return { posId: origen, pos: p, tipo: esParado(S, p) ? "dinero" : "valor", disponible: Math.max(0, hay), pide: x.amount, falta: x.amount - Math.max(0, hay) };
+  var pide = saleMov(S, x);
+  if (pide > hay + 0) return { posId: origen, pos: p, tipo: esParado(S, p) ? "dinero" : "valor", disponible: Math.max(0, hay), pide: pide, falta: pide - Math.max(0, hay) };
   var uds = x.kind === "move" ? x.unitsSrc : (x.kind === "sell" || x.kind === "out") ? x.units : null;
   if (uds > 0 && !esParado(S, p)) {
     var ud = unidadesEn(S2, origen, ultimoCorte(S2), hoyISO());
@@ -470,7 +547,7 @@ function contextoUds(S, excluirId) {
   (S.cortes || []).forEach(function (c) { Object.keys(c.v || {}).forEach(function (id) { var e = c.v[id]; if (e && e.units > 0) { lleva[id] = true; anota(id, c.date, e.val, e.units); } }); });
   S.movimientos.forEach(function (m) {
     if (m.id === excluirId) return;
-    if (m.units > 0) anota(m.posId, m.date, m.amount, m.units);
+    if (m.units > 0) anota(m.posId, m.date, llegaMov(S, m), m.units);
     if (m.kind === "move" && m.unitsSrc > 0) anota(m.counterId, m.date, m.amount, m.unitsSrc);
   });
   S.posiciones.forEach(function (p) { if (p.units > 0) lleva[p.id] = true; });
@@ -491,7 +568,7 @@ function contextoUds(S, excluirId) {
     if (u > 0) return { u: u, est: false, id: id };
     if (!id || !lleva[id] || parado[id] || !(m.amount > 0)) return { u: 0, id: id };
     var pr = precio(id, m.date); if (!(pr > 0)) return { u: 0, id: id };
-    return { u: Math.round(m.amount / pr * 1e6) / 1e6, est: true, id: id };
+    return { u: Math.round((lado === "entra" ? llegaMov(S, m) : m.amount) / pr * 1e6) / 1e6, est: true, id: id };
   }
   return { uds: uds, lleva: lleva, precio: precio };
 }
@@ -527,10 +604,10 @@ function flujosValorDesde(S, corte, hasta) {
   S.movimientos.forEach(function (m) {
     if (!esPosterior(m, corte) || (hasta && m.date > hasta)) return;
     var a = m.amount;
-    if (m.kind === "buy" || m.kind === "move") { suma(m.posId, a); suma(m.counterId, -a); }
+    if (m.kind === "buy" || m.kind === "move") { suma(m.posId, llegaMov(S, m)); suma(m.counterId, -saleMov(S, m)); }
     else if (m.kind === "in") suma(m.posId, a);
     else if (m.kind === "out") suma(m.posId, -a);
-    else if (m.kind === "sell") { suma(m.posId, -a); suma(m.counterId, a); }
+    else if (m.kind === "sell") { suma(m.posId, -a); suma(m.counterId, llegaMov(S, m)); }
   });
   return v;
 }
@@ -673,7 +750,8 @@ function cambioEntre(S, a, b) {
   /* Dividendos e intereses cobrados en el tramo: entraron en tu cuenta, pero los ganó tu dinero, no tu bolsillo. */
   var rend = b ? rendimientosEntre(S, a ? a.date : null, b.date) : 0;
   var aportado = (tb.inv - ta.inv) - realizado - rend;
-  return { total: tb.val - ta.val, aportado: aportado, tuyo: aportado, mercado: (tb.val - ta.val) - aportado, realizado: realizado, rendimientos: rend };
+  return { total: tb.val - ta.val, aportado: aportado, tuyo: aportado, mercado: (tb.val - ta.val) - aportado, realizado: realizado, rendimientos: rend,
+    comisiones: b ? comisionesEntre(S, a ? a.date : null, b.date) : 0 };
 }
 /* Lo cobrado en dividendos e intereses (neto) entre dos fechas: (desde, hasta]. soloInversiones: solo los que salen
    de una posición de inversión, en bruto (para la rentabilidad de lo invertido). */
@@ -721,7 +799,7 @@ function lotesTodos(S, hasta, excluirId) {
       ev.forEach(function (m) {
         if (esPosterior(m, c)) return;
         var a = cx.uds(m, "entra"), b = cx.uds(m, "sale"), d = 0;
-        if (a.id === id && a.u > 0) { d += a.u; cst += m.amount; }
+        if (a.id === id && a.u > 0) { d += a.u; cst += pagaAparte(S, m) ? flujoMov(S, m) : m.amount; }
         if (b.id === id && b.u > 0) d -= b.u;
         if (d) { u += d; if (m.date < primera) primera = m.date; }
       });
@@ -766,7 +844,7 @@ function lotesTodos(S, hasta, excluirId) {
       return;
     }
     var ent = cx.uds(m, "entra"), sal = cx.uds(m, "sale");
-    if ((m.kind === "buy" || m.kind === "in") && ent.u > 0) lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
+    if ((m.kind === "buy" || m.kind === "in") && ent.u > 0) lista(m.posId).push({ u: ent.u, c: flujoMov(S, m), d: m.date, est: ent.est }); /* la comisión de compra es coste */
     else if ((m.kind === "sell" || m.kind === "out") && sal.u > 0) sacar(m.posId, sal.u);
     else if (m.kind === "move") {
       var salen = sal.u > 0 && m.counterId ? sacar(m.counterId, sal.u) : null;
@@ -776,7 +854,7 @@ function lotesTodos(S, hasta, excluirId) {
           salen.lotes.forEach(function (y) { lista(m.posId).push({ u: ent.u * y.u / tot, c: y.c, d: y.d, est: ent.est }); });
           lista(m.posId).sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : 0; });
         } else if (esTraspaso(S, m)) lista(m.posId).push({ u: ent.u, c: Math.max(0, m.amount - (m.gain || 0)), d: m.date, est: ent.est });
-        else lista(m.posId).push({ u: ent.u, c: m.amount, d: m.date, est: ent.est });
+        else lista(m.posId).push({ u: ent.u, c: flujoMov(S, m), d: m.date, est: ent.est });
       }
     }
   });
@@ -938,7 +1016,7 @@ function gananciasRealizadas(S, anio) {
 }
 /* Años con ventas o retiradas (para elegir de qué año ver la declaración). */
 function aniosConVentas(S) {
-  var a = {}; S.movimientos.forEach(function (m) { if (esRealizacion(S, m) || (m.kind === "sell" || m.kind === "out")) a[m.date.slice(0, 4)] = 1; });
+  var a = {}; S.movimientos.forEach(function (m) { if (esRealizacion(S, m) || (m.kind === "sell" || (m.kind === "out" && !m.cargo))) a[m.date.slice(0, 4)] = 1; });
   (S.ingresos || []).forEach(function (i) { if (esFuenteAhorro(S, i.sourceId)) a[i.date.slice(0, 4)] = 1; });
   return Object.keys(a).sort().reverse();
 }
@@ -1051,6 +1129,10 @@ function loProximo(S) {
     var p = porId(S.posiciones, x.pl.posId), c = x.pl.counterId && porId(S.posiciones, x.pl.counterId);
     l.push({ id: "apo" + x.pl.id, prio: 20, tipo: "aportacion", plId: x.pl.id, texto: "¿Hecha tu aportación de " + dinero(x.pl.amount, S.settings.base, 0) + " a " + p.name + "?",
       sub: "Cada mes, el día " + x.pl.dia + (c ? " · desde " + c.name : " · dinero nuevo"), accion: "apoSi:" + x.pl.id });
+  });
+  cargosPendientes(S).forEach(function (x) {
+    l.push({ id: "cargo" + x.pos.id, prio: 25, tipo: "cargo", posId: x.pos.id, texto: "¿Te han cobrado la comisión de " + x.pos.name + "? ≈ " + dinero(x.importe, S.settings.base, 2),
+      sub: "Tocaba el " + +x.fecha.slice(8) + "/" + +x.fecha.slice(5, 7) + " · desde " + x.de.name, accion: "cargoSi:" + x.pos.id });
   });
   var pp = partidasPendientes(S);
   if (pp.length) l.push({ id: "partidas", prio: 30, texto: pp.length === 1 ? pp[0].name + " necesita su punto de partida" : pp.length + " posiciones necesitan su punto de partida",
@@ -1183,6 +1265,27 @@ function compararConV1(v1, S) {
 
 /* ---------- Validación y saneado al cargar ---------- */
 
+/* Comisiones bien formadas: números positivos; el cobro periódico necesita cada cuánto y desde cuándo. */
+function limpiarCom(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  var n = function (v) { var y = Number(v); return isFinite(y) && y > 0 ? y : 0; };
+  var regla = function (r, pctMax) {
+    if (!r || typeof r !== "object") return null;
+    var o = {}; if (n(r.pct)) o.pct = Math.min(n(r.pct), pctMax || 100);
+    ["fijo", "min", "max"].forEach(function (k) { if (n(r[k])) o[k] = Math.round(n(r[k])); });
+    return Object.keys(o).length ? o : null;
+  };
+  var out = {}, c = regla(x.compra, 100), v = regla(x.venta, 100), g = x.cargo;
+  if (c) out.compra = c; if (v) out.venta = v;
+  if (g && typeof g === "object" && [1, 3, 6, 12].indexOf(Number(g.cada)) >= 0 && /^\d{4}-\d\d-\d\d$/.test(g.desde || "")) {
+    var r = regla(g, 100);
+    if (r) { r.cada = Number(g.cada); r.desde = g.desde; if (typeof g.de === "string" && g.de) r.de = g.de;
+      if (g.hechas && typeof g.hechas === "object" && !Array.isArray(g.hechas)) { var h = {}; Object.keys(g.hechas).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k)) h[k] = String(g.hechas[k]).slice(0, 40); }); if (Object.keys(h).length) r.hechas = h; }
+      out.cargo = r; }
+  }
+  if (n(x.ter)) out.ter = Math.min(n(x.ter), 20);
+  return Object.keys(out).length ? out : null;
+}
 function sanear(S) {
   if (!S || typeof S !== "object" || Array.isArray(S)) throw new Error("formato");
   /* Listas y números con el tipo que toca: una copia dañada o editada a mano no puede dejar cifras como «0abc». */
@@ -1200,7 +1303,12 @@ function sanear(S) {
     if (!c.v || typeof c.v !== "object") c.v = {};
     Object.keys(c.v).forEach(function (id) { var e = c.v[id]; if (!e || typeof e !== "object") { delete c.v[id]; return; } ["val", "inv", "nat", "units", "unitPrice"].forEach(function (k) { if (k in e) e[k] = num(e[k]); }); });
   });
-  (S.movimientos || []).forEach(function (m) { ["amount", "nat", "units", "unitsSrc", "gain", "tax"].forEach(function (k) { if (k in m) m[k] = num(m[k]); }); });
+  (S.movimientos || []).forEach(function (m) {
+    ["amount", "nat", "units", "unitsSrc", "gain", "tax", "fee"].forEach(function (k) { if (k in m) m[k] = num(m[k]); });
+    if (m.fee != null && !(m.fee > 0)) delete m.fee;
+    if (m.cargo != null && !(m.cargo === true && m.kind === "out")) delete m.cargo;
+    if (!m.cargo) delete m.comPos; else { delete m.fee; m.gain = null; }
+  });
   (S.ingresos || []).forEach(function (i) { ["net", "gross", "natNet", "ret"].forEach(function (k) { if (k in i) i[k] = num(i[k]); }); });
   /* 2.2: las fuentes de dividendos e intereses son rendimientos del ahorro (cuentan para Hacienda y como mercado). */
   (S && S.fuentes || []).forEach(function (f) { if (f.ahorro == null && /dividend|inter[eé]s|cup[oó]n/i.test(f.nombre || "")) f.ahorro = true; });
@@ -1208,6 +1316,7 @@ function sanear(S) {
   Object.keys(base).forEach(function (k) { if (S[k] == null) S[k] = base[k]; });
   Object.keys(base.settings).forEach(function (k) { if (S.settings[k] == null) S.settings[k] = base.settings[k]; });
   if (!S.perfiles.length) S.perfiles = [perfilEspana()];
+  (S.plantillas || []).forEach(function (pl) { if (pl.fee != null && !(Number(pl.fee) > 0)) delete pl.fee; else if (pl.fee != null) pl.fee = Math.round(Number(pl.fee)); });
   S.posiciones.forEach(function (p) { if (!p.fotos) p.fotos = []; if (p.active == null) p.active = true; if (p.practica == null) p.practica = false; });
   /* 2.10 · Código de mercado por posición { s: símbolo, n: nombre, m: moneda, x: mercado } y el puente de precios */
   S.posiciones.forEach(function (p) {
@@ -1216,6 +1325,8 @@ function sanear(S) {
     if (typeof m !== "object" || !/^[A-Za-z0-9.^=\-]{1,24}$/.test(String(m.s || ""))) { delete p.mercado; return; }
     p.mercado = { s: String(m.s), n: String(m.n || m.s).slice(0, 80), m: /^[A-Z]{3}$/.test(m.m || "") ? m.m : null, x: String(m.x || "").slice(0, 30) };
   });
+  /* 2.13 · Comisiones de la posición */
+  S.posiciones.forEach(function (p) { if (p.com != null) { var c = limpiarCom(p.com); if (c) p.com = c; else delete p.com; } });
   /* 2.10.1 · Quién lleva la cuenta: solo se guarda «mano»; sin nada, con código la lleva Yahoo. */
   S.posiciones.forEach(function (p) { if (p.cuenta !== "mano") delete p.cuenta; });
   S.posiciones.forEach(function (p) { var x = p.partida; if (x != null && !(x && /^\d{4}-\d\d-\d\d$/.test(x.f || "") && typeof x.at === "string")) delete p.partida; else if (x) p.partida = { f: x.f, at: x.at.slice(0, 30) }; });
@@ -1316,7 +1427,9 @@ if (typeof module !== "undefined") {
     SCHEMA: SCHEMA, estadoVacio: estadoVacio, perfilEspana: perfilEspana, parseNum: parseNum, aCent: aCent,
     impuestoTramos: impuestoTramos, cortesOrdenados: cortesOrdenados, ultimoCorte: ultimoCorte,
     flujosDesde: flujosDesde, propuestaCorte: propuestaCorte, construirCorte: construirCorte, totales: totales,
-    impuestoLatente: impuestoLatente, agrupar: agrupar, cambioEntre: cambioEntre, costeMedio: costeMedio, lotes: lotes, costeFIFO: costeFIFO, gananciaExacta: gananciaExacta,
+    impuestoLatente: impuestoLatente, comisionDe: comisionDe, pagaAparte: pagaAparte, flujoMov: flujoMov, llegaMov: llegaMov, saleMov: saleMov,
+    calcComision: calcComision, comisionPropuesta: comisionPropuesta, comisionSalida: comisionSalida, comisionesEntre: comisionesEntre, cargosPendientes: cargosPendientes,
+    importeCargo: importeCargo, responderCargo: responderCargo, sumaMesesDia: sumaMesesDia, limpiarCom: limpiarCom, agrupar: agrupar, cambioEntre: cambioEntre, costeMedio: costeMedio, lotes: lotes, costeFIFO: costeFIFO, gananciaExacta: gananciaExacta,
     gananciaPropuesta: gananciaPropuesta, gananciasRealizadas: gananciasRealizadas, borrarTipo: borrarTipo,
     esRealizacion: esRealizacion, esTraspaso: esTraspaso, mesDeFoto: mesDeFoto, compensacionAhorro: compensacionAhorro, rendimientosEntre: rendimientosEntre, tocaActualizar: tocaActualizar, unidadesEn: unidadesEn, comprobarSaldo: comprobarSaldo, estadoAlDia: estadoAlDia, flujosValorDesde: flujosValorDesde, motivoPorRevisar: motivoPorRevisar, ultimaActualizacion: ultimaActualizacion, rendimientosAnio: rendimientosAnio, brutoIngreso: brutoIngreso, movimientosPendientes: movimientosPendientes, esPosterior: esPosterior, perdidasPendientes: perdidasPendientes, aniosConVentas: aniosConVentas, costeSaliente: costeSaliente,
     borrarFamilia: borrarFamilia, reglasHuerfanas: reglasHuerfanas, desdeV1: desdeV1, compararConV1: compararConV1,
@@ -1502,9 +1615,9 @@ function invertidoEntre(S, desde, hasta, filtro, conPractica) {
   var parado = function (id) { var p = porId(S.posiciones, id); return !!(p && esParado(S, p)); };
   return S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (conPractica || !esPractica(S, m.posId)) && (!filtro || filtro(porId(S.posiciones, m.posId) || {})); })
     .reduce(function (a, m) {
-      if (m.kind === "in" && !parado(m.posId)) return a + m.amount;
-      if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return a + m.amount;
-      if (m.kind === "sell" && !parado(m.posId) && parado(m.counterId)) return a - m.amount;
+      if (m.kind === "in" && !parado(m.posId)) return a + flujoMov(S, m);
+      if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return a + flujoMov(S, m);
+      if (m.kind === "sell" && !parado(m.posId) && parado(m.counterId)) return a - flujoMov(S, m);
       return a;
     }, 0);
 }
@@ -1601,6 +1714,13 @@ if (typeof module !== "undefined") {
    el dinero parado no es inversión, y así ni la nómina ni el gasto ni los intereses de la cuenta la
    ensucian. Flujo de cada tramo = lo que entró en tus inversiones menos lo que salió de ellas en dinero
    (la ganancia vendida no es una aportación). Arranca con el VALOR de la primera foto. */
+/* Custodias de tus inversiones pagadas desde una cuenta: también son dinero que te cuesta invertir. */
+function cargosInversion(S, prevC, c) {
+  return S.movimientos.reduce(function (a, m) {
+    if (!m.cargo || !esPosterior(m, prevC) || esPosterior(m, c) || !paradoEn(S, m.posId)) return a;
+    var p = porId(S.posiciones, m.comPos); return p && !esParado(S, p) && !p.practica ? a + m.amount : a;
+  }, 0);
+}
 function tirAnual(S, desde, hasta) {
   var cs = cortesOrdenados(S).filter(function (c) { return (!desde || c.date >= desde) && (!hasta || c.date <= hasta); });
   if (cs.length < 2) return null;
@@ -1614,7 +1734,7 @@ function tirAnual(S, desde, hasta) {
   cs.forEach(function (c, k) {
     var t = inversion(c);
     if (k === 0) flujos.push([c.date, -t.val]);
-    else flujos.push([c.date, -((t.inv - prev.inv) - flujosDesde(S, cs[k - 1], c.date, null, c).realizado) + rendimientosEntre(S, cs[k - 1].date, c.date, true)]);
+    else flujos.push([c.date, -((t.inv - prev.inv) - flujosDesde(S, cs[k - 1], c.date, null, c).realizado) + rendimientosEntre(S, cs[k - 1].date, c.date, true) - cargosInversion(S, cs[k - 1], c)]);
     prev = t;
   });
   var fin = inversion(cs[cs.length - 1]).val;
@@ -1681,7 +1801,7 @@ function flujosFuente(S, ids, prevC, c, posPropia) {
   var out = [], dentro = function (id) { return !!(id && ids[id]); };
   S.movimientos.forEach(function (m) {
     if (!esPosterior(m, prevC) || esPosterior(m, c)) return;
-    var imp = posPropia && m.nat != null && m.currency === posPropia.currency ? m.nat : m.amount;
+    var F = flujoMov(S, m), imp = posPropia && m.nat != null && m.currency === posPropia.currency && m.amount ? Math.round(m.nat * F / m.amount) : F;
     var sv = m.kind === "sell" || m.kind === "out", entra = sv ? null : m.posId, sale = sv ? m.posId : m.counterId;
     if (dentro(entra) && !dentro(sale)) out.push({ fecha: m.date, imp: imp });
     else if (dentro(sale) && !dentro(entra)) out.push({ fecha: m.date, imp: -imp });

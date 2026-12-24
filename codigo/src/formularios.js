@@ -162,6 +162,100 @@ function hojaPosicion(p, borrador) {
     }
   });
 }
+/* ---------- 2.13 · Comisiones de una posición ----------
+   Reglas de compra y venta (fijo, %, mínimo y máximo), cobro periódico (custodia, mantenimiento) y el coste del fondo,
+   que ya va en su precio y solo se enseña. Las plantillas de brókers son sugerencias: se pueden cambiar o ignorar. */
+var PLANTILLAS_COM = [
+  { id: "nada", t: "Sin comisiones", c: {}, v: {} },
+  { id: "tr", t: "Trade Republic · 1 €", c: { fijo: 100 }, v: { fijo: 100 } },
+  { id: "myetf", t: "MyInvestor ETF · 0,12 %", c: { pct: 0.12, min: 100, max: 2500 }, v: { pct: 0.12, min: 100, max: 2500 } },
+  { id: "myacc", t: "MyInvestor acciones · 0,12 %", c: { pct: 0.12, min: 300, max: 2500 }, v: { pct: 0.12, min: 300, max: 2500 } },
+  { id: "open", t: "Openbank · 1 €", c: { fijo: 100 }, v: { fijo: 100 } },
+  { id: "degiro", t: "DEGIRO ETF · 1 €", c: { fijo: 100 }, v: { fijo: 100 } }
+];
+var CADA_COBRO = [["0", "Nunca"], ["1", "Mes"], ["3", "Trimestre"], ["6", "Semestre"], ["12", "Año"]];
+function reglaTexto(r) {
+  if (!r) return "nada";
+  var l = [];
+  if (r.fijo) l.push(eur(r.fijo, 2));
+  if (r.pct) l.push(numTexto(r.pct) + " %");
+  var t = l.join(" + ");
+  if (r.min) t += (t ? " · " : "") + "mín. " + eur(r.min, 2);
+  if (r.max) t += " · máx. " + eur(r.max, 2);
+  return t || "nada";
+}
+function resumenComisiones(p, e) {
+  var c = p.com || {}, filas = [], pagadas = comisionesEntre(S, null, null, p.id);
+  if (c.compra || c.venta) filas.push(["Al comprar", reglaTexto(c.compra)], ["Al vender", reglaTexto(c.venta)]);
+  if (c.cargo) filas.push(["Cobro periódico", reglaTexto(c.cargo).replace("%", "% al año") + " · cada " + (CADA_COBRO.filter(function (x) { return x[0] === String(c.cargo.cada); })[0] || ["", ""])[1].toLowerCase()]);
+  if (c.ter) filas.push(["Coste del fondo o plan", numTexto(c.ter) + " % al año" + (e && e.val ? " · ≈ " + eur(Math.round(e.val * c.ter / 100)) : "")]);
+  if (pagadas) filas.push(["Pagadas hasta hoy", eur(pagadas, 2)]);
+  return '<div class="panel pad">' + (filas.length ? '<div class="hac-filas">' + filas.map(function (f) { return "<div><span>" + f[0] + '</span><b class="num">' + f[1] + "</b></div>"; }).join("") + "</div>" : '<p class="quiet" style="margin:0 0 6px">Sin comisiones apuntadas.</p>') +
+    (c.ter ? '<p class="tiny" style="margin:6px 0 0">El coste del fondo ya está descontado en su precio: la app no lo resta otra vez.</p>' : "") +
+    '<button type="button" class="textlink" data-h="comisiones">' + (p.com ? "Cambiar comisiones" : "Añadir comisiones") + "</button></div>";
+}
+/* Las demás del mismo sitio y del mismo tipo, para no repetirlo una a una. */
+function hermanasCom(p) {
+  return p.providerId ? S.posiciones.filter(function (x) { return x !== p && x.active && x.providerId === p.providerId && x.tipoId === p.tipoId; }) : [];
+}
+function hojaComisiones(p, borrador) {
+  var c = borrador || clone(p.com || {}), parado = esParado(S, p);
+  var campoPct = function (n, v) { return '<input name="' + n + '" type="text" inputmode="decimal" value="' + esc(v ? numTexto(v) : "") + '" placeholder="0">'; };
+  var campoEur = function (n, v) { return '<input class="importe" name="' + n + '" type="text" inputmode="decimal" value="' + esc(v ? centTexto(v) : "") + '" placeholder="0">'; };
+  var regla = function (pre, r) {
+    r = r || {};
+    return '<div class="dos">' + campo("Fijo en €", campoEur(pre + "fijo", r.fijo)) + campo("% del importe", campoPct(pre + "pct", r.pct)) + "</div>" +
+      '<div class="dos">' + campo("Mínimo en €", campoEur(pre + "min", r.min)) + campo("Máximo en €", campoEur(pre + "max", r.max)) + "</div>";
+  };
+  var g = c.cargo || {}, herm = hermanasCom(p), prov = porId(S.proveedores, p.providerId);
+  var cuentas = S.posiciones.filter(function (x) { return x.active && esParado(S, x); });
+  var cuerpo = (parado ? "" : '<div class="k" style="margin:0 2px 6px">Partir de una</div><div class="ap-chips" style="margin-bottom:6px">' + PLANTILLAS_COM.map(function (x) { return '<button type="button" class="chip" data-h="plcom:' + x.id + '">' + esc(x.t) + "</button>"; }).join("") + "</div>" +
+      '<p class="tiny" style="margin:0 2px 14px">Revisadas en diciembre de 2026. Comprueba la tuya en tu contrato: cambian.</p>' +
+      '<div class="k" style="margin:0 2px 6px">Al comprar</div>' + regla("c_", c.compra) +
+      '<div class="k" style="margin:6px 2px 6px">Al vender</div>' + regla("v_", c.venta)) +
+    '<div class="k" style="margin:6px 2px 6px">Cobro periódico (custodia, mantenimiento)</div>' +
+    campo("Cada cuánto", selector("cada", CADA_COBRO.map(function (x) { return { v: x[0], t: x[1] }; }), String(g.cada || 0)), "Te preguntaré cuando toque para apuntarlo") +
+    (g.cada ? '<div class="dos">' + campo("Fijo por cobro", campoEur("g_fijo", g.fijo)) + campo("% al año", campoPct("g_pct", g.pct)) + "</div>" +
+      '<div class="dos">' + campo("Mínimo por cobro", campoEur("g_min", g.min)) + campo("Primer cobro", fechaIn("g_desde", g.desde || hoyISO())) + "</div>" +
+      (cuentas.length ? campo("Lo cobran de", selectorPos("g_de", g.de || (parado ? p.id : (cuentas.filter(function (x) { return x.providerId && x.providerId === p.providerId; })[0] || {}).id || ""), function (x) { return esParado(S, x); }, "De esta misma posición")) : "") : "") +
+    (parado ? "" : campo("Coste del fondo o plan, % al año (opcional)", campoPct("ter", c.ter), "Gestión y depósito. Ya va descontado en el precio: solo para que lo veas")) +
+    (herm.length ? '<label class="check-fila"><input type="checkbox" name="hermanas"><span>Poner lo mismo en las otras ' + herm.length + " de " + esc(prov ? prov.nombre : "este sitio") + " del mismo tipo</span></label>" : "") +
+    botonera("Guardar");
+  var leer = function (form) {
+    var f = leerForm(form), num = function (n) { return f[n] ? parseNum(f[n]) : 0; }, cen = function (n) { return f[n] ? Math.max(0, aCent(f[n])) : 0; };
+    var x = { compra: { fijo: cen("c_fijo"), pct: num("c_pct"), min: cen("c_min"), max: cen("c_max") }, venta: { fijo: cen("v_fijo"), pct: num("v_pct"), min: cen("v_min"), max: cen("v_max") }, ter: num("ter") };
+    var cada = Number(f.cada || 0);
+    if (cada) x.cargo = { cada: cada, fijo: cen("g_fijo"), pct: num("g_pct"), min: cen("g_min"), desde: f.g_desde || g.desde || hoyISO(), de: f.g_de === undefined ? g.de : f.g_de || null, hechas: g.hechas };
+    if (parado) { delete x.compra; delete x.venta; delete x.ter; }
+    return { x: x, hermanas: f.hermanas };
+  };
+  abrirHoja("Comisiones · " + p.name, cuerpo, {
+    volver: true,
+    alAccion: function (a, el, form) {
+      if (a === "__volver") return hojaVerPos(p.id);
+      if (a.indexOf("plcom:") === 0) {
+        var pl = PLANTILLAS_COM.filter(function (z) { return z.id === a.slice(6); })[0], cur = leer(form).x;
+        cur.compra = clone(pl.c); cur.venta = clone(pl.v); return hojaComisiones(p, cur);
+      }
+      if (a.indexOf("sel:cada:") === 0) { var y = leer(form).x, n = Number(a.slice(9)); y.cargo = n ? Object.assign(y.cargo || { desde: g.desde || hoyISO() }, { cada: n }) : null; return hojaComisiones(p, y); }
+    },
+    alEnviar: function (f, form) {
+      var r = leer(form), com = limpiarCom(r.x);
+      if (r.x.cargo && !(com && com.cargo)) return avisar("Pon cuánto te cobran cada vez (fijo o %)");
+      var lista = [p].concat(r.hermanas ? herm : []);
+      cerrarHoja();
+      cambiar(function () {
+        lista.forEach(function (z) {
+          var copia = com ? clone(com) : null;
+          /* El cobro periódico es de cada cuenta: a las hermanas solo les llegan compra, venta y coste. */
+          if (copia && z !== p) { delete copia.cargo; if (z.com && z.com.cargo) copia.cargo = z.com.cargo; }
+          if (copia && Object.keys(copia).length) z.com = copia; else delete z.com;
+        });
+      }, lista.length > 1 ? "Comisiones guardadas en " + lista.length + " posiciones" : "Comisiones guardadas");
+      hojaVerPos(p.id);
+    }
+  });
+}
 /* ---------- 2.10.1 · Quién lleva la cuenta: Yahoo o a mano ---------- */
 function tipoParado(d) { var t = porId(S.tipos, d.tipoId); return !!(t && t.parado); }
 function campoCuenta(d) {
@@ -356,11 +450,12 @@ function hojaVerPos(id) {
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
+  if (!esParado(S, p) || p.com) cuerpo += bloque("Comisiones", resumenComisiones(p, e));
   if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + miniLinea(cs.map(function (c) { return c.v[p.id].val; })) + '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="pos:' + esc(p.id) + '">Comparar con…</button></div></div>', hudBoton("posicion:" + p.id, "la evolución de " + p.name));
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
-    return '<div class="fila"><span class="txt"><strong>' + MOV[m.kind].corto + (m.counterId === p.id ? " (contrapartida)" : "") + "</strong><small>" + fecha(m.date) + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
+    return '<div class="fila"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? " (contrapartida)" : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
   }).join("") + "</div>");
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
   var puedeVender = p.active && !p.candidata && e && e.val > 0;
@@ -371,6 +466,7 @@ function hojaVerPos(id) {
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
       if (a === "editar") return hojaPosicion(p);
+      if (a === "comisiones") return hojaComisiones(p);
       if (a === "cuenta") {
         if (cuentaYahoo(S, p)) return cambiar(function () { p.cuenta = "mano"; }, p.name + ": la llevas tú, a mano") || hojaVerPos(p.id);
         var mon = p.currency || base(), u = udsP && udsP.unidades;
@@ -391,7 +487,7 @@ function hojaVerPos(id) {
       if (a === "mas") {
         var ultimo = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (x, y) { return (x.createdAt || x.date) < (y.createdAt || y.date) ? 1 : -1; })[0];
         return abrirHoja(p.name, '<div class="panel lista">' +
-          (ultimo ? '<button type="button" class="fila" data-h="deshacerUlt"><span class="txt"><strong>Deshacer el último</strong><small>' + esc(MOV[ultimo.kind].corto + " · " + fecha(ultimo.date) + " · " + eur(ultimo.amount, 2)) + "</small></span></button>" : '<div class="fila tiny">No hay movimientos que deshacer</div>') +
+          (ultimo ? '<button type="button" class="fila" data-h="deshacerUlt"><span class="txt"><strong>Deshacer el último</strong><small>' + esc(movCorto(ultimo) + " · " + fecha(ultimo.date) + " · " + eur(ultimo.amount, 2)) + "</small></span></button>" : '<div class="fila tiny">No hay movimientos que deshacer</div>') +
           '<button type="button" class="fila" data-h="editar"><span class="txt"><strong>Editar</strong></span></button></div>', {
           volver: true,
           alAccion: function (a2) {
@@ -590,9 +686,13 @@ function hojaMovimiento(kind, m, pre) {
   var moveInv = !!(srcMov && !parado(srcMov));
   var traspasable = moveInv && !parado(pos) && perfilActivo(S).normas && perfilActivo(S).normas.traspasoConservaCoste !== false;
   var esTr = traspasable && (d.traspaso != null ? !!d.traspaso : traspasoPorDefecto(srcMov));
-  var conGanancia = d.kind === "sell" || (d.kind === "out" && !parado(pos)) || (moveInv && !esTr);
+  var cargo = !!(d.cargo && d.kind === "out");
+  var conGanancia = !cargo && (d.kind === "sell" || (d.kind === "out" && !parado(pos)) || (moveInv && !esTr));
+  var cuentaMov = counterDef && porId(S.posiciones, counterDef);
+  var conFee = !cargo && (!parado(pos) || (etiquetas[d.kind] && cuentaMov && !parado(cuentaMov)));
   var posGan = moveInv ? srcMov : pos;
-  var cuerpo = campo("Qué hiciste", selector("kind", kinds, d.kind)) +
+  var cuerpo = (cargo ? '<div class="nota">' + icono("moneda", 16) + " Es una comisión" + (d.comPos && porId(S.posiciones, d.comPos) ? " de " + esc(porId(S.posiciones, d.comPos).name) : "") + ": no cuenta como dinero que sacas.</div>" : "") +
+    campo("Qué hiciste", selector("kind", kinds, d.kind)) +
     campo(d.kind === "move" ? "¿Hacia dónde?" : "Posición", selectorPos("posId", posSel)) +
     campo("Importe" + (mon !== base() ? " en " + mon : ""), importe("amount", natValor, null, mon), mon !== base() ? '<span id="conv"></span>' : "") +
     (etiquetas[d.kind] ? campo(etiquetas[d.kind], selectorPos("counterId", counterDef, function (p) { return p.id !== posSel && !!p.practica === !!pos.practica; }, d.kind === "buy" ? "Dinero nuevo de fuera" : d.kind === "sell" ? "Sale fuera de tus posiciones" : "Dinero nuevo de fuera"),
@@ -602,6 +702,7 @@ function hojaMovimiento(kind, m, pre) {
     (conGanancia ? campo("Ganancia", importe("gain", d.gain), gananciaExacta(S, posGan.id, (moveInv ? d.unitsSrc : d.units) || 0, d.date, m && m.id) ? "Exacta por FIFO (salen primero las más antiguas). Corrígela si tu banco dice otra cifra" : "Estimada: apunta las participaciones para que salga exacta, o escribe la de tu banco") : "") +
     (conGanancia ? campoHacienda(d, posGan, m && m.id) : "") +
     camposObjetivoMov(d, posSel, counterDef) +
+    (conFee ? campo("Comisión", importe("fee", d.fee || null), "Lo que te cobraron, en " + base() + ". Vacío: nada") : "") +
     campo("Fecha", fechaIn("date", d.date)) +
     '<details class="mas-campos"' + (d.units || d.unitsSrc || d.note ? " open" : "") + "><summary>Participaciones y nota</summary>" +
     (moveInv ? campo("Participaciones que salen", numero("unitsSrc", d.unitsSrc, "Opcional"), "Con ellas, la ganancia sale exacta por FIFO") : "") +
@@ -625,11 +726,12 @@ function hojaMovimiento(kind, m, pre) {
       var conv = form.querySelector("#conv");
       if (conv) conv.textContent = rate ? "= " + eur(aBase(aCent(f.amount), rate), 2) + " al cambio " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas";
       var g = form.querySelector('[name="gain"]');
-      if (g && (e.target.name === "amount" || e.target.name === "units" || e.target.name === "unitsSrc")) {
+      if (g && (e.target.name === "amount" || e.target.name === "units" || e.target.name === "unitsSrc" || e.target.name === "fee")) {
         var imp = aBase(aCent(f.amount), rate || 1);
         var gid = moveInv ? f.counterId : f.posId;
         var uG = moveInv ? (f.unitsSrc ? parseUnidades(f.unitsSrc) : 0) : (f.units ? parseUnidades(f.units) : 0);
-        g.value = centTexto(gananciaPropuesta(S, gid, imp, uG, f.date, m && m.id));
+        var fe = f.fee ? aCent(f.fee) : 0, fv = d.kind === "sell" || d.kind === "out" || (d.kind === "move" && parado(pos) && moveInv) ? fe : 0;
+        g.value = centTexto(gananciaPropuesta(S, gid, imp, uG, f.date, m && m.id) - fv);
         var tx = form.querySelector('[name="tax"]'); if (tx) tx.placeholder = centTexto(impuestoEstimado(S, gid, imp, aCent(g.value), f.date, m && m.id).importe) + " (estimado)";
       }
     },
@@ -641,6 +743,10 @@ function hojaMovimiento(kind, m, pre) {
       var x = Object.assign(d, { kind: d.kind, posId: f.posId, counterId: etiquetas[d.kind] ? (f.counterId || null) : null, amount: aBase(nat, rate || 1),
         currency: mon, nat: mon !== base() ? nat : null, date: f.date || hoyISO(), units: f.units ? parseUnidades(f.units) : null, note: (f.note || "").trim(),
         gain: null });
+      var fee = conFee && f.fee ? Math.max(0, aCent(f.fee)) : 0; if (fee) x.fee = fee; else delete x.fee;
+      if (d.kind !== "out") { delete x.cargo; delete x.comPos; }
+      /* Si se descuenta de lo que llega, la ganancia es neta de la comisión. */
+      var fd = fee && !pagaAparte(S, x) && (x.kind === "sell" || x.kind === "out" || (x.kind === "move" && x.posId && parado(porId(S.posiciones, x.posId)))) ? fee : 0;
       var gid = moveInv ? x.counterId : x.posId;
       /* En un traspaso guardamos igualmente la ganancia: es lo que dice qué parte es coste y viaja al fondo nuevo. */
       if (moveInv && f.unitsSrc) x.unitsSrc = parseUnidades(f.unitsSrc); else delete x.unitsSrc;
@@ -648,7 +754,7 @@ function hojaMovimiento(kind, m, pre) {
       var fp = faltanParticipaciones(S, x);
       if (fp && !(m && !(m.units > 0) && !(m.unitsSrc > 0))) { var dt = form.querySelector("details.mas-campos"); if (dt) dt.open = true; return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
       var uG2 = moveInv ? (x.unitsSrc || 0) : (x.units || 0);
-      if (conGanancia || (moveInv && esTr)) x.gain = !f.gain ? gananciaPropuesta(S, gid, x.amount, uG2, x.date, m && m.id) : aCent(f.gain);
+      if (conGanancia || (moveInv && esTr)) x.gain = !f.gain ? gananciaPropuesta(S, gid, x.amount, uG2, x.date, m && m.id) - (esTr ? 0 : fd) : aCent(f.gain);
       if (d.kind === "move") { if (traspasable) { x.traspaso = esTr; recordarTraspaso(srcMov, esTr); } else delete x.traspaso; }
       if (conGanancia && f.tributa) {
         x.tributa = f.tributa === "si";
@@ -717,6 +823,7 @@ function usarPlantilla(id) {
   var p = porId(S.posiciones, pl.posId); if (!p) return avisar("Esa posición ya no existe");
   var x = { id: uid("m"), createdAt: new Date().toISOString(), date: hoyISO(), kind: "buy", amount: pl.amount, currency: base(), nat: null,
     posId: pl.posId, counterId: pl.counterId || null, units: null, gain: null, note: pl.nombre || "" };
+  if (pl.fee > 0) x.fee = pl.fee;
   var guardarlo = function (xx, entrada) { cambiar(function () { if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); }, eur(xx.amount, 2) + " a " + p.name); };
   var prob = comprobarSaldo(S, x); /* tampoco una aportación rápida puede dejar la cuenta en negativo */
   if (prob) return hojaSaldo(prob, x, guardarlo);
@@ -736,6 +843,7 @@ function hojaPlantilla(pl) {
   abrirHoja(nuevo ? "Nueva aportación rápida" : "Editar aportación",
     campo("Nombre", texto("nombre", d.nombre, "Indexado mensual")) + campo("Posición", selectorPos("posId", d.posId)) +
     campo("¿De dónde sale?", selectorPos("counterId", d.counterId, null, "Dinero nuevo de fuera")) + campo("Importe", importe("amount", d.amount)) +
+    campo("Comisión de cada vez (opcional)", importe("fee", d.fee || null), "Muchos planes de inversión no cobran nada") +
     campo("¿Cada mes? Di qué día", '<input name="dia" type="text" inputmode="numeric" maxlength="2" placeholder="5" value="' + esc(d.dia || "") + '">', "Ese día te preguntaré si la has hecho. Vacío: solo se apunta cuando tú quieras.") +
     botonera(nuevo ? "Crear" : "Guardar", nuevo ? null : '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "</button>"), {
     volver: true,
@@ -745,6 +853,7 @@ function hojaPlantilla(pl) {
     },
     alEnviar: function (f) {
       var x = Object.assign(d, { nombre: f.nombre.trim(), posId: f.posId, counterId: f.counterId || null, amount: Math.max(0, aCent(f.amount)) });
+      if (f.fee && aCent(f.fee) > 0) x.fee = aCent(f.fee); else delete x.fee;
       if (!x.amount) return avisar("Pon un importe");
       var dd = f.dia ? parseInt(f.dia, 10) : null;
       if (f.dia && !(dd >= 1 && dd <= 31)) return avisar("El día del mes va del 1 al 31");

@@ -78,8 +78,8 @@ function escenarioPatio(S) {
     S.movimientos.forEach(function (m) {
       var k4 = kDe(m.date); if (k4 < 0) return;
       var sale = m.kind === "sell" || m.kind === "out";
-      if (m.posId === p.id && !sale) ap[k4] += m.amount;
-      if ((m.posId === p.id && sale) || (m.counterId === p.id && !sale)) ret[k4] += m.amount;
+      if (m.posId === p.id && !sale) ap[k4] += llegaMov(S, m);
+      if ((m.posId === p.id && sale) || (m.counterId === p.id && !sale)) ret[k4] += sale ? m.amount : saleMov(S, m);
     });
     var dividendos = [];
     (S.ingresos || []).forEach(function (i) { if (i.posId === p.id && esFuenteAhorro(S, i.sourceId)) { var k5 = kDe(i.date); if (k5 >= 0) dividendos.push([k5, brutoIngreso(i)]); } });

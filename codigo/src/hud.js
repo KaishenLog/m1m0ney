@@ -526,11 +526,11 @@ function hudLectMedida(a, b) {
 function hudLaterales() {
   var f = HUD.fuente, pos = porId(S.posiciones, f.id), d = HUD.d; if (!pos || !d.val.length) return "";
   var p = d.pts[d.val[d.val.length - 1]], gan = p.vale - p.pusiste, uc = estadoAlDia(S), u = unidadesEn(S, pos.id, uc, hoyISO());
-  var tir = tirFuente(S, f), imp = impuestoEstimado(S, pos.id, p.vale, gan).importe || 0;
+  var tir = tirFuente(S, f), com = esParado(S, pos) ? 0 : comisionPropuesta(pos, "venta", p.vale) || 0, imp = impuestoEstimado(S, pos.id, p.vale, gan - com).importe || 0;
   var panel = function (et, cifra, sub) { return '<div class="hud-panel hud-lat"><div class="hud-et">' + et + '</div><div class="hud-cifra hud-media">' + cifra + "</div>" + (sub ? '<div class="hud-l3">' + sub + "</div>" : "") + "</div>"; };
   return panel("Ganancia", '<span class="' + hudCls(gan) + '">' + (u && u.estimadas ? "≈ " : "") + eurS(gan) + "</span>", u && u.estimadas ? "estimada" : "exacta") +
     panel("Rentabilidad anual", tir == null ? "—" : '<span class="' + hudCls(tir) + '">' + pctSigno(tir) + "</span>", tir == null ? "necesito 3 meses" : "desde que la tienes") +
-    panel("Si vendieras hoy", "≈ " + eur(p.vale - imp), "estimación · Hacienda ≈ " + eur(imp));
+    panel("Si vendieras hoy", "≈ " + eur(p.vale - imp - com), "estimación · Hacienda ≈ " + eur(imp) + (com ? " · comisión ≈ " + eur(com) : ""));
 }
 var _hudVivoT = 0, _hudVivoP = null;
 function hudVivo(txt) {
@@ -1311,7 +1311,8 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["repetir", "Cada mes, con un toque", "Pon el día a una aportación rápida, o enciende «Cada mes» al apuntarla. Ese día Inicio pregunta si la has hecho: sí, otra cantidad o este mes no."],
+  var n = [["moneda", "Comisiones", "En la ficha de cada posición: lo que te cobran al comprar y al vender (con plantillas de partida), la custodia o cuota periódica y el coste del fondo. Al apuntar, la comisión sale propuesta; en Lo próximo te pregunto por la custodia cuando toca; y «Si vendieras hoy» ya la descuenta."],
+    ["repetir", "Cada mes, con un toque", "Pon el día a una aportación rápida, o enciende «Cada mes» al apuntarla. Ese día Inicio pregunta si la has hecho: sí, otra cantidad o este mes no."],
     ["rayo", "Participaciones propuestas", "Al apuntar una compra o una venta, la app calcula las participaciones con el precio de mercado. Salen marcadas como «propuesta»: míralas y corrige si tu bróker dice otra cosa."],
     ["fotoMes", "La foto, sin perder nada", "Si la cierras a medias, al volver sigue donde estaba. «Deshacer» devuelve la última cifra. Si todo lo lleva Yahoo, solo tienes que guardarla."],
     ["editar", "Puntos de partida, seguidos", "Todas las posiciones pendientes, una por pantalla."],

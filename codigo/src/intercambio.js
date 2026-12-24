@@ -85,14 +85,14 @@ function exportarCSVs(S) {
 
   var ucP = ultimoCorte(S);
   archivos.push({ nombre: "02 posiciones.csv", texto: csvTexto(
-    ["Nombre", "Tipo", "Proveedor", "Moneda", "Activa", "Candidata", "Valor hoy €", "Aportado €", "Tributa como", "Regla fiscal", "Descripción", "Motivo de inversión", "Precio de compra", "Unidades", "Icono", "Forma", "Color", "Fotos", "Se actualiza", "Motivo revisado", "De práctica", "id", "tipo_id", "proveedor_id"],
+    ["Nombre", "Tipo", "Proveedor", "Moneda", "Activa", "Candidata", "Valor hoy €", "Aportado €", "Tributa como", "Regla fiscal", "Descripción", "Motivo de inversión", "Precio de compra", "Unidades", "Icono", "Forma", "Color", "Fotos", "Se actualiza", "Motivo revisado", "De práctica", "id", "tipo_id", "proveedor_id", "Comisiones"],
     S.posiciones.map(function (p) {
       /* «Valor hoy», «Aportado» y «Tributa como» son solo para leer: al restaurar se recalculan. «Regla fiscal» vacía = la de su tipo. */
       var e = ucP && ucP.v[p.id], rg = reglaDe(S, p);
       return [p.name, nombre(S.tipos, p.tipoId), nombre(S.proveedores, p.providerId), p.currency || S.settings.base, cSiNo(p.active), cSiNo(p.candidata),
         e ? cEuros(e.val) : "", e ? cEuros(e.inv) : "", rg ? rg.nombre + (p.regla ? "" : " (la de su tipo)") : "",
         p.regla || "", p.desc || "", p.motivo || "", cEuros(p.precio), cNum(p.units), p.icono || "", p.forma || "", p.color || "",
-        (p.fotos || []).join(" "), p.cada ? (CADA.filter(function (y) { return y[0] === p.cada; })[0] || ["", p.cada])[1] : "", p.motivoRevisado || "", cSiNo(!!p.practica), p.id, p.tipoId || "", p.providerId || ""];
+        (p.fotos || []).join(" "), p.cada ? (CADA.filter(function (y) { return y[0] === p.cada; })[0] || ["", p.cada])[1] : "", p.motivoRevisado || "", cSiNo(!!p.practica), p.id, p.tipoId || "", p.providerId || "", p.com ? JSON.stringify(p.com) : ""];
     })) });
 
   var filasCortes = [];
@@ -108,10 +108,10 @@ function exportarCSVs(S) {
     ["Fecha", "Posición", "Moneda", "Valor en su moneda", "Cambio", "Valor €", "Aportado €", "Unidades", "Precio por unidad", "Sin actualizar", "Nota del corte", "corte_id", "posicion_id", "creado"], filasCortes) });
 
   archivos.push({ nombre: "04 movimientos.csv", texto: csvTexto(
-    ["Fecha", "Qué", "Posición", "Contrapartida", "Importe €", "Moneda", "Importe en su moneda", "Unidades", "Ganancia €", "Nota", "Tributa", "Hacienda €", "Hacienda corregida a mano", "Traspaso entre fondos", "Participaciones que salen", "Objetivo", "Objetivo del que sale", "Ajuste del apartado", "id", "posicion_id", "contrapartida_id", "creado"],
+    ["Fecha", "Qué", "Posición", "Contrapartida", "Importe €", "Moneda", "Importe en su moneda", "Unidades", "Ganancia €", "Nota", "Tributa", "Hacienda €", "Hacienda corregida a mano", "Traspaso entre fondos", "Participaciones que salen", "Objetivo", "Objetivo del que sale", "Ajuste del apartado", "id", "posicion_id", "contrapartida_id", "creado", "Comisión €", "Es una comisión", "comision_de_id"],
     S.movimientos.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (m) {
       return [m.date, NOMBRE_MOV[m.kind], nombre(S.posiciones, m.posId), nombre(S.posiciones, m.counterId), cEuros(m.amount), m.currency || S.settings.base,
-        cEuros(m.nat), cNum(m.units), cEuros(m.gain), m.note || "", m.tributa == null ? "" : cSiNo(m.tributa), cEuros(m.tax), m.taxManual ? "sí" : "", m.traspaso == null ? "" : cSiNo(m.traspaso), cNum(m.unitsSrc), m.objetivoId || "", m.objetivoSale || "", (m.objDelta || m.objSaleDelta) ? JSON.stringify({ e: m.objDelta || 0, s: m.objSaleDelta || 0 }) : "", m.id, m.posId || "", m.counterId || "", m.createdAt || ""];
+        cEuros(m.nat), cNum(m.units), cEuros(m.gain), m.note || "", m.tributa == null ? "" : cSiNo(m.tributa), cEuros(m.tax), m.taxManual ? "sí" : "", m.traspaso == null ? "" : cSiNo(m.traspaso), cNum(m.unitsSrc), m.objetivoId || "", m.objetivoSale || "", (m.objDelta || m.objSaleDelta) ? JSON.stringify({ e: m.objDelta || 0, s: m.objSaleDelta || 0 }) : "", m.id, m.posId || "", m.counterId || "", m.createdAt || "", cEuros(m.fee), m.cargo ? "sí" : "", m.comPos || ""];
     })) });
 
   archivos.push({ nombre: "05 ingresos.csv", texto: csvTexto(
@@ -127,8 +127,8 @@ function exportarCSVs(S) {
   archivos.push({ nombre: "08 proveedores.csv", texto: csvTexto(["Nombre", "Clase", "Icono", "Color", "id"],
     S.proveedores.map(function (p) { return [p.nombre, p.clase || "", p.icono || "", p.color || "", p.id]; })) });
   archivos.push({ nombre: "09 fuentes de ingreso.csv", texto: csvTexto(["Nombre", "Icono", "Rendimiento del ahorro", "id"], S.fuentes.map(function (f) { return [f.nombre, f.icono || "", f.ahorro == null ? "" : cSiNo(f.ahorro), f.id]; })) });
-  archivos.push({ nombre: "10 aportaciones rápidas.csv", texto: csvTexto(["Nombre", "Posición", "Contrapartida", "Importe €", "id", "posicion_id", "contrapartida_id", "Día del mes", "Desde", "meses"],
-    S.plantillas.map(function (t) { return [t.nombre || "", nombre(S.posiciones, t.posId), nombre(S.posiciones, t.counterId), cEuros(t.amount), t.id, t.posId || "", t.counterId || "", t.dia || "", t.desde || "", t.meses ? JSON.stringify(t.meses) : ""]; })) });
+  archivos.push({ nombre: "10 aportaciones rápidas.csv", texto: csvTexto(["Nombre", "Posición", "Contrapartida", "Importe €", "id", "posicion_id", "contrapartida_id", "Día del mes", "Desde", "meses", "Comisión €"],
+    S.plantillas.map(function (t) { return [t.nombre || "", nombre(S.posiciones, t.posId), nombre(S.posiciones, t.counterId), cEuros(t.amount), t.id, t.posId || "", t.counterId || "", t.dia || "", t.desde || "", t.meses ? JSON.stringify(t.meses) : "", cEuros(t.fee)]; })) });
 
   var filasFisc = [];
   S.perfiles.forEach(function (pf) {
@@ -276,6 +276,7 @@ function importarCSVs(archivos) {
       precio: lCent(r["Precio de compra"]), units: lNum(r["Unidades"]), icono: r["Icono"] || null, forma: r["Forma"] || null, color: lNum(r["Color"]) || null,
       fotos: (r["Fotos"] || "").split(/\s+/).filter(Boolean), practica: lSiNo(r["De práctica"] || "") };
   }).map(function (p, k) { var t = normalizar(pos[k]["Se actualiza"]), c = (CADA.filter(function (y) { return y[0] === t || normalizar(y[1]) === t; })[0] || [])[0]; if (c && c !== "mes") p.cada = c; if (pos[k]["Motivo revisado"]) p.motivoRevisado = lFecha(pos[k]["Motivo revisado"]); return p; });
+  S.posiciones.forEach(function (p, k) { if (pos[k]["Comisiones"]) try { var c = limpiarCom(JSON.parse(pos[k]["Comisiones"])); if (c) p.com = c; } catch (e) {} });
   var cortes = {};
   (busca("cortes.csv") || []).forEach(function (r) {
     var id = r.corte_id || ("c-" + lFecha(r["Fecha"]));
@@ -297,6 +298,8 @@ function importarCSVs(archivos) {
     if (r["Hacienda €"]) m.tax = lCent(r["Hacienda €"]);
     if (lSiNo(r["Hacienda corregida a mano"])) m.taxManual = true;
     if (r["Traspaso entre fondos"]) m.traspaso = lSiNo(r["Traspaso entre fondos"]);
+    if (r["Comisión €"]) m.fee = lCent(r["Comisión €"]);
+    if (lSiNo(r["Es una comisión"] || "")) { m.cargo = true; if (r.comision_de_id) m.comPos = r.comision_de_id; }
     if (r["Participaciones que salen"]) m.unitsSrc = lNum(r["Participaciones que salen"]);
     if (r["Objetivo"]) m.objetivoId = r["Objetivo"];
     if (r["Objetivo del que sale"]) m.objetivoSale = r["Objetivo del que sale"];
@@ -314,6 +317,7 @@ function importarCSVs(archivos) {
     if (parseInt(r["Día del mes"], 10) >= 1) pl.dia = parseInt(r["Día del mes"], 10);
     if (r["Desde"]) pl.desde = lFecha(r["Desde"]) || undefined;
     if (r.meses) try { pl.meses = JSON.parse(r.meses); } catch (e) {}
+    if (r["Comisión €"]) pl.fee = lCent(r["Comisión €"]);
     return pl;
   });
   var perfiles = {};

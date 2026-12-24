@@ -1061,7 +1061,8 @@ function flujoMovimiento(kind, pre) {
   var parado = function (p) { return esParado(S, p); };
   var verbo = pre.verbo || (kind === "in" ? "entro" : kind === "out" ? "salio" : kind ? "movi" : "movi");
   var M = { verbo: verbo, desde: null, hacia: null, buf: "", campo: "imp", units: "", unitsSrc: "", tax: "", precio: "", impAuto: false, udsAuto: false, fecha: pre.fecha || hoyISO(), nota: "",
-    conUds: false, conTax: false, traspaso: undefined, tributa: undefined, objetivoId: "", objetivoSale: "", ingreso: false, fuenteId: null, paso: "main", total: null, cerrar: false };
+    conUds: false, conTax: false, traspaso: undefined, tributa: undefined, objetivoId: "", objetivoSale: "", ingreso: false, fuenteId: null, paso: "main", total: null, cerrar: false,
+    fee: "", conFee: false, feeDentro: false };
   var ult = (S.settings.ultimoPar || {})[verbo] || {};
   var vale = function (id) { var p = id && porId(S.posiciones, id); return p && p.active ? id : null; };
   M.desde = vale(ult.desde); M.hacia = vale(ult.hacia);
@@ -1079,6 +1080,7 @@ function flujoMovimiento(kind, pre) {
   }
   if (pre.buf && !pre.posId) M.buf = pre.buf;
   M.prop = {}; M.tocado = {}; M.cadaMes = false;
+  if (pre.fee > 0) { M.fee = centTexto(pre.fee).replace(/\./g, ""); M.tocado.fee = true; }
   if (pre.desde !== undefined) M.desde = vale(pre.desde);
   if (pre.hacia !== undefined) M.hacia = vale(pre.hacia);
   if (M.desde && M.desde === M.hacia) M.hacia = null;
@@ -1111,8 +1113,47 @@ function flujoMovimiento(kind, pre) {
     var gid = moveInv ? c.id : M.posId;
     var conGanancia = ((M.kind === "sell" || M.kind === "out") && q && !parado(q)) || (moveInv && !esTr);
     var uG = moveInv ? (M.unitsSrc ? parseUnidades(M.unitsSrc) : 0) : (M.units ? parseUnidades(M.units) : 0);
-    var g = (conGanancia || moveInv) && gid ? gananciaPropuesta(S, gid, enBase, uG, M.fecha) : null;
-    return { traspasable: traspasable, esTr: esTr, conGanancia: !!conGanancia, moveInv: !!moveInv, gid: gid, g: g, enBase: enBase, uG: uG, exacta: gid ? gananciaExacta(S, gid, uG, M.fecha) : false };
+    var fd = feeDescontada();
+    var g = (conGanancia || moveInv) && gid ? gananciaPropuesta(S, gid, enBase, uG, M.fecha) - (conGanancia && !esTr ? fd : 0) : null;
+    return { traspasable: traspasable, esTr: esTr, conGanancia: !!conGanancia, moveInv: !!moveInv, gid: gid, g: g, enBase: enBase, uG: uG, fd: fd, exacta: gid ? gananciaExacta(S, gid, uG, M.fecha) : false };
+  }
+  /* ---------- 2.13 · Comisión ---------- */
+  /* Solo en movimientos que tocan una inversión: de cuenta a cuenta no se pregunta. */
+  function feeAplica() {
+    if (!M.kind || !M.posId) return false;
+    var q = porId(S.posiciones, M.posId), c = M.counterId && porId(S.posiciones, M.counterId);
+    return !!((q && !parado(q)) || (c && !parado(c)));
+  }
+  /* ¿Se paga aparte (sale de una cuenta o de fuera) o se descuenta de lo que llega? */
+  function feePagaAparte() { return pagaAparte(S, { kind: M.kind, posId: M.posId, counterId: M.counterId || null }); }
+  function feeCent() { return feeAplica() ? aCent(M.fee || "0") : 0; }
+  function feeDescontada() {
+    if (!feeAplica() || feePagaAparte()) return 0;
+    var q = porId(S.posiciones, M.posId), c = M.counterId && porId(S.posiciones, M.counterId);
+    return M.kind === "sell" || M.kind === "out" || (M.kind === "move" && q && parado(q) && c && !parado(c)) ? feeCent() : 0;
+  }
+  function importeBase() {
+    var mon = monP(), nat = aCent(M.buf || "0");
+    return mon !== base() ? aBase(nat, cambioActual(S, mon) || 1) : nat;
+  }
+  /* Lo que dicen las reglas de las fichas para este importe; null si no hay ninguna. */
+  function feeSegunFicha(imp) {
+    var q = porId(S.posiciones, M.posId), c = M.counterId && porId(S.posiciones, M.counterId), t = null;
+    var suma = function (x) { if (x != null) t = (t || 0) + x; };
+    if (M.kind === "sell" || M.kind === "out") suma(q && !parado(q) ? comisionPropuesta(q, "venta", imp) : null);
+    else {
+      if (q && !parado(q)) suma(comisionPropuesta(q, "compra", imp));
+      if (M.kind === "move" && c && !parado(c) && !(M.traspaso === undefined ? traspasoPorDefecto(c) && !parado(q) : M.traspaso)) suma(comisionPropuesta(c, "venta", imp));
+    }
+    return t;
+  }
+  function filaFee() {
+    var h = campoTecla("fee", "Comisión", M.fee ? M.fee + " " + ((MONEDAS[base()] || {}).simbolo || base()) : "",
+      M.prop.fee ? "Según las comisiones de la ficha. Pon la de tu bróker si es otra." : "Lo que te cobran por esta operación. Vacío o 0: nada.");
+    if (feePagaAparte() && feeCent() > 0)
+      h += '<button type="button" class="ajuste ap-cada" data-f="feeDentro"><span class="txt"><strong>Va dentro del importe</strong><small>' +
+        (M.feeDentro ? "Se invierte el importe menos la comisión" : "Se cobra aparte del importe") + '</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.feeDentro + '"><span class="pista"></span></span></button>';
+    return h;
   }
   function chipTipo(inf) {
     var d = M.desde && porId(S.posiciones, M.desde), h = M.hacia && porId(S.posiciones, M.hacia);
@@ -1161,12 +1202,15 @@ function flujoMovimiento(kind, pre) {
     if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
     if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
-    if (origen && parado(origen)) lineas.push("Quedan " + eur(disponible(origen.id) - enBase, 2) + " en " + origen.name);
+    var fc = listo() && feeAplica() ? feeCent() : 0, sale = fc && feePagaAparte() && !M.feeDentro ? enBase + fc : enBase;
+    if (fc && feePagaAparte()) lineas.push((M.feeDentro ? "Se invierten " + eur(Math.max(0, enBase - fc), 2) : "Pagas " + eur(sale, 2)) + " · comisión " + eur(fc, 2));
+    else if (fc) lineas.push("Te llegan " + eur(Math.max(0, enBase - fc), 2) + " · comisión " + eur(fc, 2));
+    if (origen && parado(origen)) lineas.push("Quedan " + eur(disponible(origen.id) - sale, 2) + " en " + origen.name);
     return lineas.map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
   }
   function campoTecla(nombre, etiqueta, valor, ayuda) {
-    var esProp = M.prop[{ uds: "units", udsSrc: "unitsSrc" }[nombre]] && valor;
-    if (esProp) { etiqueta += ' <em class="chip-prop">propuesta</em>'; ayuda = "Importe ÷ último precio. Pon la cifra de tu bróker si es otra."; }
+    var esProp = M.prop[{ uds: "units", udsSrc: "unitsSrc", fee: "fee" }[nombre]] && valor;
+    if (esProp) { etiqueta += ' <em class="chip-prop">propuesta</em>'; if (nombre !== "fee") ayuda = "Importe ÷ último precio. Pon la cifra de tu bróker si es otra."; }
     return '<button type="button" class="ap-campo' + (M.campo === nombre ? " on" : "") + '" data-f="campo:' + nombre + '"><span class="k">' + etiqueta + '</span><span class="num">' + (valor ? esc(valor) : '<span class="quiet">' + (udsObligatorias() && (nombre === "uds" || nombre === "udsSrc") ? "Hacen falta" : "Opcional") + "</span>") + (M.campo === nombre ? '<span class="cursor"></span>' : "") + "</span>" +
       (ayuda ? "<small>" + ayuda + "</small>" : "") + "</button>";
   }
@@ -1190,11 +1234,18 @@ function flujoMovimiento(kind, pre) {
      en cuanto tecleas en el campo, manda lo tuyo. */
   function proponer() {
     var hayKind = listo();
+    if (!M.tocado.fee) {
+      var imp = hayKind && feeAplica() ? importeBase() : 0, fx = imp > 0 ? feeSegunFicha(imp) : null;
+      if (fx != null && M.feeDentro && feePagaAparte()) fx = feeSegunFicha(Math.max(0, imp - fx));
+      if (fx > 0) { M.fee = centTexto(fx).replace(/\./g, ""); M.prop.fee = true; } else if (M.prop.fee) { M.fee = ""; delete M.prop.fee; }
+    }
     [["units", hayKind ? posP() : null], ["unitsSrc", hayKind && M.kind === "move" ? porId(S.posiciones, M.counterId) : null]].forEach(function (c) {
       var k = c[0], q = c[1];
       if (M.tocado[k] || M.precio || (M[k] && !M.prop[k])) return;
       var v = "", x = q && porParticipaciones(S, q) && precioVivo(q), mon = q && (q.currency || base());
-      var nat = aCent(M.buf || "0"), de = monP(), enBase = de !== base() ? aBase(nat, cambioActual(S, de) || 1) : nat;
+      var nat = aCent(M.buf || "0"), de = monP();
+      if (M.feeDentro && feeAplica() && feePagaAparte()) nat = Math.max(0, nat - (de !== base() ? Math.round(feeCent() * (cambioActual(S, de) || 1)) : feeCent()));
+      var enBase = de !== base() ? aBase(nat, cambioActual(S, de) || 1) : nat;
       if (x && nat > 0 && (!x.m || x.m === mon) && (!x.f || Math.abs(diasEntre(x.f, M.fecha)) <= 10)) {
         var enSu = mon === de ? nat : mon === base() ? enBase : Math.round(enBase / (cambioActual(S, mon) || 1));
         var u = enSu / centFino(x.p);
@@ -1242,14 +1293,17 @@ function flujoMovimiento(kind, pre) {
   function construir() {
     var p = posP(), mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, amount = aBase(nat, rate || 1);
     var units = M.units ? parseUnidades(M.units) : null, unitsSrc = M.unitsSrc ? parseUnidades(M.unitsSrc) : null;
+    var fc = feeCent();
+    if (fc && M.feeDentro && feePagaAparte() && fc < amount) { amount -= fc; nat = mon !== base() ? Math.round(amount * (rate || 1)) : amount; }
     var x = { id: uid("m"), createdAt: new Date().toISOString(), kind: M.kind, posId: M.posId, counterId: M.counterId || null, amount: amount, currency: mon, nat: mon !== base() ? nat : null,
       date: M.fecha, units: units, note: (M.nota || "").trim(), gain: M.kind === "sell" ? gananciaPropuesta(S, M.posId, amount, units || 0, M.fecha) : null };
     var inf = infoHacienda();
     if (M.kind === "move" && unitsSrc > 0 && inf.moveInv) x.unitsSrc = unitsSrc;
     if (inf.moveInv) x.gain = inf.g;
     if (inf.traspasable) x.traspaso = inf.esTr;
+    if (fc) x.fee = fc;
     if (inf.conGanancia) {
-      x.gain = gananciaPropuesta(S, inf.gid, amount, inf.uG || 0, M.fecha);
+      x.gain = gananciaPropuesta(S, inf.gid, amount, inf.uG || 0, M.fecha) - (inf.esTr ? 0 : inf.fd);
       if (M.tributa === undefined) M.tributa = impuestoEstimado(S, inf.gid, amount, x.gain, M.fecha).tributa;
       x.tributa = !!M.tributa;
       if (x.tributa) { var manual = String(M.tax || "").trim(); x.tax = manual ? aCent(manual) : impuestoEstimado(S, inf.gid, amount, x.gain, M.fecha).importe; x.taxManual = !!manual; }
@@ -1299,10 +1353,12 @@ function flujoMovimiento(kind, pre) {
       chipsFecha() +
       '<button type="button" class="chip' + (M.nota ? " on" : "") + '" data-f="nota">' + icono("editar", 14) + (M.nota ? esc(M.nota.slice(0, 18)) + (M.nota.length > 18 ? "…" : "") : "Nota") + "</button>" +
       (camposUdsMain() && !M.conUds ? '<button type="button" class="chip" data-f="conUds">+ Participaciones y precio</button>' : "") +
+      (M.kind && feeAplica() && !M.conFee && !M.fee ? '<button type="button" class="chip" data-f="conFee">+ Comisión</button>' : "") +
       (ob.para.length || ob.sale.length ? '<button type="button" class="chip' + (M.objetivoId || M.objetivoSale ? " on" : "") + '" data-f="objetivo">' + icono("diana", 14) + (M.objetivoId || M.objetivoSale ? esc((porId(S.objetivos, M.objetivoId || M.objetivoSale) || {}).titulo || "Objetivo") : "¿Para un objetivo?") + "</button>" : "") + "</div>" +
       (M.verbo === "entro" ? '<button type="button" class="ajuste ap-ingreso" data-f="ingreso"><span class="txt"><strong>Es un ingreso</strong><small>Nómina, alquiler…</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.ingreso + '"><span class="pista"></span></span></button>' +
         (M.ingreso ? '<div class="ap-chips">' + fuentes.map(function (f) { return '<button type="button" class="chip' + (M.fuenteId === f.id ? " on" : "") + '" data-f="fuente:' + f.id + '">' + icono(f.icono || "ingreso", 14) + esc(f.nombre) + "</button>"; }).join("") + "</div>" : "") : "") +
       (M.conUds ? camposUdsMain() : "") +
+      (M.kind && feeAplica() && (M.conFee || M.fee) ? filaFee() : "") +
       (!pre.alGuardar && !pre.volver && (M.kind === "buy" || M.kind === "in") && !M.ingreso && !yaPeriodica() ?
         '<button type="button" class="ajuste ap-cada" data-f="cadaMes"><span class="txt"><strong>Cada mes</strong><small>El día ' + Number(M.fecha.slice(8)) + ' te preguntaré si la has hecho</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.cadaMes + '"><span class="pista"></span></span></button>' : "") +
       (M.total ? '<label class="check-fila"><input type="checkbox" name="cerrarPos"' + (M.cerrar ? " checked" : "") + "><span>Ya no la tengo: cerrar la posición después</span></label>" : "");
@@ -1327,15 +1383,16 @@ function flujoMovimiento(kind, pre) {
     var tiene = unidadesEn(S, src.id, ultimoCorte(S), M.fecha).unidades;
     var est = impuestoEstimado(S, inf.gid, enBase, inf.g, M.fecha);
     if (M.tributa === undefined) M.tributa = est.tributa;
-    var coste = Math.max(0, enBase - inf.g);
+    var coste = Math.max(0, enBase - inf.fd - inf.g);
     var destino = M.kind === "out" ? null : (M.kind === "sell" ? c : q);
     var resumen = "De " + src.name + " → " + (destino ? "a " + destino.name : "fuera de tus cosas");
-    var aportado = M.kind === "out" ? "tu aportado baja " + eur(coste) : M.kind === "sell" ? "tu aportado baja " + eur(coste) + " y " + destino.name + " sube " + eur(enBase) : q.name + " empieza con " + eur(enBase) + " de coste y la ganancia de " + src.name + " tributa";
+    var aportado = M.kind === "out" ? "tu aportado baja " + eur(coste) : M.kind === "sell" ? "tu aportado baja " + eur(coste) + " y " + destino.name + " sube " + eur(enBase - inf.fd) : q.name + " empieza con " + eur(enBase) + " de coste y la ganancia de " + src.name + " tributa";
     var h = cab("Revisa la venta") + '<div class="fm-cuerpo arriba ap-cuerpo"><div class="paso ap-venta">' +
       '<p class="quiet ap-de">' + esc(resumen) + '</p><div class="cifra-grande">' + cifraPartida(nat).replace(/€/g, esc((MONEDAS[mon] || {}).simbolo || mon)) + '</div><span class="chip-tipo">' + esc(chipTipo(inf)) + "</span>" +
       (!parado(src) ? '<div class="ap-card"><div class="k">Participaciones que vendes</div>' + campoTecla(udsCampo, "Cuántas", udsVal, tiene > 0 ? "de " + numTexto(tiene) + " que tienes" : "") +
         (!inf.moveInv ? campoPrecio() : "") +
         '<p class="tiny">Con ellas la ganancia sale exacta: salen primero las más antiguas, como lo calcula Hacienda.</p></div>' : "") +
+      '<div class="ap-card">' + (M.conFee || M.fee ? filaFee() : '<button type="button" class="textlink" data-f="conFee">+ Comisión</button>') + "</div>" +
       '<div class="ap-card"><div class="barra-l"><b>Ganancia y Hacienda</b><button type="button" class="interruptor" role="switch" aria-checked="' + !!M.tributa + '" data-f="tributa"><span>Tributa</span><span class="pista"></span></button></div>' +
       '<div class="hac-filas"><div><span>Te costaron</span><b class="num">' + eur(coste, 2) + '</b></div><div><span>Ganancia · ' + (inf.exacta ? "exacta" : "estimada") + '</span><b class="num ' + sgn(inf.g) + '">' + eurS(inf.g, 2) + "</b></div>" +
       (M.tributa ? '<div><span>Se llevaría Hacienda <span class="etiqueta neutra">estimación</span></span><b class="num">≈ ' + eur(est.importe, 2) + "</b></div>" : "") + "</div>" +
@@ -1371,10 +1428,10 @@ function flujoMovimiento(kind, pre) {
   }
   function tecla(k) {
     vibrar("ligero");
-    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : nombre === "precio" ? 4 : 2;
-    if (clave === "units" || clave === "unitsSrc") { if (M.prop[clave]) { v = ""; delete M.prop[clave]; } M.tocado[clave] = true; }
+    var nombre = M.campo || "imp", clave = { imp: "buf", uds: "units", udsSrc: "unitsSrc", tax: "tax", precio: "precio", fee: "fee" }[nombre], v = M[clave] || "", maxDec = nombre === "uds" || nombre === "udsSrc" ? 6 : nombre === "precio" ? 4 : 2;
+    if (clave === "units" || clave === "unitsSrc" || clave === "fee") { if (M.prop[clave]) { v = ""; delete M.prop[clave]; } M.tocado[clave] = true; }
     /* Si tecleas el precio, las propuestas dejan paso a tu precio. */
-    if (nombre === "precio") Object.keys(M.prop).forEach(function (k) { M[k] = ""; delete M.prop[k]; });
+    if (nombre === "precio") Object.keys(M.prop).forEach(function (k) { if (k !== "fee") { M[k] = ""; delete M.prop[k]; } });
     if (k === "⌫") v = v.slice(0, -1);
     else if (k === ",") { if (v.indexOf(",") < 0) v = (v || "0") + ","; }
     else { var dec = v.split(",")[1]; if (dec && dec.length >= maxDec) return; if (v.replace(",", "").length >= 12) return; v = (v === "0" ? "" : v) + k; }
@@ -1479,7 +1536,7 @@ function flujoMovimiento(kind, pre) {
         if (pre.alGuardar) pre.alGuardar(xx);
         if (M.cadaMes && (xx.kind === "buy" || xx.kind === "in") && !yaPeriodica()) {
           var meses = {}; meses[xx.date.slice(0, 7)] = "hecha";
-          S.plantillas.push({ id: uid("pl"), nombre: "", posId: xx.posId, counterId: xx.counterId || null, amount: xx.amount, dia: Number(xx.date.slice(8)), desde: hoyISO(), meses: meses });
+          S.plantillas.push({ id: uid("pl"), nombre: "", posId: xx.posId, counterId: xx.counterId || null, amount: xx.amount, dia: Number(xx.date.slice(8)), desde: hoyISO(), meses: meses, fee: xx.fee || undefined });
         }
         if (cerrarla) p.active = false;
         S.settings.ultimoPar = S.settings.ultimoPar || {}; S.settings.ultimoPar[M.verbo] = par;
@@ -1513,6 +1570,8 @@ function flujoMovimiento(kind, pre) {
     if (a === "traspaso") { M.traspaso = !M.traspaso; M.tributa = undefined; vibrar("ligero"); pintarM._mantener = true; return pintarM(); }
     if (a === "tributa") { M.tributa = !M.tributa; vibrar("ligero"); pintarM._mantener = true; return pintarM(); }
     if (a === "conTax") { M.conTax = true; M.campo = "tax"; pintarM._mantener = true; return pintarM(); }
+    if (a === "conFee") { M.conFee = true; M.campo = "fee"; pintarM._mantener = true; return pintarM(); }
+    if (a === "feeDentro") { M.feeDentro = !M.feeDentro; pintarM._mantener = true; return pintarM(); }
     if (a === "conUds") { M.conUds = true; derivar(); M.campo = M.kind === "move" && M.counterId && !parado(porId(S.posiciones, M.counterId)) && !infoHacienda().conGanancia ? "udsSrc" : "uds"; pintarM._mantener = true; return pintarM(); }
     if (a === "fecha") return hojaFechaMov();
     if (a.indexOf("dia:") === 0) { M.fecha = a.slice(4); vibrar("ligero"); pintarM._mantener = true; return pintarM(); }
@@ -1581,7 +1640,7 @@ function datosAportacion(plId) {
 }
 function abrirAportacion(d, conImporte) {
   var pl = d.pl;
-  flujoMovimiento(pl.counterId ? "buy" : "in", { verbo: pl.counterId ? "movi" : "entro", desde: pl.counterId || null, hacia: pl.posId, fecha: d.fecha,
+  flujoMovimiento(pl.counterId ? "buy" : "in", { verbo: pl.counterId ? "movi" : "entro", desde: pl.counterId || null, hacia: pl.posId, fecha: d.fecha, fee: pl.fee,
     buf: conImporte ? centTexto(d.nat).replace(/\./g, "") : "", alGuardar: function () { responderAportacion(S, pl.id, d.mes, "hecha"); } });
 }
 function aportacionHecha(plId) {
@@ -1591,12 +1650,13 @@ function aportacionHecha(plId) {
   if (porParticipaciones(S, d.p) || (origen && porParticipaciones(S, origen))) return abrirAportacion(d, true);
   var x = { id: uid("m"), createdAt: new Date().toISOString(), date: d.fecha, kind: d.pl.counterId ? (esParado(S, origen) && !esParado(S, d.p) ? "buy" : "move") : "in",
     posId: d.pl.posId, counterId: d.pl.counterId || null, amount: d.pl.amount, currency: d.mon, nat: d.mon !== base() ? d.nat : null, units: null, gain: null, note: d.pl.nombre || "" };
+  if (d.pl.fee > 0) x.fee = d.pl.fee;
   var guardarlo = function (xx, entrada) {
     var ids = [xx.id].concat(entrada ? [entrada.id] : []);
     cambiar(function () { if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); responderAportacion(S, d.pl.id, d.mes, "hecha"); }, null, true);
     var nuevos = revisarLogros(S); if (nuevos.length) guardar();
     pintar(); vibrar("exito");
-    avisar("Apuntada: " + eur(xx.amount, 2) + " a " + d.p.name, function () {
+    avisar("Apuntada: " + eur(xx.amount, 2) + " a " + d.p.name + (xx.fee ? " · comisión " + eur(xx.fee, 2) : ""), function () {
       cambiar(function () { S.movimientos = S.movimientos.filter(function (m) { return ids.indexOf(m.id) < 0; }); responderAportacion(S, d.pl.id, d.mes, null); }, "Deshecho");
     });
     if (nuevos.length) celebrarLogro(nuevos[0]);
@@ -1625,7 +1685,45 @@ function asistentePartidas(hechas, saltadas) {
   hojaPartida(p, null, { n: hechas + Object.keys(saltadas).length + 1, total: hechas + Object.keys(saltadas).length + l.length,
     hecho: function () { asistentePartidas(hechas + 1, saltadas); }, saltar: function () { saltadas[p.id] = true; asistentePartidas(hechas, saltadas); } });
 }
+/* 2.13 · Cobros periódicos (custodia, mantenimiento) desde «Lo próximo». */
+function datosCargo(posId) { return cargosPendientes(S).filter(function (x) { return x.pos.id === posId; })[0] || null; }
+function apuntarCargo(x, importe) {
+  var m = { id: uid("m"), createdAt: new Date().toISOString(), date: x.fecha, kind: "out", cargo: true, comPos: x.pos.id, posId: x.de.id, counterId: null, amount: importe, currency: base(), nat: null, units: null, gain: null, note: "Comisión de " + x.pos.name };
+  var mon = x.de.currency || base(); if (mon !== base()) { var rt = cambioActual(S, mon) || 1; m.currency = mon; m.nat = Math.round(importe * rt); }
+  /* Si desde que tocaba ya hiciste una foto, tu saldo de la foto ya la descontaba: no se resta otra vez. */
+  var uc = ultimoCorte(S); if (uc && x.fecha <= uc.date) m.createdAt = x.fecha + "T00:00:00.000Z";
+  var prob = m.createdAt.slice(0, 10) === x.fecha && uc && x.fecha <= uc.date ? null : comprobarSaldo(S, m);
+  var guardarlo = function (xx, entrada) {
+    var ids = [xx.id].concat(entrada ? [entrada.id] : []);
+    cambiar(function () { if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); responderCargo(S, x.pos.id, x.fecha, xx.id); }, null, true); pintar();
+    avisar("Apuntada la comisión: " + eur(xx.amount, 2), function () {
+      cambiar(function () { S.movimientos = S.movimientos.filter(function (y) { return ids.indexOf(y.id) < 0; }); responderCargo(S, x.pos.id, x.fecha, null); }, "Deshecho");
+    });
+  };
+  if (prob) return hojaSaldo(prob, m, guardarlo);
+  guardarlo(m);
+}
+function cargoOk(posId) { var x = datosCargo(posId); if (!x) return pintar(); apuntarCargo(x, x.importe); }
+function cargoOtra(posId) {
+  var x = datosCargo(posId); if (!x) return pintar();
+  abrirHoja("¿Cuánto te cobraron?", campo("Comisión de " + x.pos.name, importe("amount", x.importe), "Desde " + x.de.name) + botonera("Apuntar"), {
+    foco: '[name="amount"]',
+    alEnviar: function (f) { var c = aCent(f.amount); if (!c) return avisar("Escribe el importe"); cerrarHoja(); apuntarCargo(x, c); }
+  });
+}
+function cargoNo(posId) {
+  var x = datosCargo(posId); if (!x) return pintar();
+  cambiar(function () { responderCargo(S, posId, x.fecha, "no"); }, null, true); pintar();
+  avisar("Anotado: esta vez no", function () { cambiar(function () { responderCargo(S, posId, x.fecha, null); }, "Deshecho"); });
+}
+function hojaCargo(posId) {
+  var x = datosCargo(posId); if (!x) return pintar();
+  abrirHoja("Comisión periódica", '<p class="flujo-sub" style="margin-top:0">≈ ' + eur(x.importe, 2) + " por <b>" + esc(x.pos.name) + "</b> · desde " + esc(x.de.name) + "</p>" + botonesCargo(posId, "data-h"), {
+    alAccion: function (a) { irTarea(a); }
+  });
+}
 var ACC = {
+  cargoSi: hojaCargo, cargoOk: cargoOk, cargoOtra: cargoOtra, cargoNo: cargoNo,
   apoSi: hojaAportacion, apoOk: aportacionHecha, apoOtra: function (id) { var d = datosAportacion(id); if (d) abrirAportacion(d, false); }, apoNo: aportacionNo,
   partidas: function () { asistentePartidas(); }, proximoTodo: hojaProximo,
   tab: function (x) { irA(x); }, rueda: function () { abrirRuedaFija(); },

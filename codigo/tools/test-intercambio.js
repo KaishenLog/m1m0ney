@@ -22,7 +22,10 @@ S.cortes = [construirCorte(S, "2026-10-31", { p1: { nat: 1234567, inv: 1100000 }
 S.movimientos = [{ id: "m1", date: "2026-11-05", createdAt: "2026-11-05T09:00:00.000Z", kind: "buy", amount: 30000, currency: "EUR", nat: null, posId: "p1", counterId: "p2", units: 0.25, gain: null, note: "Mensual" },
                  { id: "m2", date: "2026-11-10", createdAt: "2026-11-10T09:00:00.000Z", kind: "sell", amount: 10000, currency: "USD", nat: 10875, posId: "p3", counterId: "p2", units: 0.5, gain: 2000, note: "" }];
 S.ingresos = [{ id: "i1", date: "2026-11-01", sourceId: "fi1", net: 210000, gross: 280000, ret: 18.5, currency: "EUR", natNet: null, note: "Noviembre" }];
-S.plantillas = [{ id: "pl1", nombre: "Indexado mensual", posId: "p1", counterId: "p2", amount: 30000 }];
+S.plantillas = [{ id: "pl1", nombre: "Indexado mensual", posId: "p1", counterId: "p2", amount: 30000, fee: 100 }];
+S.posiciones[0].com = { compra: { fijo: 100 }, venta: { pct: 0.12, min: 100, max: 2500 }, cargo: { fijo: 500, pct: 0.2, cada: 3, desde: "2026-03-31", de: "p2", hechas: { "2026-09-30": "m9" } }, ter: 0.12 };
+S.movimientos[0].fee = 100;
+S.movimientos.unshift({ id: "m9", date: "2026-09-30", createdAt: "2026-09-30T00:00:00.000Z", kind: "out", cargo: true, comPos: "p1", posId: "p2", counterId: null, amount: 1200, currency: "EUR", nat: null, units: null, gain: null, note: "Custodia" });
 S.planes = [{ id: "pl", dimension: "familia", objetivo: { f1: 70, f2: 30 } }];
 S.perfiles.push({ id: "fp-au", pais: "Australia", organismo: "ATO", impuesto: "CGT", vigenteDesde: "2028-07-01", usado: true, reglas: [{ id: "cgt", nombre: "CGT", clase: "fijo", pct: 15 }], normas: { traspasoConservaCoste: false } });
 sanear(S);
