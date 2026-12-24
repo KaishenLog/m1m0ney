@@ -22,7 +22,7 @@
   --pad: 18px; --tab-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --t-rapido: 150ms; --t-medio: 250ms; --t-lento: 400ms;
-  --muelle: cubic-bezier(.2, .9, .25, 1.15); --suave: cubic-bezier(.2, .7, .2, 1);
+  --muelle: cubic-bezier(.32, .72, 0, 1); --suave: cubic-bezier(.32, .72, 0, 1); /* 2.14: un mismo movimiento en toda la app */
 }
 [data-tema="oscuro"] {
   --bg: #06090c; --surface: #0c1116; --surface-2: #121922; --surface-3: #1a2430;
@@ -1730,3 +1730,47 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .fm-deshacer, .partida-saltar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .partida-saltar { display: flex; margin: 4px auto 0; }
 .aviso button { min-height: 44px; }
+
+/* ---------- 2.14 · Copiloto ---------- */
+.en-pausa *, .en-pausa *::before, .en-pausa *::after { animation-play-state: paused !important; }
+.cp-estado { display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255,255,255,.78); margin: 4px 0 0; }
+.cp-estado i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: none; }
+.cp-estado i.hay { background: var(--accent); }
+.cielo .chip-cambio { margin: 0 0 6px; }
+.chip-cambio b { margin-right: 3px; }
+.od { display: inline-block; position: relative; clip-path: inset(0 -1px); } /* el hueco invisible mantiene la línea base */
+.od > b { visibility: hidden; font-weight: inherit; }
+.od > span { position: absolute; left: 0; right: 0; top: 0; height: 200%; display: flex; flex-direction: column; }
+.od i { font-style: normal; height: 50%; display: flex; align-items: center; justify-content: center; }
+.od-sube { animation: odSube .9s var(--suave) both; } .od-baja { animation: odBaja .9s var(--suave) both; }
+@keyframes odSube { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes odBaja { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.cp-nuevo { display: block; border: 1px solid var(--line-2); border-radius: var(--r-l); padding: 14px 16px; margin: 0 0 14px; background: var(--surface); cursor: pointer; }
+.cp-nuevo .k { margin-bottom: 6px; }
+.cp-fila { display: flex; align-items: center; gap: 10px; min-height: 30px; transition: opacity .45s var(--suave), transform .6s var(--suave); }
+.cp-fila.espera { opacity: 0; transform: translateY(10px); }
+.cp-fila i, .cas-pista i { background: var(--ink-3); }
+.cp-fila i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cp-fila i.pt-tuyo, .cas-pista i.pt-tuyo { background: var(--tuyo, var(--accent)); }
+.cp-fila i.pt-mercado, .cas-pista i.pt-mercado { background: var(--mercado, var(--good)); }
+.cp-fila i.pt-comision, .cas-pista i.pt-comision { background: var(--warn); }
+.cp-fila span { flex: 1; min-width: 0; font-size: 13.5px; }
+.cp-fila b { font-size: 14px; }
+.cp-nota { margin: 6px 0 0; }
+.cp-nose { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; border: 1px dashed var(--line-2); border-radius: var(--r-l); padding: 12px 16px; background: none; margin: 0 0 18px; font-size: 13px; color: var(--ink-2); }
+.cp-nose .k { color: var(--warn); }
+.cas-refs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.cas-cab { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.cas-cab div { display: flex; flex-direction: column; gap: 2px; } .cas-cab div + div { text-align: right; }
+.cas-cab b { font-size: 19px; }
+.cascada { display: flex; flex-direction: column; gap: 12px; margin-bottom: 10px; }
+.cas-fila { animation: casEntra .55s var(--suave) both; animation-delay: calc(var(--k) * 110ms); }
+.cas-txt { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; align-items: baseline; }
+.cas-pista { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); margin-top: 5px; overflow: hidden; }
+.cas-pista i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.cas-total { border-top: 1px solid var(--line-2); padding-top: 10px; }
+.cas-neto { margin-top: 10px; }
+@keyframes casEntra { from { opacity: 0; transform: translateY(8px); } }
+[data-movimiento="reducido"] .cas-fila, [data-movimiento="reducido"] .od > span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cas-fila, .od > span { animation: none; } .cp-fila { transition: none; } }
+.od, .od i { text-shadow: none; }

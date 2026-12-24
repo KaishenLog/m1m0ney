@@ -701,13 +701,14 @@ VISTAS.inicio = function () {
       '<div class="ini-partes"><span><i class="pt-tuyo"></i><span class="num">' + eurS(ch.tuyo) + '</span> tuyos</span> · <span><i class="pt-mercado"></i><span class="num">' + eurS(ch.mercado) + "</span> del mercado</span></div></div>";
   } else if (!uc) cambio = '<div class="frase">' + (S.posiciones.length ? "Aún no has apuntado lo que vale cada cosa." : "Empieza añadiendo lo primero que tienes.") + "</div>";
   else cambio = '<div class="frase">Tu primera foto. A partir de la siguiente verás cómo cambia.</div>';
-  var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" +
+  var cp = uc ? copilotoInicio() : null, visto = cp ? cifraAlAbrir(cp) : t.val, tareas = tareasInicio();
+  var estado = S.posiciones.length && uc ? '<div class="cp-estado"><i class="' + (tareas.length ? "hay" : "") + '"></i>Revisado ahora · ' + (tareas.length ? tareas.length + (tareas.length === 1 ? " cosa" : " cosas") + " para ti" : "todo al día") + "</div>" : "";
+  var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes">' + icono("rueda", 22) + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" + estado +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
-    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(t.val) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + cambio + "</div>" + miniTendencia();
+    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(visto) + "</button>"
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + "</div>" + miniTendencia();
 
-  var html = "";
-  var tareas = tareasInicio();
+  var html = cp ? tarjetaNuevo(cp) : "";
   if (tareas.length) {
     var x0 = tareas[0];
     /* «Lo que toca»: una tarjeta con borde del acento y una sola acción principal */
@@ -718,6 +719,7 @@ VISTAS.inicio = function () {
     if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
     if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
   }
+  html += loQueNoSe(uc);
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
@@ -726,7 +728,7 @@ VISTAS.inicio = function () {
   }).join("") + "</div>", '<button class="textlink" data-a="tab:objetivos">Objetivos</button>');
   if (uc) { var r = racha(S); if (r >= 2) html += '<p class="racha ini-racha">' + icono("racha", 16) + '<span><b class="num">' + r + "</b> meses seguidos con tu foto</span></p>"; }
   if (!S.posiciones.length) html += vacioInicio();
-  return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { contarCifra(); } };
+  return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { if (cp) copilotoMover(cp); } };
 };
 /* Minigráfico de 12 meses: «vale» continua, «pusiste» punteada y, entre ambas, lo del mercado al 16 %. */
 function tareasInicio() {
@@ -818,20 +820,6 @@ var EXPLICA = {
   rentabilidad: ["Ganancia sobre lo puesto", "Lo que has ganado dividido entre lo que pusiste. Un +10 % significa que por cada 100 € que pusiste, hoy tienes 110 €."],
   hacienda: ["Neto de impuestos", "Lo que te quedaría si lo vendieras todo hoy, descontando el impuesto estimado según la regla de cada posición y las comisiones de venta que hayas puesto. Es una estimación: no conoce tu declaración completa."]
 };
-/* La cifra cuenta hasta su valor solo si cambió desde la última visita. */
-function contarCifra() {
-  var el = $("#cifra"); if (!el) return;
-  var fin = Number(el.dataset.valor), ini = Number(localStorage.getItem("m1m0ney2.visto") || fin);
-  localStorage.setItem("m1m0ney2.visto", String(fin));
-  if (ini === fin || S.settings.reducirMovimiento || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  var t0 = performance.now(), D = 700; /* --m-cifra */
-  (function paso(ahora) {
-    var k = Math.min(1, (ahora - t0) / D), e = 1 - Math.pow(1 - k, 3);
-    el.innerHTML = cifraPartida(Math.round(ini + (fin - ini) * e));
-    if (k < 1) requestAnimationFrame(paso); else el.classList.add("destello");
-  })(t0);
-}
-
 /* ---------- Patrimonio ---------- */
 
 var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><defs><radialGradient id="rcFondo" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#5dffa0" stop-opacity=".28"/><stop offset="1" stop-color="#0b2a1c" stop-opacity=".55"/></radialGradient></defs>' +

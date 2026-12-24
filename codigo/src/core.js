@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.13.0";
+var APP_VERSION = "2.14.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1898,4 +1898,85 @@ function proyectar(valor, aportMes, rentPct, anios, porMes) { /* porMes (2.5): u
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { resumenAnio: resumenAnio, impuestoEstimado: impuestoEstimado, tirAnual: tirAnual, mediaInvertida: mediaInvertida, proyectar: proyectar });
+}
+
+/* ---------- 2.14 · Copiloto: qué ha cambiado desde una referencia ----------
+   Una «huella» guarda lo que viste (o lo que decía una foto). Comparando dos huellas, el cambio del patrimonio
+   se reparte en partes que SIEMPRE suman el total: tuyo, comisiones, cuentas, intereses, divisa, mercado,
+   cosas nuevas, cosas quitadas y correcciones. La huella de la última visita no viaja en copias. */
+function efectoMov(S, m) {
+  var e = {}, suma = function (id, d) { if (id && porId(S.posiciones, id) && !esPractica(S, id)) e[id] = (e[id] || 0) + d; };
+  if (m.kind === "buy" || m.kind === "move") { suma(m.posId, llegaMov(S, m)); suma(m.counterId, -saleMov(S, m)); }
+  else if (m.kind === "in") suma(m.posId, m.amount);
+  else if (m.kind === "out") suma(m.posId, -m.amount);
+  else if (m.kind === "sell") { suma(m.posId, -m.amount); suma(m.counterId, llegaMov(S, m)); }
+  var net = Object.keys(e).reduce(function (a, k) { return a + e[k]; }, 0), com = 0;
+  if (m.cargo) com = -net;
+  else if (m.counterId && porId(S.posiciones, m.counterId) && (m.kind === "buy" || m.kind === "move" || m.kind === "sell")) com = Math.max(0, -net);
+  else if (m.kind === "out" || m.kind === "sell") com = comisionDe(m);
+  return { e: e, c: com, a: m.amount };
+}
+function huellaBase(S, corte, movs, hastaIng, t, fechaH) {
+  var p = {}; filasCorte(S, corte).forEach(function (r) { var f = corte.v[r.pos.id]; p[r.pos.id] = [r.val, f.nat != null ? f.nat : r.val, f.rate || null]; });
+  var m = {}; movs.forEach(function (x) { m[x.id] = efectoMov(S, x); });
+  var ing = {}; S.ingresos.forEach(function (i) { if (i.date <= hastaIng && esFuenteAhorro(S, i.sourceId) && !esPractica(S, i.posId)) ing[i.id] = i.net || 0; });
+  var tot = totales(S, corte), hac = corte ? impuestoLatente(S, corte).total : 0, cs = corte ? comisionSalida(S, corte) : 0;
+  return { o: S.createdAt, t: t, d: fechaH, val: tot.val, hac: hac, neto: tot.val - hac - cs, p: p, m: m, i: ing };
+}
+/* La huella de ahora mismo (lo que Inicio está enseñando). */
+function huellaEstado(S, ahora) {
+  var hoy = hoyISO(), c = estadoAlDia(S);
+  return huellaBase(S, c, S.movimientos.filter(function (x) { return x.date <= hoy; }), hoy, ahora || new Date().toISOString(), hoy);
+}
+/* La huella de una foto guardada, para «desde la foto de octubre». */
+function huellaFoto(S, corte) {
+  return huellaBase(S, corte, S.movimientos.filter(function (x) { return !esPosterior(x, corte); }), corte.date, corte.createdAt || corte.date, corte.date);
+}
+function cambiosDesde(S, ref, ahora) {
+  ahora = ahora || huellaEstado(S);
+  var uc = ultimoCorte(S), fotoNueva = !!(uc && (uc.createdAt || uc.date) > ref.t);
+  var r = { desde: ref.d, antes: ref.val, ahora: ahora.val, total: ahora.val - ref.val, aportado: 0, comisiones: 0, intereses: 0, cuentas: 0, divisa: 0,
+    mercado: 0, nuevas: 0, quitadas: 0, correcciones: 0, movidos: 0, nMovs: 0, pendientes: 0, fotoNueva: fotoNueva,
+    hacAntes: ref.hac, hacAhora: ahora.hac, netoAntes: ref.neto, netoAhora: ahora.neto, porPos: {} };
+  var flujo = {}, mete = function (ef, signo) { Object.keys(ef.e).forEach(function (id) { flujo[id] = (flujo[id] || 0) + signo * ef.e[id]; }); };
+  var netoDe = function (ef) { return Object.keys(ef.e).reduce(function (a, k) { return a + ef.e[k]; }, 0); };
+  S.movimientos.forEach(function (m) {
+    var n = ahora.m[m.id]; if (!n) return;
+    var v = ref.m[m.id];
+    if (!v) {
+      /* Nuevo para ti: solo cambia el total si la app ya lo cuenta (posterior a la foto) o si desde entonces hay foto. */
+      if (!(esPosterior(m, uc) || fotoNueva)) return;
+      mete(n, 1); r.aportado += netoDe(n) + n.c; r.comisiones -= n.c; r.nMovs++;
+      if (!netoDe(n) || (n.c && netoDe(n) === -n.c)) r.movidos += n.a;
+    } else if (JSON.stringify(v) !== JSON.stringify(n)) { mete(v, -1); mete(n, 1); r.correcciones += netoDe(n) - netoDe(v); }
+  });
+  Object.keys(ref.m).forEach(function (id) { if (!ahora.m[id]) { mete(ref.m[id], -1); r.correcciones -= netoDe(ref.m[id]); } });
+  var ids = {}; Object.keys(ref.p).concat(Object.keys(ahora.p), Object.keys(flujo)).forEach(function (id) { ids[id] = 1; });
+  Object.keys(ids).forEach(function (id) {
+    var a = ref.p[id], b = ahora.p[id], pos = porId(S.posiciones, id);
+    var dv = (b ? b[0] : 0) - (a ? a[0] : 0), resto = dv - (flujo[id] || 0);
+    r.porPos[id] = dv;
+    if (!a) { r.nuevas += resto; return; }
+    if (!b) { r.quitadas += resto; return; }
+    var div = 0;
+    if (a[2] && b[2] && a[2] !== b[2]) div = aBase(a[1], b[2]) - aBase(a[1], a[2]);
+    r.divisa += div;
+    if (pos && esParado(S, pos)) r.cuentas += resto - div; else r.mercado += resto - div;
+  });
+  /* Dividendos e intereses: solo se ven en el total cuando una foto nueva trae el saldo con ellos dentro. */
+  Object.keys(ahora.i).forEach(function (id) {
+    if (ref.i[id] != null) return;
+    if (fotoNueva) { r.intereses += ahora.i[id]; r.cuentas -= ahora.i[id]; } else r.pendientes += ahora.i[id];
+  });
+  return r;
+}
+/* Las partes que no son cero, en el orden en que se cuentan. Suman siempre el total. */
+var PARTES_CAMBIO = [["aportado", "Dinero que has metido", "Dinero que has sacado"], ["intereses", "Intereses y dividendos", "Intereses y dividendos"],
+  ["comisiones", "Comisiones devueltas", "Comisiones"], ["cuentas", "Tus cuentas suben", "Tus cuentas bajan"], ["nuevas", "Cosas que has añadido", "Cosas que has añadido"],
+  ["quitadas", "Cosas que has quitado", "Cosas que has quitado"], ["correcciones", "Correcciones tuyas", "Correcciones tuyas"], ["divisa", "La divisa", "La divisa"], ["mercado", "El mercado", "El mercado"]];
+function partesCambio(r) {
+  return PARTES_CAMBIO.filter(function (x) { return r[x[0]]; }).map(function (x) { return { id: x[0], nombre: r[x[0]] > 0 ? x[1] : x[2], cent: r[x[0]] }; });
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { efectoMov: efectoMov, huellaEstado: huellaEstado, huellaFoto: huellaFoto, cambiosDesde: cambiosDesde, partesCambio: partesCambio });
 }

@@ -13,13 +13,13 @@ DIGITOS_EUR = re.compile(r"\d[\d.,]*\s?€")
 async def nueva(b, bio=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.9.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.14.0"
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}"
                             + ("window.__bioOk=true;" if bio else ""))
     pg = await c.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
     await pg.goto(URL); await pg.wait_for_timeout(900)
-    await pg.evaluate("(async()=>{const salt=azar(16);const h=await hashPin('123456',salt,1000);cerrojoGuardar({pin:{salt:b64(salt),hash:h,iter:1000},minutos:5" + (",bio:'x'" if bio else "") + "});})()")
+    await pg.evaluate("(async()=>{const salt=azar(16);const h=await hashPin('123456',salt,1000);cerrojoGuardar({pin:{salt:b64(salt),hash:h,iter:1000},minutos:5" + (",bio:'eA=='" if bio else "") + "});})()")
     await pg.wait_for_timeout(300); await pg.goto(URL); await pg.wait_for_timeout(1500)
     if bio: await pg.evaluate("window.pedirBiometria=function(){return window.__bioListo?Promise.resolve('ok'):new Promise(function(){})}; 0")
     await pg.wait_for_selector("#cerrojo [data-c=incog]", timeout=15000); await pg.wait_for_timeout(600)
@@ -129,7 +129,7 @@ async def main():
 
         # ---------- La rueda del Campo, bajo la isla ----------
         c = await b.new_context(viewport={"width": 393, "height": 852}, locale="es-ES"); await c.clock.install(time=FECHA)
-        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.9.0"
+        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.14.0"
         await c.add_init_script("localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');")
         pg = await c.new_page(); await pg.goto(URL); await pg.wait_for_timeout(1200)
         await pg.add_style_tag(content=":root{--safe-t:59px !important}")
