@@ -127,8 +127,8 @@ function exportarCSVs(S) {
   archivos.push({ nombre: "08 proveedores.csv", texto: csvTexto(["Nombre", "Clase", "Icono", "Color", "id"],
     S.proveedores.map(function (p) { return [p.nombre, p.clase || "", p.icono || "", p.color || "", p.id]; })) });
   archivos.push({ nombre: "09 fuentes de ingreso.csv", texto: csvTexto(["Nombre", "Icono", "Rendimiento del ahorro", "id"], S.fuentes.map(function (f) { return [f.nombre, f.icono || "", f.ahorro == null ? "" : cSiNo(f.ahorro), f.id]; })) });
-  archivos.push({ nombre: "10 aportaciones rápidas.csv", texto: csvTexto(["Nombre", "Posición", "Contrapartida", "Importe €", "id", "posicion_id", "contrapartida_id"],
-    S.plantillas.map(function (t) { return [t.nombre || "", nombre(S.posiciones, t.posId), nombre(S.posiciones, t.counterId), cEuros(t.amount), t.id, t.posId || "", t.counterId || ""]; })) });
+  archivos.push({ nombre: "10 aportaciones rápidas.csv", texto: csvTexto(["Nombre", "Posición", "Contrapartida", "Importe €", "id", "posicion_id", "contrapartida_id", "Día del mes", "Desde", "meses"],
+    S.plantillas.map(function (t) { return [t.nombre || "", nombre(S.posiciones, t.posId), nombre(S.posiciones, t.counterId), cEuros(t.amount), t.id, t.posId || "", t.counterId || "", t.dia || "", t.desde || "", t.meses ? JSON.stringify(t.meses) : ""]; })) });
 
   var filasFisc = [];
   S.perfiles.forEach(function (pf) {
@@ -310,7 +310,11 @@ function importarCSVs(archivos) {
     return i;
   });
   S.plantillas = (busca("aportaciones rápidas.csv") || []).map(function (r) {
-    return { id: r.id || uid("pl"), nombre: r["Nombre"], posId: r.posicion_id || null, counterId: r.contrapartida_id || null, amount: lCent(r["Importe €"]) || 0 };
+    var pl = { id: r.id || uid("pl"), nombre: r["Nombre"], posId: r.posicion_id || null, counterId: r.contrapartida_id || null, amount: lCent(r["Importe €"]) || 0 };
+    if (parseInt(r["Día del mes"], 10) >= 1) pl.dia = parseInt(r["Día del mes"], 10);
+    if (r["Desde"]) pl.desde = lFecha(r["Desde"]) || undefined;
+    if (r.meses) try { pl.meses = JSON.parse(r.meses); } catch (e) {}
+    return pl;
   });
   var perfiles = {};
   (busca("fiscalidad.csv") || []).forEach(function (r) {

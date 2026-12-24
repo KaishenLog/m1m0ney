@@ -50,9 +50,9 @@ function cambiar(fn, mensaje, sinDeshacer) {
 
 var _avisoT = null;
 function ocultarAviso() { var el = $("#aviso"); el.classList.remove("on"); clearTimeout(_avisoT); setTimeout(function () { if (!el.classList.contains("on")) el.hidden = true; }, 300); }
-function avisar(texto, deshacer) {
+function avisar(texto, deshacer, boton) {
   var el = $("#aviso");
-  el.innerHTML = "<span>" + esc(texto) + "</span>" + (deshacer ? '<button type="button">Deshacer</button>' : "");
+  el.innerHTML = "<span>" + esc(texto) + "</span>" + (deshacer ? '<button type="button">' + (boton || "Deshacer") + '</button>' : "");
   el.hidden = false;
   requestAnimationFrame(function () { el.classList.add("on"); });
   if (deshacer) el.querySelector("button").onclick = function () { el.classList.remove("on"); deshacer(); };
@@ -707,20 +707,16 @@ VISTAS.inicio = function () {
       : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + cambio + "</div>" + miniTendencia();
 
   var html = "";
-  var tareas = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
-  if (tp) tareas.push(tp);
-  if (mr) tareas.push({ texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
-  if (ta) tareas.splice(tareas[0] && tareas[0].id === "corte" ? 1 : 0, 0, ta);
-  var icT = function (x) { return { nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", motivo: "corazon", verObj: "diana" }[x.accion.split(":")[0]] || "punto"; };
+  var tareas = tareasInicio();
   if (tareas.length) {
     var x0 = tareas[0];
     /* «Lo que toca»: una tarjeta con borde del acento y una sola acción principal */
-    html += '<div class="lo-que-toca"><div class="k">Lo que toca</div><div class="lqt-fila"><span class="dot">' + icono(icT(x0), 20) + '</span><span class="txt"><b>' + esc(x0.texto) + "</b>" + (x0.sub ? "<small>" + esc(x0.sub) + "</small>" : "") + "</span></div>" +
-      '<button type="button" class="btn prim ancho" data-a="' + x0.accion + '">' + (x0.id === "corte" ? "Hacer la foto" : x0.boton || "Ver") + "</button></div>";
+    html += '<div class="lo-que-toca"><div class="k">Lo que toca</div><div class="lqt-fila"><span class="dot">' + icono(iconoTarea(x0), 20) + '</span><span class="txt"><b>' + esc(x0.texto) + "</b>" + (x0.sub ? "<small>" + esc(x0.sub) + "</small>" : "") + "</span></div>" +
+      (x0.tipo === "aportacion" ? botonesAportacion(x0.plId, "data-a") :
+      '<button type="button" class="btn prim ancho" data-a="' + x0.accion + '">' + esc(x0.boton || "Ver") + "</button>") + "</div>";
     var resto = tareas.slice(1, 3);
-    if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) {
-      return '<button type="button" class="tarea" data-a="' + x.accion + '"><span class="dot">' + icono(icT(x), 18) + "</span><span><b>" + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>" + icono("adelante", 18, "chev") + "</button>";
-    }).join("") + "</div>";
+    if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
+    if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
   }
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
@@ -733,6 +729,26 @@ VISTAS.inicio = function () {
   return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { contarCifra(); } };
 };
 /* Minigráfico de 12 meses: «vale» continua, «pusiste» punteada y, entre ambas, lo del mercado al 16 %. */
+function tareasInicio() {
+  var l = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
+  if (tp && !l.some(function (x) { return x.tipo === "aportacion"; })) { tp.prio = 25; l.push(tp); }
+  if (ta) { ta.prio = 15; l.push(ta); }
+  if (mr) l.push({ id: "motivo", prio: 90, texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
+  return ordenarProximo(l);
+}
+function iconoTarea(x) { return { nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", motivo: "corazon", verObj: "diana", apoSi: "repetir", partidas: "editar", verPos: "aviso", tab: "aviso" }[x.accion.split(":")[0]] || "punto"; }
+function filaTarea(x, attr) {
+  return '<button type="button" class="tarea" ' + attr + '="' + x.accion + '"><span class="dot">' + icono(iconoTarea(x), 18) + "</span><span><b>" + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>" + icono("adelante", 18, "chev") + "</button>";
+}
+function botonesAportacion(plId, attr) {
+  return '<div class="apo-botones"><button type="button" class="btn prim" ' + attr + '="apoOk:' + plId + '">Sí, hecha</button><button type="button" class="btn" ' + attr + '="apoOtra:' + plId + '">Otra cantidad</button><button type="button" class="btn" ' + attr + '="apoNo:' + plId + '">No este mes</button></div>';
+}
+/* Ejecuta la acción de una tarea desde una hoja. */
+function irTarea(accion) { var p = accion.split(":"), fn = ACC[p[0]]; cerrarHoja(); if (fn) setTimeout(function () { fn(p.slice(1).join(":")); }, 260); }
+function hojaProximo() {
+  var l = tareasInicio();
+  abrirHoja("Lo próximo", '<div class="panel lista proximo">' + l.map(function (x) { return filaTarea(x, "data-h"); }).join("") + "</div>", { alAccion: irTarea });
+}
 function miniTendencia() {
   var cs = cortesEnRango("1A"); if (cs.length < 2) return "";
   var acum = 0, pts = cs.map(function (c, k) { var tt = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : tt.inv; return { v: tt.val, i: acum }; });

@@ -58,7 +58,6 @@ function refrescarPreciosVivos(forzar) {
   }, function () { _preciosPedidosEn = Date.now() - 15 * 60000; return false; }); /* sin conexión: se reintenta en 5 minutos */
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(function () { refrescarPreciosVivos(); }, 400); });
-function diasEntre(a, b) { return Math.round(Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5); }
 function textoPrecioMercado(x, mon) { return dinero(x.precio, x.m || mon, 2) + (x.f ? " del " + fechaCorta(x.f) : ""); }
 
 /* ---------- Ajustes › Precios de mercado ---------- */

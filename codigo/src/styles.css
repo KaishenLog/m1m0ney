@@ -1711,3 +1711,22 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .hud-util > .hud-borde-der { position: absolute; z-index: 2; }
 
 .hud-grande small { font: 500 14px Geist, var(--f-texto); letter-spacing: 0; }
+
+/* 2.12 · Lo de cada mes */
+.apo-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.apo-botones .btn { min-height: 48px; margin: 0; }
+.apo-botones .btn.prim { grid-column: 1 / -1; }
+.ver-todo { display: block; margin: -8px auto 14px; min-height: 44px; }
+.ap-fechas { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.ap-fechas .chip, .ap-opciones .chip { min-height: 44px; }
+.ap-opciones { align-items: flex-start; }
+.ap-opciones .ap-fechas .chip.on { background: var(--sup-1); border: 1.5px solid var(--acento); color: var(--tinta-1); }
+.ap-cada { width: 100%; margin-top: 10px; }
+.ap-repetir[hidden] { display: none; }
+.ap-propuesta { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .8125rem; color: var(--tinta-2); }
+.ap-propuesta > span { flex: 1; min-width: 0; }
+.ap-propuesta .textlink { min-height: 44px; }
+.chip-prop { font-style: normal; font-size: .6875rem; letter-spacing: .08em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--acento); color: var(--acento); margin-left: 6px; }
+.fm-deshacer, .partida-saltar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.partida-saltar { display: flex; margin: 4px auto 0; }
+.aviso button { min-height: 44px; }

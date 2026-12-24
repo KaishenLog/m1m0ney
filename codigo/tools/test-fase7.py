@@ -53,7 +53,7 @@ async def main():
         ok("7 · 6.950 en el plan de pensiones (13.936 €) enseña el aviso y sale en «Revisa antes de guardar»; con 13.500, no (MSCI World ahora va por participaciones)", aviso and sin and "pensiones" in rev, rev[:60])
         await J("cerrarFlujo(); 0")
         # 9 · orden por proveedor
-        orden = await J("(()=>{flujoCorte(); const r=[]; document.querySelector('.fm-lista').click(); return 0})()"); await pg.wait_for_timeout(300)
+        orden = await J("(()=>{borrarBorradorFoto(); flujoCorte(); const r=[]; document.querySelector('.fm-lista').click(); return 0})()"); await pg.wait_for_timeout(300)
         nombres = await J("[...document.querySelectorAll('#hoja .k, #hoja .fila strong')].map(e=>(e.classList.contains('k')?'#':'')+e.textContent)")
         i = nombres.index("#Mi bróker") if "#Mi bróker" in nombres else -1
         ok("9 · las posiciones de Mi bróker van seguidas", i >= 0 and all(not x.startswith("#") for x in nombres[i + 1:i + 4]), nombres[i:i + 4])

@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.11.0";
+var APP_VERSION = "2.12.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -976,34 +976,106 @@ function mesDeFoto(iso) {
   var d = fechaDe(iso); if (d.getDate() <= 7) d.setDate(0);
   return ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.getMonth()];
 }
+/* 2.12 · Qué pediría hoy la foto: las que hay que teclear, las que lleva Yahoo y las que no tocan (trimestrales, anuales).
+   La misma cuenta que hace la foto al abrirse (flujoCorte · cargarFilas). */
+function planFoto(S, fecha) {
+  fecha = fecha || hoyISO();
+  var prev = cortePrevioA(S, fecha), mano = [], autos = [], saltadas = [];
+  propuestaCorte(S, fecha).forEach(function (r) {
+    var a = autoDe(S, r.pos, prev, fecha);
+    if (a && !a.falta) autos.push(r.pos.id);
+    else if (!tocaActualizar(S, r, fecha)) saltadas.push(r.pos.id);
+    else mano.push(r.pos.id);
+  });
+  if (!mano.length && saltadas.length && !autos.length) { mano = saltadas; saltadas = []; }
+  return { mano: mano, autos: autos, saltadas: saltadas };
+}
+/* 2.12 · Aportaciones periódicas: el día que toca este mes (el 31 en febrero es el 28 o el 29). */
+function diaAportacion(pl, mes) {
+  var y = +mes.slice(0, 4), m = +mes.slice(5, 7), ult = new Date(y, m, 0).getDate();
+  return mes + "-" + String(Math.min(Math.max(1, pl.dia | 0), ult)).padStart(2, "0");
+}
+/* Las que tocan este mes y aún no tienen respuesta. Si ya la apuntaste a mano, no se pregunta. Solo aportaciones a posiciones
+   tuyas (invariante 3: no es un control de gastos). [{ pl, fecha }] */
+function aportacionesPendientes(S, hoy) {
+  hoy = hoy || hoyISO(); var mes = hoy.slice(0, 7);
+  return (S.plantillas || []).filter(function (pl) {
+    if (!(pl.dia >= 1) || !(pl.amount > 0)) return false;
+    var p = porId(S.posiciones, pl.posId); if (!p || !p.active) return false;
+    if (pl.counterId) { var c = porId(S.posiciones, pl.counterId); if (!c || !c.active) return false; }
+    var f = diaAportacion(pl, mes);
+    if (f > hoy || (pl.desde && f < pl.desde) || (pl.meses && pl.meses[mes])) return false;
+    return !S.movimientos.some(function (m) {
+      return m.posId === pl.posId && (m.kind === "buy" || m.kind === "in" || m.kind === "move") && m.date.slice(0, 7) === mes && (m.counterId || null) === (pl.counterId || null);
+    });
+  }).map(function (pl) { return { pl: pl, fecha: diaAportacion(pl, mes) }; });
+}
+/* Guarda la respuesta del mes («hecha» o «no»). Se conservan los dos últimos años. */
+function responderAportacion(S, plId, mes, resp) {
+  var pl = porId(S.plantillas, plId); if (!pl) return false;
+  pl.meses = pl.meses || {};
+  if (resp) pl.meses[mes] = resp; else delete pl.meses[mes];
+  Object.keys(pl.meses).sort().slice(0, -24).forEach(function (k) { delete pl.meses[k]; });
+  return true;
+}
+/* Posiciones que necesitan un punto de partida (cifras con participaciones y sin ellas). */
+function partidasPendientes(S, hoyE) {
+  hoyE = hoyE || estadoAlDia(S);
+  return S.posiciones.filter(function (p) { return p.active && !p.candidata && !!mezclaDe(S, p, hoyE); });
+}
+/* Las que lleva Yahoo pero hoy no puede: sin precio, en otra moneda o sin participaciones. Con el puente apagado no se avisa. */
+function preciosQueFaltan(S) {
+  var prev = ultimoCorte(S), hoy = hoyISO();
+  return S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); })
+    .map(function (p) { return { pos: p, a: autoDe(S, p, prev, hoy) }; })
+    .filter(function (x) { return x.a && x.a.falta && x.a.falta !== "apagado"; });
+}
+/* «Lo próximo» (2.12 · mejora 12): todo lo pendiente, ordenado por prioridad (prio). Inicio enseña tres y «Ver todo». */
 function loProximo(S) {
   var l = [];
   var d = diasDesdeUltimoCorte(S);
   if (!S.posiciones.length) { /* el estado vacío de Inicio ya lo pide */ }
-  else if (d == null) l.push({ id: "corte", texto: "Haz tu primera foto: apunta lo que vale cada cosa", accion: "corte" });
+  else if (d == null) l.push({ id: "corte", prio: 10, texto: "Haz tu primera foto: apunta lo que vale cada cosa", boton: "Hacer la foto", accion: "corte" });
   else {
     /* 2.4 · 6.1: toca si no hay foto de este mes (la primera semana cuenta para el anterior) o si hace más de los días de aviso. */
     var claveMes = function (iso) { var x = fechaDe(iso); if (x.getDate() <= 7) x.setDate(0); return x.getFullYear() * 12 + x.getMonth(); };
     var hayEste = S.cortes.some(function (c) { return claveMes(c.date) === claveMes(hoyISO()); });
     if (d > S.settings.avisoDias || !hayEste) {
-      var nAct = S.posiciones.filter(function (p) { return p.active && !p.candidata; }).length, mins = Math.max(1, Math.round(nAct * 20 / 60));
-      l.push({ id: "corte", texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nAct + (nAct === 1 ? " posición" : " posiciones") + " · unos " + mins + (mins === 1 ? " minuto" : " minutos"), boton: "Hacer la foto", accion: "corte" });
+      /* 2.12 · El tiempo cuenta solo las que hay que teclear; si no hay ninguna, se guarda directamente. */
+      var pf = planFoto(S), nM = pf.mano.length, nA = pf.autos.length, mins = Math.max(1, Math.round(nM * 20 / 60));
+      if (!nM && nA) l.push({ id: "corte", prio: 10, texto: "Tu foto de " + mesDeFoto(hoyISO()) + " está lista", sub: "La lleva Yahoo: " + nA + (nA === 1 ? " posición" : " posiciones") + ", sin teclear nada", boton: "Guardar la foto", accion: "corte" });
+      else l.push({ id: "corte", prio: 10, texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nM ? nM + " a mano · " + mins + (mins === 1 ? " minuto" : " minutos") + (nA ? " · " + nA + " con Yahoo" : "") : "", boton: "Hacer la foto", accion: "corte" });
     }
   }
+  aportacionesPendientes(S).forEach(function (x) {
+    var p = porId(S.posiciones, x.pl.posId), c = x.pl.counterId && porId(S.posiciones, x.pl.counterId);
+    l.push({ id: "apo" + x.pl.id, prio: 20, tipo: "aportacion", plId: x.pl.id, texto: "¿Hecha tu aportación de " + dinero(x.pl.amount, S.settings.base, 0) + " a " + p.name + "?",
+      sub: "Cada mes, el día " + x.pl.dia + (c ? " · desde " + c.name : " · dinero nuevo"), accion: "apoSi:" + x.pl.id });
+  });
+  var pp = partidasPendientes(S);
+  if (pp.length) l.push({ id: "partidas", prio: 30, texto: pp.length === 1 ? pp[0].name + " necesita su punto de partida" : pp.length + " posiciones necesitan su punto de partida",
+    sub: "Participaciones y precio medio, una por pantalla", boton: "Fijarlos", accion: "partidas" });
   var copia = S.lastBackup ? diasEntre(fechaLocal(S.lastBackup), hoyISO()) : null;
-  if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", accion: "copia" });
+  if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", prio: 40, texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", boton: "Guardar la copia", accion: "copia" });
+  var pq = preciosQueFaltan(S);
+  if (pq.length) {
+    var motivo = { "sin precio": "Yahoo no ha traído su precio", "otra moneda": "Yahoo da el precio en otra moneda", "sin participaciones": "le faltan las participaciones" };
+    l.push(pq.length === 1 ? { id: "precios", prio: 60, texto: "Precio de " + pq[0].pos.name + " sin llegar", sub: motivo[pq[0].a.falta] || "Revísala", accion: "verPos:" + pq[0].pos.id }
+      : { id: "precios", prio: 60, texto: pq.length + " precios de Yahoo sin llegar", sub: pq.map(function (x) { return x.pos.name; }).join(", ").slice(0, 70), accion: "tab:patrimonio" });
+  }
   S.settings.monedas.forEach(function (m) {
     if (m === S.settings.base) return;
     var f = S.settings.fx[m];
-    if (!f) l.push({ id: "fx" + m, texto: "Falta el cambio de " + m, accion: "monedas" });
+    if (!f) l.push({ id: "fx" + m, prio: 70, texto: "Falta el cambio de " + m, accion: "monedas" });
   });
   /* 2.4: lo apartado que no cabe, o dos objetivos que quieren la misma posición entera. */
   avisosApartados(S).slice(0, 1).forEach(function (av) {
-    l.push(av.conflicto ? { id: "ap" + av.posId, texto: av.pos.name + " ya es entera para " + av.de.titulo, sub: av.objetivo.titulo + " no cuenta nada: aparta una parte", accion: "verObj:" + av.objetivo.id }
-      : { id: "ap" + av.posId, texto: "Lo apartado no cabe en " + av.pos.name, sub: "Has apartado " + agrupar3(String(Math.round(av.importes / 100))) + " € y tiene " + agrupar3(String(Math.round(av.val / 100))) + " €", accion: "verPos:" + av.posId });
+    l.push(av.conflicto ? { id: "ap" + av.posId, prio: 80, texto: av.pos.name + " ya es entera para " + av.de.titulo, sub: av.objetivo.titulo + " no cuenta nada: aparta una parte", accion: "verObj:" + av.objetivo.id }
+      : { id: "ap" + av.posId, prio: 80, texto: "Lo apartado no cabe en " + av.pos.name, sub: "Has apartado " + agrupar3(String(Math.round(av.importes / 100))) + " € y tiene " + agrupar3(String(Math.round(av.val / 100))) + " €", accion: "verPos:" + av.posId });
   });
-  return l.slice(0, 3);
+  return ordenarProximo(l);
 }
+function ordenarProximo(l) { return l.map(function (x, k) { return [x, k]; }).sort(function (a, b) { return (a[0].prio || 99) - (b[0].prio || 99) || a[1] - b[1]; }).map(function (z) { return z[0]; }); }
 
 /* Meses seguidos con al menos un corte, contando hacia atrás desde el mes actual o el anterior. */
 function racha(S) {
@@ -1116,6 +1188,12 @@ function sanear(S) {
   /* Listas y números con el tipo que toca: una copia dañada o editada a mano no puede dejar cifras como «0abc». */
   var LISTAS = ["familias", "tipos", "proveedores", "posiciones", "cortes", "movimientos", "ingresos", "fuentes", "plantillas", "planes", "areas", "objetivos", "ideas", "trazos", "lienzo", "perfiles"];
   LISTAS.forEach(function (k) { if (S[k] != null && !Array.isArray(S[k])) S[k] = []; if (Array.isArray(S[k])) S[k] = S[k].filter(function (x) { return x && typeof x === "object"; }); });
+  /* 2.12 · Aportación periódica: día del mes (1–31) y respuestas por mes. */
+  (S.plantillas || []).forEach(function (pl) {
+    if (pl.dia != null) { var dd = parseInt(pl.dia, 10); if (dd >= 1 && dd <= 31) pl.dia = dd; else delete pl.dia; }
+    if (pl.meses != null && (typeof pl.meses !== "object" || Array.isArray(pl.meses))) delete pl.meses;
+    if (pl.desde != null && !/^\d{4}-\d{2}-\d{2}$/.test(pl.desde)) delete pl.desde;
+  });
   if (S.settings != null && (typeof S.settings !== "object" || Array.isArray(S.settings))) S.settings = null;
   var num = function (v) { if (v == null || v === "") return v == null ? v : null; var n = typeof v === "number" ? v : Number(v); return isFinite(n) ? n : 0; };
   (S.cortes || []).forEach(function (c) {
@@ -1242,7 +1320,7 @@ if (typeof module !== "undefined") {
     gananciaPropuesta: gananciaPropuesta, gananciasRealizadas: gananciasRealizadas, borrarTipo: borrarTipo,
     esRealizacion: esRealizacion, esTraspaso: esTraspaso, mesDeFoto: mesDeFoto, compensacionAhorro: compensacionAhorro, rendimientosEntre: rendimientosEntre, tocaActualizar: tocaActualizar, unidadesEn: unidadesEn, comprobarSaldo: comprobarSaldo, estadoAlDia: estadoAlDia, flujosValorDesde: flujosValorDesde, motivoPorRevisar: motivoPorRevisar, ultimaActualizacion: ultimaActualizacion, rendimientosAnio: rendimientosAnio, brutoIngreso: brutoIngreso, movimientosPendientes: movimientosPendientes, esPosterior: esPosterior, perdidasPendientes: perdidasPendientes, aniosConVentas: aniosConVentas, costeSaliente: costeSaliente,
     borrarFamilia: borrarFamilia, reglasHuerfanas: reglasHuerfanas, desdeV1: desdeV1, compararConV1: compararConV1,
-    sanear: sanear, racha: racha, parseUnidades: parseUnidades, fechaLocal: fechaLocal, loProximo: loProximo, perfilEn: perfilEn, dinero: dinero, uid: uid, aBase: aBase
+    sanear: sanear, racha: racha, parseUnidades: parseUnidades, fechaLocal: fechaLocal, loProximo: loProximo, planFoto: planFoto, aportacionesPendientes: aportacionesPendientes, responderAportacion: responderAportacion, diaAportacion: diaAportacion, partidasPendientes: partidasPendientes, preciosQueFaltan: preciosQueFaltan, ordenarProximo: ordenarProximo, perfilEn: perfilEn, dinero: dinero, uid: uid, aBase: aBase
   };
 }
 

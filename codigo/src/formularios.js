@@ -233,7 +233,7 @@ function revisarCompra(p, x, form) {
   };
 }
 /* 2.10.2 · Punto de partida: participaciones y precio medio como dice el bróker hoy. Una pregunta, una pantalla. */
-function hojaPartida(p, volver) {
+function hojaPartida(p, volver, serie) {
   var hoyE = estadoAlDia(S), e = hoyE && hoyE.v[p.id], mz = mezclaDe(S, p, hoyE), mon = p.currency || base();
   var u = e && e.units > 0 ? e.units : (unidadesEn(S, p.id, ultimoCorte(S), hoyISO()).unidades || p.units || null);
   var medioFotos = u && e && e.inv > 0 ? precioMedio(S, p, hoyE) : null, cf = mz && mz.conflicto;
@@ -244,16 +244,18 @@ function hojaPartida(p, volver) {
     '<div class="dos">' + campo("Participaciones", '<input name="units" type="text" inputmode="decimal" value="' + esc(u ? numTexto(u).replace(/\./g, "") : "") + '">', "Las que tienes hoy") +
     campo("Precio medio de compra", '<input class="importe" name="precio" type="text" inputmode="decimal" value="' + esc(cf ? precioCampo(cf.precio) : medioFotos ? precioCampo(medioFotos) : "") + '" placeholder="0,00">', "Lo que te costó cada una, de media") + "</div>" +
     (chips ? '<div class="fm-chips" style="margin:-4px 0 12px">' + chips + "</div>" : "") +
-    '<p class="tiny num" id="partidaCuenta"></p>' + botonera("Fijar punto de partida");
+    '<p class="tiny num" id="partidaCuenta"></p>' + botonera(serie && serie.n < serie.total ? "Fijar y seguir" : "Fijar punto de partida") +
+    (serie ? '<button type="button" class="textlink partida-saltar" data-h="saltar">Saltar esta</button>' : "");
   var cuenta = function (form) {
     var f = leerForm(form), uu = f.units ? parseUnidades(f.units) : 0, pr = f.precio ? aCentFino(f.precio) : 0, el = $("#partidaCuenta"); if (!el) return;
     el.textContent = uu > 0 && pr > 0 ? "Aportado: " + numTexto(uu) + " × " + precioTxt(pr, mon) + " = " + dinero(Math.round(uu * pr), mon, 2) + (e ? " (ahora " + eur(e.inv, 2) + ")" : "") : "";
   };
   var okPrecio = false;
-  abrirHoja("Punto de partida", cuerpo, {
+  abrirHoja(serie && serie.total > 1 ? "Punto de partida · " + serie.n + " de " + serie.total : "Punto de partida", cuerpo, {
     volver: volver || null,
     alAccion: function (a, el, form) {
       if (a === "__volver" && volver) return volver();
+      if (a === "saltar" && serie) return serie.saltar();
       if (a.indexOf("pre:") === 0) { form.querySelector('[name="precio"]').value = precioCampo(Number(a.slice(4))); return cuenta(form); }
     },
     alCambiar: function (ev) { cuenta(ev.target.form); },
@@ -266,6 +268,7 @@ function hojaPartida(p, volver) {
       cerrarHoja();
       cambiar(function () { fijarPartida(S, p.id, uu, pr); }, "Punto de partida de " + p.name + ": " + numTexto(uu) + " × " + precioTxt(pr, mon));
       if (volver) setTimeout(volver, 300);
+      if (serie) setTimeout(serie.hecho, 300);
     }
   });
   setTimeout(function () { var fm = $("#hoja form"); if (fm) cuenta(fm); }, 0);
@@ -722,7 +725,7 @@ function usarPlantilla(id) {
 function hojaPlantillas() {
   var cuerpo = (S.plantillas.length ? '<div class="panel lista">' + S.plantillas.map(function (pl) {
     var p = porId(S.posiciones, pl.posId);
-    return '<button type="button" class="fila" data-h="ed:' + pl.id + '"><span class="txt"><strong>' + esc(pl.nombre || (p && p.name) || "Aportación") + "</strong><small>" + esc(p ? p.name : "—") + '</small></span><span class="der num">' + eur(pl.amount, 2) + "</span></button>";
+    return '<button type="button" class="fila" data-h="ed:' + pl.id + '"><span class="txt"><strong>' + esc(pl.nombre || (p && p.name) || "Aportación") + "</strong><small>" + esc(p ? p.name : "—") + (pl.dia ? " · cada mes, día " + pl.dia : "") + '</small></span><span class="der num">' + eur(pl.amount, 2) + "</span></button>";
   }).join("") + "</div>" : '<p class="quiet">Una aportación rápida es una compra que repites (300 € al indexado cada mes). Se apunta con un toque.</p>') +
     '<button type="button" class="btn ancho" style="margin-top:14px" data-h="nuevo">' + icono("mas", 18) + "Nueva aportación rápida</button>";
   abrirHoja("Aportaciones rápidas", cuerpo, { alAccion: function (a) { if (a === "nuevo") hojaPlantilla(null); if (a.indexOf("ed:") === 0) hojaPlantilla(porId(S.plantillas, a.slice(3))); } });
@@ -733,6 +736,7 @@ function hojaPlantilla(pl) {
   abrirHoja(nuevo ? "Nueva aportación rápida" : "Editar aportación",
     campo("Nombre", texto("nombre", d.nombre, "Indexado mensual")) + campo("Posición", selectorPos("posId", d.posId)) +
     campo("¿De dónde sale?", selectorPos("counterId", d.counterId, null, "Dinero nuevo de fuera")) + campo("Importe", importe("amount", d.amount)) +
+    campo("¿Cada mes? Di qué día", '<input name="dia" type="text" inputmode="numeric" maxlength="2" placeholder="5" value="' + esc(d.dia || "") + '">', "Ese día te preguntaré si la has hecho. Vacío: solo se apunta cuando tú quieras.") +
     botonera(nuevo ? "Crear" : "Guardar", nuevo ? null : '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "</button>"), {
     volver: true,
     alAccion: function (a) {
@@ -742,6 +746,9 @@ function hojaPlantilla(pl) {
     alEnviar: function (f) {
       var x = Object.assign(d, { nombre: f.nombre.trim(), posId: f.posId, counterId: f.counterId || null, amount: Math.max(0, aCent(f.amount)) });
       if (!x.amount) return avisar("Pon un importe");
+      var dd = f.dia ? parseInt(f.dia, 10) : null;
+      if (f.dia && !(dd >= 1 && dd <= 31)) return avisar("El día del mes va del 1 al 31");
+      if (dd !== (pl && pl.dia || null)) { if (dd) { x.dia = dd; x.desde = hoyISO(); } else { delete x.dia; delete x.desde; } }
       if (nuevo) { x.id = uid("pl"); S.plantillas.push(x); } else reemplazarPorId(S.plantillas, pl.id, x);
       guardar(); pintar(); hojaPlantillas();
     }
