@@ -1122,8 +1122,6 @@ body.en-inicio #vista { margin-top: 40px; }
 /* ===== 2.4 · Fase 6.2: Patrimonio [A5, M10–M12, C4] ===== */
 .chip-neto { margin-top: 10px; min-height: calc(40px * var(--tx, 1)); padding: 0 14px; border-radius: 20px; font: 500 calc(.875rem * var(--tx, 1)) var(--f-texto); display: inline-flex; align-items: center; }
 .chip-neto.on { border-color: var(--acento); }
-.seg-pat { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 18px; }
-.seg-pat button { min-height: 44px; font-size: calc(.8125rem * var(--tx, 1)); padding: 0 4px; }
 .tuyo-mercado .barra-tm { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--sup-2); }
 .tm-tuyo { background: var(--tuyo); }
 .tm-mercado { background: repeating-linear-gradient(135deg, var(--mercado) 0 4px, transparent 4px 7px); }
@@ -1531,9 +1529,9 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .fm-evento strong { font-size: calc(14px * var(--tx, 1)); }
 .fm-evento small { font-size: calc(12px * var(--tx, 1)); color: var(--ink-2, rgba(255,255,255,.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 2.8 · Laboratorio */
-.lab-chips { margin: 4px 0 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.lab-chips { margin: 4px 0 14px; padding: 2px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .lab-chips .chip { justify-content: center; padding: 0 4px; font-size: calc(12px * var(--tx, 1)); min-width: 0; }
-.lab-dims { margin: 0 0 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.lab-dims { margin: 0 0 12px; padding: 2px 0; display: grid; grid-template-columns: repeat(5, auto); gap: 4px; }
 .lab-dims .chip { justify-content: center; padding: 0 1px; font-size: calc(11px * var(--tx, 1)); letter-spacing: -.01em; min-width: 0; min-height: calc(36px * var(--tx, 1)); }
 .lab-desvio { margin-top: 14px; }
 .lab-desvio .der { display: flex; flex-direction: column; align-items: flex-end; font-size: calc(14px * var(--tx, 1)); }
@@ -1974,12 +1972,11 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .foco-mes > span { min-width: 0; } .foco-mes .btn { flex: none; min-height: calc(44px * var(--tx, 1)); }
 .foco-mes.hecho { justify-content: flex-start; color: var(--good); }
 .vacio-ej { font-size: calc(14px * var(--tx, 1)); margin: 10px 0 16px !important; opacity: .92; }
-[data-texto] .seg2 button, [data-texto] .seg-pat button { padding-left: 4px; padding-right: 4px; }
+[data-texto] .seg2 button { padding-left: 4px; padding-right: 4px; }
 [data-texto] .botonera, [data-texto] .ficha-barra, [data-texto] .apo-botones { flex-wrap: wrap; }
 [data-texto] #hoja .dos { grid-template-columns: 1fr; }
 [data-texto] .cifra-grande { font-size: min(calc(3.25rem * var(--tx, 1)), 13.4vw); }
 [data-texto="enorme"] #flujo { --tx: 1.1; }
-[data-texto] .seg-pat button { font-size: min(calc(13px * var(--tx, 1)), 3.55vw); letter-spacing: -.01em; }
 [data-texto] .ficha-barra .btn .ic { display: none; }
 [data-texto] .ficha-barra { grid-template-columns: 1fr 1.7fr 1fr; }
 [data-texto] .ficha-barra .btn { font-size: min(calc(.875rem * var(--tx, 1)), 4vw); overflow-wrap: normal; }
@@ -2057,6 +2054,39 @@ html[data-movimiento="reducido"] .dib-abanico .dib-h, html[data-movimiento="redu
 html[data-movimiento="reducido"] .hud * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .hud * { transition: none !important; } }
 
+/* ---------- 2.21 · Portadas y páginas ---------- */
+.pag-portada { display: flex; flex-direction: column; gap: 12px; }
+.pag-carta { padding: 0; overflow: hidden; }
+.pag-abrir { width: 100%; display: grid; grid-template-columns: 40px 1fr 18px; gap: 0 14px; align-items: center; text-align: left; padding: 16px; color: var(--tinta-1); background: none; transition: transform .45s var(--c-muelle), background-color .25s; }
+.pag-abrir:active { transform: scale(.98); background: rgba(255,255,255,.05); }
+.pag-abrir .txt strong { display: block; font: 600 calc(1.0625rem * var(--tx, 1))/1.25 var(--f-texto); }
+.pag-abrir .txt small { display: block; margin-top: 3px; font: 400 calc(.8125rem * var(--tx, 1))/1.4 var(--f-texto); color: var(--ink-2); }
+.pag-abrir .chev { color: var(--ink-3); }
+.pag-vivo { grid-column: 1 / -1; display: block; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--filete); }
+.pag-vivo .barra-tm { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--sup-2); margin: 0 0 10px; }
+.pag-par { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; font: 400 calc(.8125rem * var(--tx, 1))/1.4 var(--f-texto); color: var(--ink-2); }
+.pag-par b { font-weight: 600; color: var(--tinta-1); } .pag-par b.pos { color: var(--good); } .pag-par b.neg { color: var(--bad); }
+.pag-iconos { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pag-iconos > * { flex: none; zoom: .8; } .pag-iconos em { font-style: normal; font-size: calc(1rem * var(--tx, 1)); color: var(--ink-2); }
+.pag-ultimo { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font: 500 calc(.9375rem * var(--tx, 1))/1.35 var(--f-texto); }
+.pag-ultimo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pag-ultimo b { flex: none; font-weight: 600; }
+.pag-minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 16px; }
+.pag-mini { min-height: 60px; padding: 10px 12px; border-radius: 14px; text-align: left; background: rgba(255,255,255,.07); border: 1px solid var(--filete); color: var(--tinta-1); min-width: 0; transition: transform .45s var(--c-muelle), background-color .25s; }
+.pag-mini:active { transform: scale(.97); background: rgba(255,255,255,.13); }
+.pag-mini b { display: block; font: 600 calc(.875rem * var(--tx, 1))/1.3 var(--f-texto); } .pag-mini small { display: block; margin-top: 2px; font: 400 calc(.75rem * var(--tx, 1))/1.35 var(--f-texto); color: var(--ink-2); }
+.pag-abrir .punto-nuevo { margin-left: 8px; vertical-align: 2px; }
+.pag-titulo:focus { outline: none; } .pag-frase { margin-top: 6px; }
+#cielo.pag-entra, #vista.pag-entra { animation: pagEntra .46s var(--c-muelle); }
+#cielo.pag-vuelve, #vista.pag-vuelve { animation: pagVuelve .46s var(--c-muelle); }
+@keyframes pagEntra { from { opacity: 0; transform: translate3d(56px,0,0); } }
+@keyframes pagVuelve { from { opacity: 0; transform: translate3d(-32px,0,0); } }
+[data-movimiento="reducido"] .pag-entra, [data-movimiento="reducido"] .pag-vuelve { animation: none !important; }
+[data-movimiento="reducido"] :is(.pag-abrir, .pag-mini) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .pag-entra, .pag-vuelve { animation: none !important; } .pag-abrir, .pag-mini { transition: none; } }
+/* Con el texto más grande, los apartados del Laboratorio ocupan dos filas en vez de cortarse */
+[data-texto="enorme"] .lab-chips { grid-template-columns: 1fr 1fr; }
+[data-texto="enorme"] .lab-dims { display: flex; flex-wrap: wrap; } [data-texto="enorme"] .lab-dims .chip { flex: 1 0 auto; padding: 0 12px; }
+
 </style>
 </head>
 <body>
@@ -2084,7 +2114,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.20.1";
+var APP_VERSION = "2.21.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -5105,7 +5135,7 @@ function quitarUbicacion() { try { localStorage.removeItem(KEY_SOL); } catch (e)
    ========================================================================= */
 
 var S = null;                       /* el estado */
-var ui = { tab: "inicio", sub: "resumen", agrupar: "familia", filtro: null, hacienda: false, scroll: {} };
+var ui = { tab: "inicio", sub: "portada", agrupar: "familia", filtro: null, hacienda: false, scroll: {} };
 
 /* ---------- Utilidades de DOM ---------- */
 
@@ -5479,8 +5509,8 @@ function montarTirar() {
    por el otro lado; la foto de fondo no se mueve y la píldora de la barra se reparte entre las dos. */
 var ORDEN_TABS = ["inicio", "patrimonio", "objetivos", "imagine"], _gestoEje = null;
 function htmlVecina(tab) {
-  var antes = ui.tab, v; ui.tab = tab;
-  try { v = VISTAS[tab](); } finally { ui.tab = antes; }
+  var antes = ui.tab, v, subA = ui.sub; ui.tab = tab; if (tab === "patrimonio") ui.sub = "portada"; /* deslizando se llega a la portada */
+  try { v = VISTAS[tab](); } finally { ui.tab = antes; ui.sub = subA; }
   return '<div class="vec-in" style="transform:translate3d(0,' + (-(ui.scroll[tab] || 0)) + 'px,0)"><header class="cielo' + (v.cieloAlto ? " alto" : "") + '">' + v.cielo + '</header><main class="vec-vista">' + v.html + "</main></div>";
 }
 function montarDeslizarPestanas() {
@@ -5490,7 +5520,7 @@ function montarDeslizarPestanas() {
   var reducir = function () { return !!(S && S.settings.reducirMovimiento) || matchMedia("(prefers-reduced-motion: reduce)").matches; };
   var fuera = function (e, t) {
     if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta)) return true;
-    if (ORDEN_TABS.indexOf(ui.tab) < 0) return true;
+    if (ORDEN_TABS.indexOf(ui.tab) < 0 || paginaAbierta()) return true; /* dentro de una página, deslizar es volver */
     if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return true; /* los bordes son del sistema */
     if (e.target.closest(".chips, .cats-emoji, .emojis-rapidos, input, textarea, select, svg[role=img], .anillo, .tabbar, [data-desliza]")) return true;
     if (ui.tab === "objetivos" && (ui.editarTablero || ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true; /* con edición, no cambia de pestaña */
@@ -5576,9 +5606,9 @@ function montarDeslizarPestanas() {
 function montarVolverAjustes() {
   var app = desplazador(), x0 = null, y0 = 0, t0 = 0, horiz = null;
   app.addEventListener("touchstart", function (e) {
-    x0 = null; if (ui.tab !== "ajustes" || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
+    x0 = null; if (!puedeVolver() || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta) || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
     var t = e.touches[0]; if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return;
-    if (e.target.closest("input, textarea, select, input[type=range]")) return;
+    if (e.target.closest("input, textarea, select, .chips, svg[role=img], .anillo, .tabbar, [data-desliza]")) return;
     x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); horiz = null;
   }, { passive: true });
   app.addEventListener("touchmove", function (e) {
@@ -5591,7 +5621,7 @@ function montarVolverAjustes() {
     if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0, v = dx / Math.max(1, performance.now() - t0);
     var vale = horiz && (dx > window.innerWidth * 0.35 || v > 0.4); x0 = null;
     $("#vista").style.transform = ""; $("#cielo").style.transform = "";
-    if (vale) irA("inicio");
+    if (vale) volverPagina();
   }, { passive: true });
 }
 
@@ -5689,11 +5719,12 @@ function vigilarHapticos() {
   ponerHapticos();
 }
 function irA(tab, sub, op) {
-  var cambia = ui.tab !== tab, app = desplazador();
-  if (cambia) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
+  var cambia = ui.tab !== tab, app = desplazador(), subAntes = ui.sub;
+  if (tab === "patrimonio" && !sub) sub = "portada"; if (tab === "ajustes") ui.aj = null; /* 2.21 · tocar la pestaña lleva a su portada */
+  if (cambia && !paginaAbierta()) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
   ui.tab = tab; if (sub) ui.sub = sub;
   pintar(!(op && op.sinAnim));
-  if (cambia) app.scrollTop = ui.scroll[tab] || 0;
+  if (cambia && ui.tab === "patrimonio" && ui.sub !== "portada") app.scrollTop = 0; else if (cambia) app.scrollTop = ui.scroll[tab] || 0; else if (!sub || sub !== subAntes) app.scrollTop = 0;
 }
 
 /* ---------- Piezas reutilizables ---------- */
@@ -5934,25 +5965,25 @@ var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="
   '<g class="rc-planta"><path d="M28 39V24.5" stroke="#3fd07f" stroke-width="2" stroke-linecap="round"/>' +
   '<path d="M28 31.5c-6.4 0-10.2-3.6-10.4-9 5.6-.2 9.8 3 10.4 9z" fill="#5dffa0"/><path d="M28 27c.2-6.6 4.4-10.8 10.6-11-.1 6-4.2 10.6-10.6 11z" fill="#3fd07f"/>' +
   '<path d="M28 31.5c-3.2-1.6-6-4.6-7.6-7.8M28 27c2.4-2.4 4.8-5.4 6.6-8.4" fill="none" stroke="#0b5a33" stroke-width=".9" stroke-linecap="round" opacity=".7"/></g></svg>';
-var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Historial"], ["analisis", "Laboratorio"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
   /* 2.4 · 6.2 [A5, M11, M12, C4] */
   if (ui.sub === "ingresos") { ui.sub = "movimientos"; ui.libro.tipos = ["ing"]; }
   var uc = estadoAlDia(S), t = totales(S, uc), lat = uc ? impuestoLatente(S, uc) : { total: 0 };
   var neto = t.val - lat.total - (uc ? comisionSalida(S, uc) : 0), mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
-  var cielo = '<div class="k">Patrimonio · hoy</div>' +
-    '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(mostrado) + "</button>" + chipIncognito() +
-    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
-    (vacia ? "" : lineaPrecios()) +
+  /* 2.21 · Portada con cuatro tarjetas; cada una abre su página (paginas.js). Con Patrimonio vacío, solo lo que toca hacer [6.8] */
+  var pag = vacia ? null : ui.sub === "portada" ? null : ui.sub;
+  var cifra = '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(mostrado) + "</button>";
+  var chipNeto = vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>";
+  if (pag) return {
+    cielo: cabeceraPagina("sub:portada", "Patrimonio", PAGINAS[pag].t, pag === "resumen" ? "" : frasePagina(pag, uc)) + (pag === "resumen" ? cifra + chipIncognito() + chipNeto : chipIncognito()),
+    html: ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[pag](),
+    plegable: true, despues: pag === "movimientos" ? montarLibro : pag === "analisis" ? montarLaboratorio : null
+  };
+  var cielo = '<div class="k">Patrimonio · hoy</div>' + cifra + chipIncognito() + chipNeto + (vacia ? "" : lineaPrecios()) +
     /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
     (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
-  /* Sin controles que aún no sirven: con Patrimonio vacío, ni chip ni segmentado [6.8] */
-  var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
-    return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
-  }).join("") + "</div>";
-  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[vacia ? "resumen" : ui.sub]();
-  return { cielo: cielo, html: html, plegable: true, despues: vacia ? null : ui.sub === "movimientos" ? montarLibro : ui.sub === "analisis" ? montarLaboratorio : null };
+  return { cielo: cielo, html: vacia ? subResumen() : portadaPatrimonio(uc), plegable: true };
 };
 
 function subResumen() {
@@ -6283,35 +6314,49 @@ VISTAS.ajustes = function () {
   };
   var lugar = S.settings.fondo === "mias" ? "Tus fotos" : (LUGARES.filter(function (l) { return l[0] === S.settings.fondo; })[0] || LUGARES[0])[1];
   var conf = cerrojoConf();
-  var html = bloque("Tú", '<div class="panel lista">' +
+  var G = {};
+  G.tu = '<div class="panel lista">' +
     item("nombre", "corazon", "Cómo te llamo", S.settings.nombre ? esc(S.settings.nombre) : "") +
     item("fondo", "globo", "Fondo y hora", esc(lugar)) +
     item("texto", "etiqueta", "Tamaño del texto", textoConf()[1]) +
     inter("sonidoEntrada", "altavoz", "circulo", "Sonidos", S.settings.sonidoEntrada !== false) +
     inter("vibracion", "vibrar", "cuadrado", "Vibración", S.settings.vibracion !== false) +
     inter("movimiento", "pausa", "cuadrado", "Reducir animaciones", !!S.settings.reducirMovimiento) +
-    inter("girarSolo", "grafica", "cuadrado", "Girar el gráfico al poner el móvil de lado", !!S.settings.girarSolo) + "</div>");
-  html += bloque("Mi estructura", '<div class="panel lista">' +
+    inter("girarSolo", "grafica", "cuadrado", "Girar el gráfico al poner el móvil de lado", !!S.settings.girarSolo) + "</div>";
+  G.estructura = '<div class="panel lista">' +
     item("lista:familias", "capas", "Familias", '<span class="num">' + S.familias.length + "</span>") +
     item("lista:tipos", "etiqueta", "Tipos de inversión", '<span class="num">' + S.tipos.length + "</span>") +
     item("lista:proveedores", "edificio", "Proveedores", '<span class="num">' + S.proveedores.length + "</span>") +
     item("lista:fuentes", "billete", "Fuentes de ingreso", '<span class="num">' + S.fuentes.length + "</span>") +
-    item("plantillas", "repetir", "Aportaciones rápidas", '<span class="num">' + S.plantillas.length + "</span>") + "</div>");
-  html += bloque("Dinero e impuestos", '<div class="panel lista">' +
+    item("plantillas", "repetir", "Aportaciones rápidas", '<span class="num">' + S.plantillas.length + "</span>") + "</div>";
+  G.dinero = '<div class="panel lista">' +
     item("monedas", "moneda", "Monedas y cambio", esc(S.settings.monedas.join(" · "))) +
     item("perfiles", "escudo", "País y fiscalidad", esc(perfil.pais)) +
     item("parametros", "deslizadores", "Parámetros de análisis", "") +
     item("puente", "rayo", "Precios de mercado", S.settings.puente && S.settings.puente.on ? "Encendido" : "Apagado") +
-    item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>");
-  html += bloque("Copias y mudanza", '<div class="panel lista">' +
+    item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>";
+  G.copias = bloque("Copias y mudanza", '<div class="panel lista">' +
     item("copia", "copiaArriba", "Guardar o enviar copia", S.lastBackup ? fechaCorta(fechaLocal(S.lastBackup)) : "Nunca") +
     item("mudanza", "copiaDerecha", "Mudanza a otro móvil", "") +
     item("recibir", "descargar", "Recibir mudanza o copia", "") +
     item("recordatorio", "reloj", "Recordatorio mensual", S.settings.recordatorio ? "Día " + S.settings.recordatorio.dia + " · " + S.settings.recordatorio.hora : "No") + "</div>");
-  html += bloque("Seguridad", '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + inter("incogAhora", "ojo", "circulo", "Ocultar las cifras", INCOG.on) + "</div>");
-  html += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
-  html += bloque("Acerca de", '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>") +
+  G.seguridad = '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + inter("incogAhora", "ojo", "circulo", "Ocultar las cifras", INCOG.on) + "</div>";
+  G.copias += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
+  G.acerca = '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>" +
     '<p class="tiny" style="text-align:center">M1M0NEY ' + APP_VERSION + " · tus datos no salen de este móvil</p>";
+  if (ui.aj && G[ui.aj]) return { cielo: cabeceraPagina("aj:", "Ajustes", PAG_AJ[ui.aj].t, esc(PAG_AJ[ui.aj].x)), html: G[ui.aj] };
+  /* 2.21 · Portada: seis tarjetas; cada una dice qué hay y cómo está ahora */
+  var par = function (l) { return '<span class="pag-par">' + l.filter(Boolean).map(function (x) { return "<span>" + x + "</span>"; }).join("") + "</span>"; };
+  var vivo = {
+    tu: par([S.settings.nombre ? esc(S.settings.nombre) : "Sin nombre", esc(lugar), "Texto " + textoConf()[1].toLowerCase()]),
+    estructura: par([plural(S.familias.length, "familia", "familias"), plural(S.tipos.length, "tipo", "tipos"), plural(S.proveedores.length, "proveedor", "proveedores")]),
+    dinero: par([esc(S.settings.monedas.join(" · ")), esc(perfil.pais), "Precios " + (S.settings.puente && S.settings.puente.on ? "encendidos" : "apagados")]),
+    copias: par([S.lastBackup ? "Última copia, " + fechaCorta(fechaLocal(S.lastBackup)) : "Aún sin copia", S.settings.recordatorio ? "Aviso el día " + S.settings.recordatorio.dia : "Sin recordatorio"]),
+    seguridad: par([conf ? (conf.bio ? "PIN y Face ID" : "Con PIN") : "Sin cerrojo", INCOG.on ? "Cifras ocultas" : "Cifras a la vista"]),
+    acerca: par(["Versión " + APP_VERSION, hayNovedades() ? "Hay novedades" : ""])
+  };
+  var html = '<div class="pag-portada">' + Object.keys(PAG_AJ).map(function (k) {
+    return tarjetaPagina("aj:" + k, k === "acerca" ? Object.assign({ punto: hayNovedades() }, PAG_AJ[k]) : PAG_AJ[k], vivo[k]); }).join("") + "</div>";
   return { cielo: '<button type="button" class="volver-inicio" data-a="tab:inicio">' + icono("atras", 18) + 'Inicio</button><div class="k">Ajustes</div><div class="cielo-titulo">Tu app, a tu manera</div>', html: html };
 };
 ACC_EXTRA.queEsAjustes = function () {
@@ -6392,6 +6437,109 @@ function hojaGrupo(x) {
   abrirHoja(NOMBRE_DIM[dim] + " · " + g.grupo.nombre, cuerpo, { alAccion: function (a) { if (a.indexOf("pos:") === 0) hojaVerPos(a.slice(4)); } });
 }
 ACC_EXTRA.grupo = hojaGrupo;
+
+/* =========================================================================
+   2.21 · Portadas y páginas
+   La regla de toda la app: una pestaña con apartados distintos abre en una portada de tarjetas.
+   Cada tarjeta dice qué hay dentro (una línea) y enseña un resumen vivo; tocarla abre su página, con «‹» para volver.
+   Los botones de píldora (Lista | Tablero, Por familia…) quedan solo para ver lo mismo de otra forma.
+   Dentro de una página no se abre otra: nunca más de dos niveles.
+   ========================================================================= */
+var PAGINAS = {
+  resumen: { ic: "grafica", col: 7, t: "Resumen", x: "Cuánto es tuyo, cuánto del mercado y dónde está." },
+  posiciones: { ic: "patrimonio", col: 2, t: "Posiciones", x: "Cada sitio donde tienes dinero, con su ficha." },
+  movimientos: { ic: "movi", col: 4, t: "Historial", x: "Lo que has metido, sacado, comprado, vendido o ingresado." },
+  analisis: { ic: "deslizadores", col: 5, t: "Laboratorio", x: "Para mirar más a fondo y hacer cuentas, sin cambiar nada." }
+};
+var PAG_AJ = {
+  tu: { ic: "corazon", col: 8, t: "Tú", x: "Tu nombre, el fondo, el tamaño del texto, los sonidos y las animaciones." },
+  estructura: { ic: "capas", col: 7, t: "Mi estructura", x: "Cómo ordenas tu dinero: familias, tipos, proveedores y fuentes." },
+  dinero: { ic: "moneda", col: 4, t: "Dinero e impuestos", x: "Monedas, Hacienda, precios de mercado y el patio." },
+  copias: { ic: "copiaArriba", col: 2, t: "Copias y datos", x: "Guardar tu copia, cambiar de móvil, el recordatorio y borrar." },
+  seguridad: { ic: "candado", col: 6, t: "Seguridad", x: "El cerrojo y ocultar las cifras." },
+  acerca: { ic: "estrella", col: 5, t: "Acerca de", x: "Novedades, gestos y qué es cada ajuste." }
+};
+
+/* ---------- Piezas ---------- */
+/* extra: lo vivo, dentro del botón. pie: botones propios, fuera de él (un botón no puede llevar otro dentro). */
+function tarjetaPagina(accion, p, extra, pie) {
+  return '<section class="pag-carta panel"><button type="button" class="pag-abrir" data-a="' + accion + '">' + insignia(p.ic, "cuadrado", p.col, 40) +
+    '<span class="txt"><strong>' + esc(p.t) + (p.punto ? '<i class="punto-nuevo en-linea" aria-label="hay novedades"></i>' : "") + "</strong><small>" + esc(p.x) + "</small></span>" + icono("adelante", 18, "chev") +
+    (extra ? '<span class="pag-vivo">' + extra + "</span>" : "") + "</button>" + (pie || "") + "</section>";
+}
+function cabeceraPagina(accion, volver, titulo, frase) {
+  return '<button type="button" class="volver-inicio" data-a="' + accion + '">' + icono("atras", 18) + volver + '</button><div class="cielo-titulo pag-titulo" tabindex="-1">' + esc(titulo) + "</div>" + (frase ? '<p class="frase pag-frase">' + frase + "</p>" : "");
+}
+function plural(n, uno, varios) { return '<b class="num">' + n + "</b> " + (n === 1 ? uno : varios); }
+
+/* ---------- Ir y volver ---------- */
+/* La página en la que estás dentro de una pestaña, o null si estás en su portada. */
+function paginaAbierta() {
+  if (ui.tab === "patrimonio") return ui.sub !== "portada" && S.posiciones.length && estadoAlDia(S) ? ui.sub : null;
+  if (ui.tab === "ajustes") return ui.aj || null;
+  if (ui.tab === "objetivos") return ui.subObj === "cielo" ? "cielo" : null;
+  return null;
+}
+/* Qué hace «volver» (el botón y deslizar a la derecha). */
+function volverPagina() {
+  if (ui.tab === "patrimonio" && paginaAbierta()) return ACC.sub("portada");
+  if (ui.tab === "ajustes") return ui.aj ? ACC_EXTRA.aj("") : irA("inicio");
+  if (ui.tab === "objetivos" && ui.subObj === "cielo") return ACC_EXTRA.subObj(S.settings.vistaObj || "lista");
+}
+function puedeVolver() { return ui.tab === "ajustes" || !!paginaAbierta(); }
+/* Entrar empuja desde la derecha y volver devuelve la portada a la altura en que la dejaste. */
+function pasarPagina(entra, cambio) {
+  var app = desplazador(), clave = "portada:" + ui.tab, habia = paginaAbierta();
+  if (entra && !habia) ui.scroll[clave] = app.scrollTop;
+  cambio(); pintar();
+  app.scrollTop = entra ? 0 : ui.scroll[clave] || 0;
+  document.body.classList.toggle("plegada", !!$("#plegada").dataset.on && app.scrollTop > 150);
+  [$("#cielo"), $("#vista")].forEach(function (el) {
+    el.classList.remove("pag-entra", "pag-vuelve", "entra"); void el.offsetWidth; el.classList.add(entra ? "pag-entra" : "pag-vuelve");
+    el.addEventListener("animationend", function fin(e) { if (e.target !== el) return; el.classList.remove("pag-entra", "pag-vuelve"); el.removeEventListener("animationend", fin); });
+  });
+  if (entra) { var t = $("#cielo .pag-titulo"); if (t) t.focus({ preventScroll: true }); }
+}
+ACC_EXTRA.pagina = function (x) { pasarPagina(x !== "portada", function () { ui.sub = x; ui.filtro = null; }); };
+ACC_EXTRA.labIr = function (x) { pasarPagina(true, function () { ui.sub = "analisis"; ui.lab = x; ui.filtro = null; }); };
+ACC_EXTRA.aj = function (x) { pasarPagina(!!x, function () { ui.aj = PAG_AJ[x] ? x : null; }); };
+
+/* ---------- Patrimonio ---------- */
+function portadaPatrimonio(uc) {
+  var t = totales(S, uc), ben = t.val - t.inv, b0 = Math.max(t.val, t.inv) || 1;
+  var activas = filasVisibles(S, uc).slice().sort(function (a, b) { return b.val - a.val; }), mayor = activas[0];
+  var html = tarjetaPagina("sub:resumen", PAGINAS.resumen,
+    '<span class="barra-tm"><i class="tm-tuyo" style="width:' + (Math.min(t.inv, t.val) / b0 * 100).toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + (Math.max(0, ben) / b0 * 100).toFixed(1) + '%"></i></span>' +
+    '<span class="pag-par"><span>Aportado <b class="num">' + eur(t.inv) + '</b></span><span>Del mercado <b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></span></span>");
+  html += tarjetaPagina("sub:posiciones", PAGINAS.posiciones, !activas.length ? "" :
+    '<span class="pag-iconos">' + activas.slice(0, 6).map(function (r) { return identidadPos(r.pos); }).join("") + (activas.length > 6 ? '<em class="num">+' + (activas.length - 6) + "</em>" : "") + "</span>" +
+    '<span class="pag-par"><span>' + plural(activas.length, "posición", "posiciones") + '</span><span>La mayor, ' + esc(mayor.pos.name) + "</span></span>");
+  var ult = ultimoDelHistorial(), n = S.movimientos.length;
+  html += tarjetaPagina("sub:movimientos", PAGINAS.movimientos, ult ?
+    '<span class="pag-ultimo"><span>' + esc(ult.t) + "</span><b class=\"num\">" + ult.v + "</b></span>" +
+    '<span class="pag-par"><span>' + plural(n, "movimiento", "movimientos") + "</span><span>El último, " + fechaCorta(ult.d) + "</span></span>" : '<span class="pag-par"><span>Aún no has apuntado ningún movimiento</span></span>');
+  var g = agrupar(S, uc, "familia").slice().sort(function (a, b) { return b.val - a.val; })[0], tir = tirAnual(S), k = impuestoLatente(S, uc).total;
+  var mini = [["reparto", "Reparto", g ? esc(g.grupo.nombre) + " " + pct(g.peso) : "Cómo lo tienes"], ["rendimiento", "Rendimiento", tir == null ? "Faltan fotos" : pctSigno(tir) + " al año"],
+    ["calculadora", "Calculadora", "Cuánto tendrás"], ["hacienda", "Hacienda", k ? "≈ " + eur(k) + " si vendes" : "Nada que pagar hoy"]];
+  html += tarjetaPagina("sub:analisis", PAGINAS.analisis, "", '<div class="pag-minis">' + mini.map(function (m) {
+    return '<button type="button" class="pag-mini" data-a="labIr:' + m[0] + '"><b>' + m[1] + "</b><small>" + m[2] + "</small></button>"; }).join("") + "</div>");
+  return '<div class="pag-portada">' + html + "</div>";
+}
+function ultimoDelHistorial() {
+  var m = S.movimientos.slice().sort(function (a, b) { return a.date !== b.date ? (a.date > b.date ? -1 : 1) : ((a.createdAt || "") > (b.createdAt || "") ? -1 : 1); })[0];
+  if (!m) return null;
+  var p = porId(S.posiciones, m.posId);
+  return { d: m.date, t: movCorto(m) + " · " + (p ? p.name : "—"), v: eur(m.amount) };
+}
+/* Lo que dice cada página bajo su título */
+function frasePagina(sub, uc) {
+  if (sub === "posiciones") { var n = filasVisibles(S, uc).length; return plural(n, "posición", "posiciones") + ' · <b class="num">' + eur(totales(S, uc).val) + "</b>"; }
+  if (sub === "movimientos") {
+    var ds = S.movimientos.concat(S.ingresos).map(function (m) { return m.date; }).sort();
+    return ds.length ? plural(S.movimientos.length, "movimiento", "movimientos") + " desde " + mesAnio(ds[0]) : esc(PAGINAS.movimientos.x);
+  }
+  return esc(PAGINAS[sub].x);
+}
 
 /* =========================================================================
    M1M0NEY 2 · hojas y formularios
@@ -7119,7 +7267,7 @@ function hojaMovimiento(kind, m, pre) {
       }
       var rate = cambioActual(S, mon);
       var conv = form.querySelector("#conv");
-      if (conv) conv.textContent = rate ? "= " + eur(aBase(aCent(f.amount), rate), 2) + " al cambio " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas";
+      if (conv) conv.textContent = rate ? "= " + eur(aBase(aCent(f.amount), rate), 2) + " al cambio " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas";
       var g = form.querySelector('[name="gain"]');
       if (g && (e.target.name === "amount" || e.target.name === "units" || e.target.name === "unitsSrc" || e.target.name === "fee")) {
         var imp = aBase(aCent(f.amount), rate || 1);
@@ -7132,7 +7280,7 @@ function hojaMovimiento(kind, m, pre) {
     },
     alEnviar: function (f, form) {
       var rate = cambioActual(S, mon);
-      if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+      if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas");
       var nat = aCent(f.amount);
       if (!nat) { return avisarCampo("amount", String(f.amount || "").trim() ? "No entiendo ese importe. Escríbelo así: 1.808,50" : "Escribe el importe"); }
       var x = Object.assign(d, { kind: d.kind, posId: f.posId, counterId: etiquetas[d.kind] ? (f.counterId || null) : null, amount: aBase(nat, rate || 1),
@@ -7202,7 +7350,7 @@ function recordarTraspaso(pos, v) { var t = tipoDe(S, pos); if (t) t.traspaso = 
 /* Explica de dónde sale la estimación, en una frase. */
 function notaEstimacion(est) {
   if (!est || !est.regla) return "Estimación.";
-  if (est.regla.clase === "fijo") return "Estimado al " + numTexto(est.regla.pct || 0) + " % de lo rescatado: un rescate del plan suma a tu nómina y paga a tu tipo marginal (ajústalo en Ajustes → País y fiscalidad).";
+  if (est.regla.clase === "fijo") return "Estimado al " + numTexto(est.regla.pct || 0) + " % de lo rescatado: un rescate del plan suma a tu nómina y paga a tu tipo marginal (ajústalo en Ajustes › Dinero e impuestos › País y fiscalidad).";
   if (est.regla.clase === "tramos") return "Hacienda aplica los tramos al total del año" + (est.otros || est.rcm ? ": ya llevas " + [est.otros ? eurS(est.otros) + " de ventas" : "", est.rcm ? eur(est.rcm) + " de dividendos e intereses" : ""].filter(Boolean).join(" y ") : "") +
     (est.pendientes ? " y " + eur(est.pendientes) + " de pérdidas de años anteriores por compensar" : "") + ".";
   return "Estimado con la regla «" + esc(est.regla.nombre) + "».";
@@ -8588,7 +8736,7 @@ function ajustarA100(obj, k, v) {
   return obj;
 }
 function hojaPlan(P) {
-  if (!S.familias.length) return abrirHoja("Planificador", vacio("planeta", "Primero, tus familias", "El planificador reparte entre las familias que tú defines: renta fija, variable, liquidez… Créalas en Ajustes → Familias y asigna cada tipo a una.", '<button type="button" class="btn prim" data-h="familias">Ir a Familias</button>'), { alAccion: function () { cerrarHoja(); hojaLista("familias"); } });
+  if (!S.familias.length) return abrirHoja("Planificador", vacio("planeta", "Primero, tus familias", "El planificador reparte entre las familias que tú defines: renta fija, variable, liquidez… Créalas en Ajustes › Mi estructura › Familias y asigna cada tipo a una.", '<button type="button" class="btn prim" data-h="familias">Ir a Familias</button>'), { alAccion: function () { cerrarHoja(); hojaLista("familias"); } });
   P = P || clone(S.planes[0] || planNuevo());
   S.familias.forEach(function (f) { if (P.objetivo[f.id] == null) P.objetivo[f.id] = 0; });
   var uc = ultimoCorte(S), res = planDelMes(S, P), total = totales(S, uc).val;
@@ -10148,14 +10296,15 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["editar", "Dibujar, con el lápiz", "En el gráfico a pantalla completa, el lápiz abre un abanico con las 8 herramientas. Mantenlo pulsado para usar la última. El dibujo elegido lleva su píldora de colores, texto y borrar."],
+  var n = [["capas", "Patrimonio y Ajustes, por tarjetas", "Cada tarjeta explica qué hay dentro y enseña lo principal. Tócala para entrar; vuelves con «‹» o deslizando a la derecha. Tocar la pestaña te lleva siempre a la portada."],
+    ["editar", "Dibujar, con el lápiz", "En el gráfico a pantalla completa, el lápiz abre un abanico con las 8 herramientas. Mantenlo pulsado para usar la última. El dibujo elegido lleva su píldora de colores, texto y borrar."],
     ["grafica", "Cruzar gráficos", "Comparar › Cruzar: 2 o 3 series en las mismas fechas. Enlazados, superpuestas o sus cifras, listas para copiar. Tus tendencias se miden sobre el rendimiento, para que se puedan comparar."],
     ["capas", "Serie y capas, juntas", "En el cajón del borde derecho. Y la tabla sube deslizando hacia arriba."],
     ["info", "Gestos y teclas del gráfico", "En Ajustes, o con la tecla «?»."],
     ["ojo", "Ocultar las cifras al momento", "Mantén pulsada la cifra del patrimonio y salen como ****. Otra vez, y vuelven (con Face ID si tienes cerrojo)."],
     ["reloj", "Tu calendario, sea cual sea", "El recordatorio de la foto y tus aportaciones de cada mes van a Google Calendar, a Outlook o a cualquier otro."],
     ["diana", "Qué toca este mes", "En Inicio, tu objetivo en foco dice cuánto te falta este mes, con un botón para apuntarlo ya rellenado."],
-    ["etiqueta", "Texto más grande", "Ajustes › Tamaño del texto: tres tamaños, con cifras y botones."],
+    ["etiqueta", "Texto más grande", "Ajustes › Tú › Tamaño del texto: tres tamaños, con cifras y botones."],
     ["repetir", "Vuelve donde estabas", "Si reabres la app antes de 30 minutos, sigues en la misma pantalla y a la misma altura."],
     ["info", "De dónde sale cada cifra", "Toca tu patrimonio y te digo de qué está hecho. Cada ficha empieza respondiendo «¿cómo va?». Y lo que has metido se llama siempre «Aportado»."],
     ["repetir", "Actualizar precios", "Un botón en Inicio y en Patrimonio: trae los precios de ahora de lo que lleva Yahoo y te dice cuánto cambia. Al lado, de cuándo son los que ves."],
@@ -10170,9 +10319,9 @@ ACC_EXTRA.novedades = function () {
     ["check", "Detalles", "Si un movimiento necesita participaciones, el teclado salta solo a ese campo. La calculadora de interés compuesto recuerda tus datos. En el patio, una planta sin ganancia ni pérdida ya no dice «beneficio 1 de 5», y el tamaño se explica como «% de tus inversiones». Las filas ya no cortan sus textos con «…»: pasan a dos líneas. Y los botones pequeños miden al menos 44 px."],
     ["aviso", "Sin mezclar cifras", "Una inversión con participaciones va siempre con participaciones: cada compra, venta o traspaso las pide y la foto del mes es precio × participaciones (ya no hay «Escribir el total»). Una cuenta va siempre en importes. Si una posición ya tenía mezcla, su ficha te pide una vez el punto de partida: participaciones y precio medio como dice tu bróker. Desde ahí, lo aportado y el beneficio no pueden descuadrar."],
     ["rayo", "Quién lleva la cuenta", "Cada posición con código de mercado la lleva Yahoo o la llevas tú a mano. Si la lleva Yahoo, vale tus participaciones × su último precio (con todos sus decimales), se ajusta sola al abrir la app y la foto del mes la guarda sin preguntarte. Lo aportado sale de tu precio medio de compra, así que la ficha y el beneficio ya no pueden contradecirse: si tus datos de antes no cuadran, la ficha te enseña las dos cifras y eliges. Cada fila de Patrimonio dice quién la lleva."],
-    ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Precios de mercado y el código se pone en la ficha de cada posición."],
+    ["rayo", "Precios de mercado", "Opcional y apagado de serie. Con tu puente gratuito de Cloudflare, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto (Yahoo Finance). Tú lo guardas o tecleas otro. Solo viajan los códigos, nunca tus importes. Se enciende en Ajustes › Dinero e impuestos › Precios de mercado y el código se pone en la ficha de cada posición."],
     ["ojo", "Modo incógnito", "En la pantalla del cerrojo, enciende «Modo incógnito» y entra con las cifras de dinero como ****. Los porcentajes se ven. Se queda como lo dejes. Para verlas, «Ver cifras» bajo tu patrimonio (pide Face ID una vez). La copia y la mudanza salen siempre con las cifras reales."],
-    ["hoja", "Plantas a su tamaño", "En el patio, la altura de cada planta es proporcional a lo que vale: el doble de euros, el doble de alta. El baremo de Ajustes › El patio decide solo si es brote, arbusto o árbol."],
+    ["hoja", "Plantas a su tamaño", "En el patio, la altura de cada planta es proporcional a lo que vale: el doble de euros, el doble de alta. El baremo de Ajustes › Dinero e impuestos › El patio decide solo si es brote, arbusto o árbol."],
     ["hoja", "La rueda del Campo, en su sitio", "En los iPhone con isla dinámica, la rueda de la planta quedaba bajo la hora y la batería. Ahora baja a la altura de la cifra del patrimonio."],
     ["editar", "Dibuja en el gráfico", "En el gráfico a pantalla completa, «Dibujar»: tendencia, rayo, nivel, fecha, zona, medir y nota. El imán se pega a tus fotos; arrastra para mover; deshacer. Con teclado: D, T, R, H, V, Z, M, N, Supr y Ctrl+Z."],
     ["hoja", "El Campo, en la rueda", "Arriba a la derecha de Patrimonio, junto a la cifra: la rueda con la planta abre el Campo."],
@@ -10181,10 +10330,10 @@ ACC_EXTRA.novedades = function () {
     ["planificar", "Calculadora de interés compuesto", "Cuánto tendrás, cuánto tiempo te falta, cuánto meter al mes o qué rentabilidad necesitas. Con inflación, aportación que sube, Hacienda al rescatar y tus datos de partida."],
     ["rayo", "¿Ha pasado algo?", "En la foto del mes, cada posición tiene «¿Ha pasado algo?»: metí o saqué dinero, compré, vendí o cobré un dividendo o intereses. Se apunta de verdad, con la fecha de la foto, y la foto lo cuenta al momento."],
     ["moneda", "Precio por participación", "Al apuntar una compra, una entrada o una venta, «+ Participaciones y precio»: con dos de los tres datos calculo el tercero."],
-    ["hucha", "Objetivo del tanque a mano", "En Ajustes › El patio, el objetivo del fondo de seguridad puede ser una cifra fija, por si tu gasto de ahora no es el normal."],
+    ["hucha", "Objetivo del tanque a mano", "En Ajustes › Dinero e impuestos › El patio, el objetivo del fondo de seguridad puede ser una cifra fija, por si tu gasto de ahora no es el normal."],
     ["hoja", "El patio", "En Patrimonio › Campo: el flujo de tu dinero del último mes (lo que entra, lo que gastas, lo que inviertes y adónde va lo que queda). Cada inversión es un árbol que crece con lo que vale; toca cualquier cosa para ver sus cifras."],
     ["billete", "El gasto del mes", "Un solo número al mes, para ver cuánto ahorras. Se apunta tocando «Gastos» en el campo. No es un control de gastos."],
-    ["deslizadores", "Ajustes › El patio", "Qué cuenta es tu fondo de seguridad y cuándo cambia de tamaño y de aspecto cada árbol."],
+    ["deslizadores", "Ajustes › Dinero e impuestos › El patio", "Qué cuenta es tu fondo de seguridad y cuándo cambia de tamaño y de aspecto cada árbol."],
     ["expandir", "Gráficos a pantalla completa", "Toca ⤢ en cualquier gráfico (o el minigráfico de Inicio). Arrastra para ver una foto, dos dedos para medir entre dos fechas y pellizca para acercar."],
     ["grafica", "Girar", "«Girar» lo pone en horizontal sin girar el móvil. Si quieres que gire solo al ponerlo de lado, actívalo en Ajustes › Tú."],
     ["capas", "Capas", "Vale, pusiste, del mercado, tus objetivos, tus logros y la proyección con «cuándo llegas». No es una previsión."],
@@ -11464,7 +11613,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     "4": { n: "En flor", f: "Gana entre un 30 y un 60 %" },
     "5": { n: "En plenitud", f: "Gana más de un 60 %" }
   };
-  /* ajustes del patio (en la app: Ajustes → El patio). Importes en céntimos; porcentajes enteros o con decimales */
+  /* ajustes del patio (en la app: Ajustes › Dinero e impuestos › El patio). Importes en céntimos; porcentajes enteros o con decimales */
   var AJ_DEF = { ben: [5, 15, 30, 60], per: [5, 15, 30, 50], tam: [150000, 600000, 1800000], tope: 0 };
   var AJ = JSON.parse(JSON.stringify(AJ_DEF));
   /* límites de los ajustes: porcentajes de beneficio hasta 1.000 %, de pérdida por debajo de 100 %, importes hasta 10 millones de euros */
@@ -11823,7 +11972,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
   function rs(a, b) { var x = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x27d4eb2d); return rng(((x ^ (x >>> 15)) >>> 0) || 1); }
   var ESC_T = 1;
   /* 2.9.2 · decisión de Joan (16 dic 2026): la altura es proporcional a lo que vale (el doble de euros, el doble de alto).
-     Techo: la altura máxima si está puesta en Ajustes › El patio; si no, el mayor valor de la historia.
+     Techo: la altura máxima si está puesta en Ajustes › Dinero e impuestos › El patio; si no, el mayor valor de la historia.
      El baremo (brote, arbusto, árbol, árbol grande) ya no cambia la altura: solo decide la forma de la planta.
      Las de menos del 8,6 % del techo se dibujan con la altura mínima (12 px), para que se puedan ver y tocar. */
   function fraccionAltura(v, vmax) {
@@ -12768,7 +12917,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
       /* las filas salen de las posiciones; si no cuadran con el total del mes (datos de prueba), una sola fila */
       return sum === d.abono ? rec.map(function (p) { return { k: p.n, v: eur(p.ap[N - 1]) }; }) : [{ k: "Aportaciones del mes", v: eur(d.abono) }]; })() : [{ k: "Este mes", v: "nada" }], nota: "Aportaciones del mes a tus inversiones." };
     if (hit.tipo === "agua") return { k: "Intereses del mes", t: eur(d.agua), filas: (d.intereses || []).map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Los dividendos se ven en la inversión que los paga." };
-    if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes → El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
+    if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes › Dinero e impuestos › El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
     if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: fijo ? "Objetivo (a mano)" : "Objetivo: " + MO + " meses de gasto", v: eur(obj) }].concat(E_.gastoMedio > 0 ? [{ k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses de gasto" }] : []).concat([{ k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }]) : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + (fijo ? eur(obj) : MO + " meses de gasto") + ", lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
     if (hit.tipo === "pozo") return { k: "Liquidez · dinero parado", t: eur(E_.parado), filas: [{ k: "Libre", v: eur(E_.parado - dep) }, { k: "Fondo de seguridad", v: eur(dep) }].concat(E_.cuentas.map(function (c) { return { k: c[0], v: eur(c[1]) }; })), nota: "Saldo de tu última foto." };
     if (hit.tipo === "rincon") return { k: "Aparte · no cuentan", t: "Práctica y candidatas", filas: E_.rincon.map(function (r) { return { k: r[0], v: r[1] }; }), nota: "Una candidata pasa a inversión con la primera aportación." };
@@ -12836,7 +12985,7 @@ ACC_EXTRA.cerrojo = function () { if (!window.crypto || !crypto.subtle) return a
     /* escala de altura: lo que vale cada altura */
     g.font = "600 8px 'Geist Mono', ui-monospace, monospace"; g.textAlign = "left";
     var ultimaY = 1e9;
-    /* 2.6.2: las líneas son los escalones del baremo (Ajustes › El patio) */
+    /* 2.6.2: las líneas son los escalones del baremo (Ajustes › Dinero e impuestos › El patio) */
     Hs.AJ.tam.map(function (v, i) { return [v, Hs.TAM[i].toUpperCase() + " HASTA"]; }).forEach(function (m) {
       var v = m[0], y = G - alto(v) * f * rA; if (ultimaY - y < 26 || y < 30) return; ultimaY = y;
       g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 0.8; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(izq - 4, y); g.lineTo(Wc - 6, y); g.stroke(); g.setLineDash([]);
@@ -13703,7 +13852,7 @@ function refrescarPreciosVivos(forzar) {
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(function () { refrescarPreciosVivos(); }, 400); });
 function textoPrecioMercado(x, mon) { return dinero(x.precio, x.m || mon, 2) + (x.f ? " del " + fechaCorta(x.f) : ""); }
 
-/* ---------- Ajustes › Precios de mercado ---------- */
+/* ---------- Ajustes › Dinero e impuestos › Precios de mercado ---------- */
 function hojaPuente(volver) {
   var c = Object.assign({ on: false, url: "", clave: "" }, S.settings.puente || {});
   var n = S.posiciones.filter(function (p) { return p.active && p.mercado && p.mercado.s; }).length;
@@ -13751,7 +13900,7 @@ function campoMercado(d) {
     '<div class="fila-mercado"><span class="txt"><strong>' + esc(m.n || m.s) + "</strong><small>" + esc([m.s, m.x, m.m].filter(Boolean).join(" · ")) + "</small></span>" +
       '<button type="button" class="btn" data-h="mercado">Cambiar</button><button type="button" class="btn" data-h="mercadoX" aria-label="Quitar el código de mercado">' + icono("cerrar", 16) + "</button></div>" :
     '<button type="button" class="btn ancho" data-h="mercado">' + icono("lupa", 16) + "Buscar por ISIN o ticker</button>";
-  var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Precios de mercado" :
+  var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Dinero e impuestos › Precios de mercado" :
     m && m.m && d.currency && m.m !== d.currency ? "Ojo: cotiza en " + esc(m.m) + " y esta posición está en " + esc(d.currency) + ". Elige otro mercado o cambia su moneda" :
     d.cuenta === "mano" ? "La foto del mes te propondrá su último precio" : "Su último precio, para que Yahoo lleve la cuenta (abajo eliges)";
   return '<div class="campo"><span>Precio de mercado</span>' + dentro + "<small>" + ayuda + "</small></div>";
@@ -13923,7 +14072,7 @@ function hojaCalendarioAportacion(pl) {
 var KEY_DONDE = "m1m0ney2.donde", DONDE_MIN = 30;
 function anotarDonde() {
   if (!S || !S.onboarded || !_dondeListo) return;
-  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, lab: ui.lab || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
+  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, lab: ui.lab || null, aj: ui.aj || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
 }
 var _dondeListo = false;
 /* Devuelve la altura a la que hay que dejar la pantalla, o null si toca empezar en Inicio. */
@@ -13933,7 +14082,7 @@ function recordarDonde() {
   if (!d || !(Date.now() - d.at >= 0 && Date.now() - d.at < DONDE_MIN * 60000)) return null;
   if (d.incog) INCOG.on = true; /* si las dejaste ocultas, siguen ocultas */
   if (["inicio", "patrimonio", "objetivos", "imagine", "ajustes"].indexOf(d.tab) < 0) return null;
-  ui.tab = d.tab; if (SUBS.some(function (x) { return x[0] === d.sub; })) ui.sub = d.sub;
+  ui.tab = d.tab; if (PAGINAS[d.sub]) ui.sub = d.sub; if (d.tab === "ajustes" && PAG_AJ[d.aj]) ui.aj = d.aj;
   if (["lista", "tablero", "cielo"].indexOf(d.subObj) >= 0) ui.subObj = d.subObj; if (d.lab) ui.lab = d.lab;
   return Number(d.y) || 0;
 }
@@ -15926,7 +16075,7 @@ function flujoMovimiento(kind, pre) {
   }
   function bajoCifra() {
     var mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
-    if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+    if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas");
     if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
     var fc = listo() && feeAplica() ? feeCent() : 0, sale = fc && feePagaAparte() && !M.feeDentro ? enBase + fc : enBase;
@@ -16244,7 +16393,7 @@ function flujoMovimiento(kind, pre) {
   function validar() {
     if (!listo()) { avisar(M.verbo === "movi" ? "Elige desde dónde y hacia dónde" : M.verbo === "entro" ? "Elige hacia dónde entró" : "Elige de dónde salió"); return false; }
     if (!aCent(M.buf || "0")) { M.campo = "imp"; refrescar(); avisar("Escribe el importe"); return false; }
-    var mon = monP(); if (mon !== base() && !cambioActual(S, mon)) { avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas"); return false; }
+    var mon = monP(); if (mon !== base() && !cambioActual(S, mon)) { avisar("Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas"); return false; }
     var d = M.desde && porId(S.posiciones, M.desde), h = M.hacia && porId(S.posiciones, M.hacia);
     if (M.verbo === "movi" && d && h && !!d.practica !== !!h.practica) { avisar("No se puede mover dinero entre una posición de práctica y una real"); return false; }
     return true;
@@ -16457,7 +16606,7 @@ var ACC = {
   apoSi: hojaAportacion, apoOk: aportacionHecha, apoOtra: function (id) { var d = datosAportacion(id); if (d) abrirAportacion(d, false); }, apoNo: aportacionNo,
   partidas: function () { asistentePartidas(); }, proximoTodo: hojaProximo,
   tab: function (x) { irA(x); }, rueda: function () { abrirRuedaFija(); },
-  sub: function (x) { ui.sub = x; ui.filtro = null; pintar(true); },
+  sub: function (x) { ACC_EXTRA.pagina(x); },
   agrupar: function (x) { ui.agrupar = x; ui.filtro = null; pintar(); },
   filtro: function (x) { ui.filtro = !x || ui.filtro === x ? null : x; pintar(); },
   hacienda: function () { ui.hacienda = !ui.hacienda; pintar(); },
@@ -16626,7 +16775,7 @@ function arrancar() {
     limpiarFotos();
     if (S.onboarded && revisarLogros(S).length) guardar();
     setTimeout(function () { refrescarPreciosVivos(true); }, 900);
-    if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes → Copia"); }, 1200);
+    if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes › Copias y datos › Copia"); }, 1200);
   };
   vigilarCerrojo(); vigilarHapticos(); montarToqueLargo();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */

@@ -1259,7 +1259,7 @@ function flujoMovimiento(kind, pre) {
   }
   function bajoCifra() {
     var mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
-    if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+    if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas");
     if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
     var fc = listo() && feeAplica() ? feeCent() : 0, sale = fc && feePagaAparte() && !M.feeDentro ? enBase + fc : enBase;
@@ -1577,7 +1577,7 @@ function flujoMovimiento(kind, pre) {
   function validar() {
     if (!listo()) { avisar(M.verbo === "movi" ? "Elige desde dónde y hacia dónde" : M.verbo === "entro" ? "Elige hacia dónde entró" : "Elige de dónde salió"); return false; }
     if (!aCent(M.buf || "0")) { M.campo = "imp"; refrescar(); avisar("Escribe el importe"); return false; }
-    var mon = monP(); if (mon !== base() && !cambioActual(S, mon)) { avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas"); return false; }
+    var mon = monP(); if (mon !== base() && !cambioActual(S, mon)) { avisar("Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas"); return false; }
     var d = M.desde && porId(S.posiciones, M.desde), h = M.hacia && porId(S.posiciones, M.hacia);
     if (M.verbo === "movi" && d && h && !!d.practica !== !!h.practica) { avisar("No se puede mover dinero entre una posición de práctica y una real"); return false; }
     return true;
@@ -1790,7 +1790,7 @@ var ACC = {
   apoSi: hojaAportacion, apoOk: aportacionHecha, apoOtra: function (id) { var d = datosAportacion(id); if (d) abrirAportacion(d, false); }, apoNo: aportacionNo,
   partidas: function () { asistentePartidas(); }, proximoTodo: hojaProximo,
   tab: function (x) { irA(x); }, rueda: function () { abrirRuedaFija(); },
-  sub: function (x) { ui.sub = x; ui.filtro = null; pintar(true); },
+  sub: function (x) { ACC_EXTRA.pagina(x); },
   agrupar: function (x) { ui.agrupar = x; ui.filtro = null; pintar(); },
   filtro: function (x) { ui.filtro = !x || ui.filtro === x ? null : x; pintar(); },
   hacienda: function () { ui.hacienda = !ui.hacienda; pintar(); },
@@ -1959,7 +1959,7 @@ function arrancar() {
     limpiarFotos();
     if (S.onboarded && revisarLogros(S).length) guardar();
     setTimeout(function () { refrescarPreciosVivos(true); }, 900);
-    if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes → Copia"); }, 1200);
+    if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes › Copias y datos › Copia"); }, 1200);
   };
   vigilarCerrojo(); vigilarHapticos(); montarToqueLargo();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */

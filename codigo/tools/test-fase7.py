@@ -4,7 +4,7 @@ Uso: servir /home/claude/site en :8765 y ejecutar  python3 tools/test-fase7.py""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.20.1"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.21.0"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det) if det else ""))
 async def toque(cdp, tipo, pts): await cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [{"x": x, "y": y} for x, y in pts]})
@@ -112,16 +112,16 @@ async def main():
         ok("13 · el «+» abre la rueda con 4 botones y Foto abre la foto; tirar y llevar a la derecha abre Moví; soltar sin moverse la deja fija", n4 == 4 and foto and movi == "Moví dinero" and fija == "fija", [n4, foto, movi, fija])
         await J("_rueda.cerrar(true); 0"); await pg.wait_for_timeout(250)
         # 14 · deslizar entre pestañas
-        await J("irA('patrimonio','resumen'); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)
+        await J("irA('patrimonio'); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)
         async def lado(x0, y0, dx):
             await toque(cdp, "touchStart", [(x0, y0)])
             for k in range(1, 17): await toque(cdp, "touchMove", [(x0 + dx * k / 16, y0 + (k % 2))]); await pg.wait_for_timeout(16)
             await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(450)
         await lado(300, 420, -0.4 * 393); a1 = await J("[ui.tab, ui.sub]")
-        await J("irA('patrimonio'); 0"); await pg.wait_for_timeout(250)
+        await J("irA('patrimonio','resumen'); 0"); await pg.wait_for_timeout(250)
         an = await J("(()=>{const r=document.querySelector('.anillo'); r.scrollIntoView({block:'center'}); const q=r.getBoundingClientRect(); return [q.left+q.width/2,q.top+q.height/2]})()"); await pg.wait_for_timeout(300)
         await lado(an[0] + 20, an[1], -0.45 * 393); a2 = await J("ui.tab")
-        ok("14 · deslizar un 40 % en Patrimonio lleva a Objetivos (sin tocar Resumen); sobre un gráfico no cambia", a1 == ["objetivos", "resumen"] and a2 == "patrimonio", [a1, a2])
+        ok("14 · deslizar un 40 % en Patrimonio lleva a Objetivos (desde la portada); sobre un gráfico no cambia", a1 == ["objetivos", "portada"] and a2 == "patrimonio", [a1, a2])
         # 16 · dianas y data-a
         await J("desplazador().scrollTop=0; 0")
         peq = []

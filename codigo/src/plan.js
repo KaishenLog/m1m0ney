@@ -64,7 +64,7 @@ function ajustarA100(obj, k, v) {
   return obj;
 }
 function hojaPlan(P) {
-  if (!S.familias.length) return abrirHoja("Planificador", vacio("planeta", "Primero, tus familias", "El planificador reparte entre las familias que tú defines: renta fija, variable, liquidez… Créalas en Ajustes → Familias y asigna cada tipo a una.", '<button type="button" class="btn prim" data-h="familias">Ir a Familias</button>'), { alAccion: function () { cerrarHoja(); hojaLista("familias"); } });
+  if (!S.familias.length) return abrirHoja("Planificador", vacio("planeta", "Primero, tus familias", "El planificador reparte entre las familias que tú defines: renta fija, variable, liquidez… Créalas en Ajustes › Mi estructura › Familias y asigna cada tipo a una.", '<button type="button" class="btn prim" data-h="familias">Ir a Familias</button>'), { alAccion: function () { cerrarHoja(); hojaLista("familias"); } });
   P = P || clone(S.planes[0] || planNuevo());
   S.familias.forEach(function (f) { if (P.objetivo[f.id] == null) P.objetivo[f.id] = 0; });
   var uc = ultimoCorte(S), res = planDelMes(S, P), total = totales(S, uc).val;

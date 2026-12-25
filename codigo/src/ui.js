@@ -3,7 +3,7 @@
    ========================================================================= */
 
 var S = null;                       /* el estado */
-var ui = { tab: "inicio", sub: "resumen", agrupar: "familia", filtro: null, hacienda: false, scroll: {} };
+var ui = { tab: "inicio", sub: "portada", agrupar: "familia", filtro: null, hacienda: false, scroll: {} };
 
 /* ---------- Utilidades de DOM ---------- */
 
@@ -377,8 +377,8 @@ function montarTirar() {
    por el otro lado; la foto de fondo no se mueve y la píldora de la barra se reparte entre las dos. */
 var ORDEN_TABS = ["inicio", "patrimonio", "objetivos", "imagine"], _gestoEje = null;
 function htmlVecina(tab) {
-  var antes = ui.tab, v; ui.tab = tab;
-  try { v = VISTAS[tab](); } finally { ui.tab = antes; }
+  var antes = ui.tab, v, subA = ui.sub; ui.tab = tab; if (tab === "patrimonio") ui.sub = "portada"; /* deslizando se llega a la portada */
+  try { v = VISTAS[tab](); } finally { ui.tab = antes; ui.sub = subA; }
   return '<div class="vec-in" style="transform:translate3d(0,' + (-(ui.scroll[tab] || 0)) + 'px,0)"><header class="cielo' + (v.cieloAlto ? " alto" : "") + '">' + v.cielo + '</header><main class="vec-vista">' + v.html + "</main></div>";
 }
 function montarDeslizarPestanas() {
@@ -388,7 +388,7 @@ function montarDeslizarPestanas() {
   var reducir = function () { return !!(S && S.settings.reducirMovimiento) || matchMedia("(prefers-reduced-motion: reduce)").matches; };
   var fuera = function (e, t) {
     if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta)) return true;
-    if (ORDEN_TABS.indexOf(ui.tab) < 0) return true;
+    if (ORDEN_TABS.indexOf(ui.tab) < 0 || paginaAbierta()) return true; /* dentro de una página, deslizar es volver */
     if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return true; /* los bordes son del sistema */
     if (e.target.closest(".chips, .cats-emoji, .emojis-rapidos, input, textarea, select, svg[role=img], .anillo, .tabbar, [data-desliza]")) return true;
     if (ui.tab === "objetivos" && (ui.editarTablero || ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true; /* con edición, no cambia de pestaña */
@@ -474,9 +474,9 @@ function montarDeslizarPestanas() {
 function montarVolverAjustes() {
   var app = desplazador(), x0 = null, y0 = 0, t0 = 0, horiz = null;
   app.addEventListener("touchstart", function (e) {
-    x0 = null; if (ui.tab !== "ajustes" || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
+    x0 = null; if (!puedeVolver() || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta) || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
     var t = e.touches[0]; if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return;
-    if (e.target.closest("input, textarea, select, input[type=range]")) return;
+    if (e.target.closest("input, textarea, select, .chips, svg[role=img], .anillo, .tabbar, [data-desliza]")) return;
     x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); horiz = null;
   }, { passive: true });
   app.addEventListener("touchmove", function (e) {
@@ -489,7 +489,7 @@ function montarVolverAjustes() {
     if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0, v = dx / Math.max(1, performance.now() - t0);
     var vale = horiz && (dx > window.innerWidth * 0.35 || v > 0.4); x0 = null;
     $("#vista").style.transform = ""; $("#cielo").style.transform = "";
-    if (vale) irA("inicio");
+    if (vale) volverPagina();
   }, { passive: true });
 }
 
@@ -587,11 +587,12 @@ function vigilarHapticos() {
   ponerHapticos();
 }
 function irA(tab, sub, op) {
-  var cambia = ui.tab !== tab, app = desplazador();
-  if (cambia) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
+  var cambia = ui.tab !== tab, app = desplazador(), subAntes = ui.sub;
+  if (tab === "patrimonio" && !sub) sub = "portada"; if (tab === "ajustes") ui.aj = null; /* 2.21 · tocar la pestaña lleva a su portada */
+  if (cambia && !paginaAbierta()) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
   ui.tab = tab; if (sub) ui.sub = sub;
   pintar(!(op && op.sinAnim));
-  if (cambia) app.scrollTop = ui.scroll[tab] || 0;
+  if (cambia && ui.tab === "patrimonio" && ui.sub !== "portada") app.scrollTop = 0; else if (cambia) app.scrollTop = ui.scroll[tab] || 0; else if (!sub || sub !== subAntes) app.scrollTop = 0;
 }
 
 /* ---------- Piezas reutilizables ---------- */
@@ -832,25 +833,25 @@ var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="
   '<g class="rc-planta"><path d="M28 39V24.5" stroke="#3fd07f" stroke-width="2" stroke-linecap="round"/>' +
   '<path d="M28 31.5c-6.4 0-10.2-3.6-10.4-9 5.6-.2 9.8 3 10.4 9z" fill="#5dffa0"/><path d="M28 27c.2-6.6 4.4-10.8 10.6-11-.1 6-4.2 10.6-10.6 11z" fill="#3fd07f"/>' +
   '<path d="M28 31.5c-3.2-1.6-6-4.6-7.6-7.8M28 27c2.4-2.4 4.8-5.4 6.6-8.4" fill="none" stroke="#0b5a33" stroke-width=".9" stroke-linecap="round" opacity=".7"/></g></svg>';
-var SUBS = [["resumen", "Resumen"], ["posiciones", "Posiciones"], ["movimientos", "Historial"], ["analisis", "Laboratorio"]]; /* 2.4 · 6.2: Ingresos pasa a ser un filtro de Movimientos */
 
 VISTAS.patrimonio = function () {
   /* 2.4 · 6.2 [A5, M11, M12, C4] */
   if (ui.sub === "ingresos") { ui.sub = "movimientos"; ui.libro.tipos = ["ing"]; }
   var uc = estadoAlDia(S), t = totales(S, uc), lat = uc ? impuestoLatente(S, uc) : { total: 0 };
   var neto = t.val - lat.total - (uc ? comisionSalida(S, uc) : 0), mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
-  var cielo = '<div class="k">Patrimonio · hoy</div>' +
-    '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(mostrado) + "</button>" + chipIncognito() +
-    (vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>") +
-    (vacia ? "" : lineaPrecios()) +
+  /* 2.21 · Portada con cuatro tarjetas; cada una abre su página (paginas.js). Con Patrimonio vacío, solo lo que toca hacer [6.8] */
+  var pag = vacia ? null : ui.sub === "portada" ? null : ui.sub;
+  var cifra = '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(mostrado) + "</button>";
+  var chipNeto = vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>";
+  if (pag) return {
+    cielo: cabeceraPagina("sub:portada", "Patrimonio", PAGINAS[pag].t, pag === "resumen" ? "" : frasePagina(pag, uc)) + (pag === "resumen" ? cifra + chipIncognito() + chipNeto : chipIncognito()),
+    html: ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[pag](),
+    plegable: true, despues: pag === "movimientos" ? montarLibro : pag === "analisis" ? montarLaboratorio : null
+  };
+  var cielo = '<div class="k">Patrimonio · hoy</div>' + cifra + chipIncognito() + chipNeto + (vacia ? "" : lineaPrecios()) +
     /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
     (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
-  /* Sin controles que aún no sirven: con Patrimonio vacío, ni chip ni segmentado [6.8] */
-  var html = vacia ? "" : '<div class="seg2 seg-pat" role="tablist">' + SUBS.map(function (x) {
-    return '<button type="button" role="tab" aria-selected="' + (ui.sub === x[0]) + '" class="' + (ui.sub === x[0] ? "on" : "") + '" data-a="sub:' + x[0] + '">' + x[1] + "</button>";
-  }).join("") + "</div>";
-  html += ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[vacia ? "resumen" : ui.sub]();
-  return { cielo: cielo, html: html, plegable: true, despues: vacia ? null : ui.sub === "movimientos" ? montarLibro : ui.sub === "analisis" ? montarLaboratorio : null };
+  return { cielo: cielo, html: vacia ? subResumen() : portadaPatrimonio(uc), plegable: true };
 };
 
 function subResumen() {
@@ -1181,35 +1182,49 @@ VISTAS.ajustes = function () {
   };
   var lugar = S.settings.fondo === "mias" ? "Tus fotos" : (LUGARES.filter(function (l) { return l[0] === S.settings.fondo; })[0] || LUGARES[0])[1];
   var conf = cerrojoConf();
-  var html = bloque("Tú", '<div class="panel lista">' +
+  var G = {};
+  G.tu = '<div class="panel lista">' +
     item("nombre", "corazon", "Cómo te llamo", S.settings.nombre ? esc(S.settings.nombre) : "") +
     item("fondo", "globo", "Fondo y hora", esc(lugar)) +
     item("texto", "etiqueta", "Tamaño del texto", textoConf()[1]) +
     inter("sonidoEntrada", "altavoz", "circulo", "Sonidos", S.settings.sonidoEntrada !== false) +
     inter("vibracion", "vibrar", "cuadrado", "Vibración", S.settings.vibracion !== false) +
     inter("movimiento", "pausa", "cuadrado", "Reducir animaciones", !!S.settings.reducirMovimiento) +
-    inter("girarSolo", "grafica", "cuadrado", "Girar el gráfico al poner el móvil de lado", !!S.settings.girarSolo) + "</div>");
-  html += bloque("Mi estructura", '<div class="panel lista">' +
+    inter("girarSolo", "grafica", "cuadrado", "Girar el gráfico al poner el móvil de lado", !!S.settings.girarSolo) + "</div>";
+  G.estructura = '<div class="panel lista">' +
     item("lista:familias", "capas", "Familias", '<span class="num">' + S.familias.length + "</span>") +
     item("lista:tipos", "etiqueta", "Tipos de inversión", '<span class="num">' + S.tipos.length + "</span>") +
     item("lista:proveedores", "edificio", "Proveedores", '<span class="num">' + S.proveedores.length + "</span>") +
     item("lista:fuentes", "billete", "Fuentes de ingreso", '<span class="num">' + S.fuentes.length + "</span>") +
-    item("plantillas", "repetir", "Aportaciones rápidas", '<span class="num">' + S.plantillas.length + "</span>") + "</div>");
-  html += bloque("Dinero e impuestos", '<div class="panel lista">' +
+    item("plantillas", "repetir", "Aportaciones rápidas", '<span class="num">' + S.plantillas.length + "</span>") + "</div>";
+  G.dinero = '<div class="panel lista">' +
     item("monedas", "moneda", "Monedas y cambio", esc(S.settings.monedas.join(" · "))) +
     item("perfiles", "escudo", "País y fiscalidad", esc(perfil.pais)) +
     item("parametros", "deslizadores", "Parámetros de análisis", "") +
     item("puente", "rayo", "Precios de mercado", S.settings.puente && S.settings.puente.on ? "Encendido" : "Apagado") +
-    item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>");
-  html += bloque("Copias y mudanza", '<div class="panel lista">' +
+    item("patioAjustes", "hoja", "El patio", (S.settings.patio && S.settings.patio.fondoId && porId(S.posiciones, S.settings.patio.fondoId)) ? esc(porId(S.posiciones, S.settings.patio.fondoId).name) : "Sin fondo") + "</div>";
+  G.copias = bloque("Copias y mudanza", '<div class="panel lista">' +
     item("copia", "copiaArriba", "Guardar o enviar copia", S.lastBackup ? fechaCorta(fechaLocal(S.lastBackup)) : "Nunca") +
     item("mudanza", "copiaDerecha", "Mudanza a otro móvil", "") +
     item("recibir", "descargar", "Recibir mudanza o copia", "") +
     item("recordatorio", "reloj", "Recordatorio mensual", S.settings.recordatorio ? "Día " + S.settings.recordatorio.dia + " · " + S.settings.recordatorio.hora : "No") + "</div>");
-  html += bloque("Seguridad", '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + inter("incogAhora", "ojo", "circulo", "Ocultar las cifras", INCOG.on) + "</div>");
-  html += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
-  html += bloque("Acerca de", '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>") +
+  G.seguridad = '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + inter("incogAhora", "ojo", "circulo", "Ocultar las cifras", INCOG.on) + "</div>";
+  G.copias += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
+  G.acerca = '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>" +
     '<p class="tiny" style="text-align:center">M1M0NEY ' + APP_VERSION + " · tus datos no salen de este móvil</p>";
+  if (ui.aj && G[ui.aj]) return { cielo: cabeceraPagina("aj:", "Ajustes", PAG_AJ[ui.aj].t, esc(PAG_AJ[ui.aj].x)), html: G[ui.aj] };
+  /* 2.21 · Portada: seis tarjetas; cada una dice qué hay y cómo está ahora */
+  var par = function (l) { return '<span class="pag-par">' + l.filter(Boolean).map(function (x) { return "<span>" + x + "</span>"; }).join("") + "</span>"; };
+  var vivo = {
+    tu: par([S.settings.nombre ? esc(S.settings.nombre) : "Sin nombre", esc(lugar), "Texto " + textoConf()[1].toLowerCase()]),
+    estructura: par([plural(S.familias.length, "familia", "familias"), plural(S.tipos.length, "tipo", "tipos"), plural(S.proveedores.length, "proveedor", "proveedores")]),
+    dinero: par([esc(S.settings.monedas.join(" · ")), esc(perfil.pais), "Precios " + (S.settings.puente && S.settings.puente.on ? "encendidos" : "apagados")]),
+    copias: par([S.lastBackup ? "Última copia, " + fechaCorta(fechaLocal(S.lastBackup)) : "Aún sin copia", S.settings.recordatorio ? "Aviso el día " + S.settings.recordatorio.dia : "Sin recordatorio"]),
+    seguridad: par([conf ? (conf.bio ? "PIN y Face ID" : "Con PIN") : "Sin cerrojo", INCOG.on ? "Cifras ocultas" : "Cifras a la vista"]),
+    acerca: par(["Versión " + APP_VERSION, hayNovedades() ? "Hay novedades" : ""])
+  };
+  var html = '<div class="pag-portada">' + Object.keys(PAG_AJ).map(function (k) {
+    return tarjetaPagina("aj:" + k, k === "acerca" ? Object.assign({ punto: hayNovedades() }, PAG_AJ[k]) : PAG_AJ[k], vivo[k]); }).join("") + "</div>";
   return { cielo: '<button type="button" class="volver-inicio" data-a="tab:inicio">' + icono("atras", 18) + 'Inicio</button><div class="k">Ajustes</div><div class="cielo-titulo">Tu app, a tu manera</div>', html: html };
 };
 ACC_EXTRA.queEsAjustes = function () {

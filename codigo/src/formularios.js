@@ -724,7 +724,7 @@ function hojaMovimiento(kind, m, pre) {
       }
       var rate = cambioActual(S, mon);
       var conv = form.querySelector("#conv");
-      if (conv) conv.textContent = rate ? "= " + eur(aBase(aCent(f.amount), rate), 2) + " al cambio " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas";
+      if (conv) conv.textContent = rate ? "= " + eur(aBase(aCent(f.amount), rate), 2) + " al cambio " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas";
       var g = form.querySelector('[name="gain"]');
       if (g && (e.target.name === "amount" || e.target.name === "units" || e.target.name === "unitsSrc" || e.target.name === "fee")) {
         var imp = aBase(aCent(f.amount), rate || 1);
@@ -737,7 +737,7 @@ function hojaMovimiento(kind, m, pre) {
     },
     alEnviar: function (f, form) {
       var rate = cambioActual(S, mon);
-      if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
+      if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas");
       var nat = aCent(f.amount);
       if (!nat) { return avisarCampo("amount", String(f.amount || "").trim() ? "No entiendo ese importe. Escríbelo así: 1.808,50" : "Escribe el importe"); }
       var x = Object.assign(d, { kind: d.kind, posId: f.posId, counterId: etiquetas[d.kind] ? (f.counterId || null) : null, amount: aBase(nat, rate || 1),
@@ -807,7 +807,7 @@ function recordarTraspaso(pos, v) { var t = tipoDe(S, pos); if (t) t.traspaso = 
 /* Explica de dónde sale la estimación, en una frase. */
 function notaEstimacion(est) {
   if (!est || !est.regla) return "Estimación.";
-  if (est.regla.clase === "fijo") return "Estimado al " + numTexto(est.regla.pct || 0) + " % de lo rescatado: un rescate del plan suma a tu nómina y paga a tu tipo marginal (ajústalo en Ajustes → País y fiscalidad).";
+  if (est.regla.clase === "fijo") return "Estimado al " + numTexto(est.regla.pct || 0) + " % de lo rescatado: un rescate del plan suma a tu nómina y paga a tu tipo marginal (ajústalo en Ajustes › Dinero e impuestos › País y fiscalidad).";
   if (est.regla.clase === "tramos") return "Hacienda aplica los tramos al total del año" + (est.otros || est.rcm ? ": ya llevas " + [est.otros ? eurS(est.otros) + " de ventas" : "", est.rcm ? eur(est.rcm) + " de dividendos e intereses" : ""].filter(Boolean).join(" y ") : "") +
     (est.pendientes ? " y " + eur(est.pendientes) + " de pérdidas de años anteriores por compensar" : "") + ".";
   return "Estimado con la regla «" + esc(est.regla.nombre) + "».";

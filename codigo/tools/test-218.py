@@ -66,7 +66,7 @@ async def main():
         # 11 · precios
         pr = {"v": 76.0}
         c, pg, errs = await abrir(b, con_yahoo(datos()), precio=pr); J = pg.evaluate
-        await J("irA('patrimonio','resumen')"); await paso(300)
+        await J("irA('patrimonio')"); await paso(300)
         t = await J("document.querySelector('.precios-linea')?.innerText")
         ok("16 · dice de cuándo son los precios", t and "Actualizar precios" in t and "Yahoo, ahora mismo" in t, t)
         await pg.clock.run_for(5 * 60000); await J("pintar()"); t = await J("document.querySelector('.precios-linea').innerText")
@@ -78,7 +78,7 @@ async def main():
         pr["v"] = None; await pg.click(".precios-btn"); await pg.wait_for_timeout(300); await paso(200)
         ok("19 · sin conexión, lo dice y no mueve nada", "no ha contestado" in await J("document.querySelector('#aviso').innerText") and v1 == await J("totales(S,estadoAlDia(S)).val"))
         ok("20 · solo viaja el código", all("s=IWDA.AS" in x and "76" not in x for x in pg.pedidos), pg.pedidos[-1])
-        # 2.20.1 · el botón también en Inicio
+        # 2.21.0 · el botón también en Inicio
         pr["v"] = 78.0; await J("irA('inicio')"); await paso(1500); await pg.screenshot(path=SHOT + "6-inicio-precios.png")
         r = await J("(()=>{const b=document.querySelector('.ini-cifra .precios-btn').getBoundingClientRect();return [b.height>=44,b.right<=innerWidth,document.querySelectorAll('.precios-btn').length,document.documentElement.scrollWidth<=innerWidth]})()"); ok("23 · en Inicio, bajo la cifra: 44 px o más y dentro de la pantalla", r == [True, True, 1, True], r)
         inv0 = await J("totales(S,estadoAlDia(S)).inv"); await pg.click(".precios-btn"); await pg.wait_for_timeout(300); await paso(2500); v2 = await J("totales(S,estadoAlDia(S)).val"); cif = await J("document.querySelector('#cifra').innerText.replace(/[^0-9]/g,'')")

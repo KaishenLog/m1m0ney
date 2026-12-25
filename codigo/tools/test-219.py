@@ -82,8 +82,8 @@ async def main():
         for w, h in [(375, 667), (390, 844)]:
             c, pg, errs = await abrir(b, datos(texto="enorme"), w, h); J = pg.evaluate
             malos = []
-            for v in ["irA('inicio')", "irA('patrimonio','resumen')", "irA('patrimonio','posiciones')", "irA('patrimonio','movimientos')", "irA('patrimonio','analisis')", "irA('objetivos')", "irA('imagine')", "irA('ajustes')", "hojaPosicion(null)", "hojaVerPos('p-msci')", "hojaMovimiento('buy')", "hojaSale()", "hojaCamino()", "hojaPreguntale()", "hojaRecordatorio()", "cerrarHoja();flujoMovimiento('in')", "cerrarFlujo();flujoCorte()"]:
-                await J(v); await pg.clock.run_for(700); await pg.wait_for_timeout(150)
+            for v in ["irA('inicio')", "irA('patrimonio')", "irA('patrimonio','resumen')", "irA('patrimonio','posiciones')", "irA('patrimonio','movimientos')", "irA('patrimonio','analisis')", "irA('objetivos')", "irA('imagine')", "irA('ajustes')", "ACC_EXTRA.aj('tu')", "ACC_EXTRA.aj('copias')", "hojaPosicion(null)", "hojaVerPos('p-msci')", "hojaMovimiento('buy')", "hojaSale()", "hojaCamino()", "hojaPreguntale()", "hojaRecordatorio()", "cerrarHoja();flujoMovimiento('in')", "cerrarFlujo();flujoCorte()"]:
+                await J(v); await pg.clock.run_for(700); await pg.wait_for_timeout(600)
                 r = await J("(()=>{const cont=[document.querySelector('#flujo'),document.querySelector('#hoja'),document.querySelector('#app')].find(x=>x&&!x.hidden);const out=[];if(cont.scrollWidth>cont.clientWidth+1)out.push('ancho '+cont.scrollWidth+'/'+cont.clientWidth);cont.querySelectorAll('button,b,strong,.num').forEach(x=>{const r=x.getBoundingClientRect();if(r.width&&r.right>innerWidth+2&&!x.closest('.scroll,.ap-chips,.fm-chips,.tablero,.chips,svg,.pm-linea,[aria-hidden]'))out.push((x.innerText||'').slice(0,20)+' '+Math.round(r.right))});return out.slice(0,4)})()")
                 if r: malos.append((v, r))
                 if w == 375: await pg.screenshot(path=SHOT + "g-%s.png" % "".join(x for x in v if x.isalnum())[:26])

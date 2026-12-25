@@ -60,7 +60,7 @@ function refrescarPreciosVivos(forzar) {
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(function () { refrescarPreciosVivos(); }, 400); });
 function textoPrecioMercado(x, mon) { return dinero(x.precio, x.m || mon, 2) + (x.f ? " del " + fechaCorta(x.f) : ""); }
 
-/* ---------- Ajustes › Precios de mercado ---------- */
+/* ---------- Ajustes › Dinero e impuestos › Precios de mercado ---------- */
 function hojaPuente(volver) {
   var c = Object.assign({ on: false, url: "", clave: "" }, S.settings.puente || {});
   var n = S.posiciones.filter(function (p) { return p.active && p.mercado && p.mercado.s; }).length;
@@ -108,7 +108,7 @@ function campoMercado(d) {
     '<div class="fila-mercado"><span class="txt"><strong>' + esc(m.n || m.s) + "</strong><small>" + esc([m.s, m.x, m.m].filter(Boolean).join(" · ")) + "</small></span>" +
       '<button type="button" class="btn" data-h="mercado">Cambiar</button><button type="button" class="btn" data-h="mercadoX" aria-label="Quitar el código de mercado">' + icono("cerrar", 16) + "</button></div>" :
     '<button type="button" class="btn ancho" data-h="mercado">' + icono("lupa", 16) + "Buscar por ISIN o ticker</button>";
-  var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Precios de mercado" :
+  var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Dinero e impuestos › Precios de mercado" :
     m && m.m && d.currency && m.m !== d.currency ? "Ojo: cotiza en " + esc(m.m) + " y esta posición está en " + esc(d.currency) + ". Elige otro mercado o cambia su moneda" :
     d.cuenta === "mano" ? "La foto del mes te propondrá su último precio" : "Su último precio, para que Yahoo lleve la cuenta (abajo eliges)";
   return '<div class="campo"><span>Precio de mercado</span>' + dentro + "<small>" + ayuda + "</small></div>";

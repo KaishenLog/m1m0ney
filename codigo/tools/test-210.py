@@ -21,7 +21,7 @@ BUSCAR = {"IE00B4L5Y983": [{"s": "IWDA.L", "n": "iShares Core MSCI World", "x": 
 async def nueva(b, puente=None, caido=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.1"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"
     if puente: d["settings"]["puente"] = puente
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}")
     pedidas = []
@@ -56,7 +56,7 @@ async def main():
         ok("1 · apagado de serie: al abrir la foto no se llama a nada", len(ped) == 0 and not await J("!!S.settings.puente&&S.settings.puente.on"), ped)
         r = await J("document.getElementById('pantalla').textContent")
         ok("2 · apagado, la foto es la de siempre (sin precio propuesto)", "42.799" not in r, r)
-        await J("cerrarFlujo(); irA('ajustes'); 0"); await pg.wait_for_timeout(500)
+        await J("cerrarFlujo(); irA('ajustes'); ACC_EXTRA.aj('dinero'); 0"); await pg.wait_for_timeout(500)
         r = await J("[...document.querySelectorAll('[data-a=puente]')].map(x=>x.innerText.replace(/\\s+/g,' '))")
         ok("3 · Ajustes › Dinero e impuestos tiene «Precios de mercado · Apagado»", r and "Precios de mercado" in r[0] and "Apagado" in r[0], r)
         await pg.click('[data-a="puente"]'); await pg.wait_for_timeout(500)

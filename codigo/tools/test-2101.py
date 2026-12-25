@@ -21,7 +21,7 @@ CONF = {"on": True, "url": PUENTE, "clave": ""}
 async def nueva(b, puente=CONF, prep=None):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.1"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107
@@ -60,7 +60,7 @@ async def main():
         ok("2 · su valor de hoy = participaciones × último precio, con todos los decimales (493,3107 × 80,12345)", e["val"] == VAL_AUTO and e["up"] == 8012.345 and e["prov"], e)
         ok("3 · el resto del patrimonio no se mueve y lo aportado tampoco", e["tv"] - foto["tv"] == VAL_AUTO - foto["msci"]["val"] and e["ti"] == foto["ti"], [e["tv"], foto["tv"], e["ti"], foto["ti"]])
         ok("4 · la foto guardada no cambia (el pasado no se mueve)", foto["msci"]["val"] == 3661964, foto["msci"])
-        await J("irA('patrimonio'); 0"); await pg.wait_for_timeout(700)
+        await J("irA('patrimonio','posiciones'); 0"); await pg.wait_for_timeout(700)
         filas = await J("Object.fromEntries([...document.querySelectorAll('.fila[data-a^=verPos]')].map(f=>[f.dataset.a.slice(7),(f.querySelector('.cuenta-fila')||{}).innerText||null]))")
         ok("5 · en Patrimonio, la fila con cifras mezcladas dice «Revisa: punto de partida»", filas.get("p-msci") == "Revisa: punto de partida", filas)
         ok("6 · las demás inversiones dicen «A mano · 31 oct»; las cuentas (dinero parado), nada", filas.get("p-pp") == "A mano · 31 oct" and filas.get("p-nom") is None, filas)

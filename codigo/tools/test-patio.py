@@ -12,7 +12,7 @@ def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond
 async def nueva(b, demo=DEMO, hoy_visto=True, reducir=False, cerrojo=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, reduced_motion="reduce" if reducir else "no-preference")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.20.1"
+    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.21.0"
     ini = "if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");"
     if hoy_visto: ini += "localStorage.setItem('m1m0ney2.ultimaApertura', '" + FECHA[:10] + "');"
     ini += "}"
@@ -61,7 +61,7 @@ async def main():
         c, pg, errs = await nueva(b); J = pg.evaluate
         await pg.wait_for_timeout(800)
         ok("7 · un día ya visto no hay entrada larga", not await J("!!document.getElementById('patio')"))
-        await J("irA('patrimonio','resumen'); 0"); await pg.wait_for_timeout(500)
+        await J("irA('patrimonio'); 0"); await pg.wait_for_timeout(500)
         await pg.click('[data-a="campo"]'); await pg.wait_for_timeout(2600)
         r = await J("[!!document.getElementById('patio'), PATIO&&PATIO.op.corta, PATIO&&PATIO.fase]")
         ok("8 · Patrimonio › Campo abre la versión corta (1,8 s) y queda en reposo", r[0] and r[1] and r[2] == "fin", r)

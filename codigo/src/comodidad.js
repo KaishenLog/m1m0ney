@@ -37,7 +37,7 @@ function hojaCalendarioAportacion(pl) {
 var KEY_DONDE = "m1m0ney2.donde", DONDE_MIN = 30;
 function anotarDonde() {
   if (!S || !S.onboarded || !_dondeListo) return;
-  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, lab: ui.lab || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
+  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, lab: ui.lab || null, aj: ui.aj || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
 }
 var _dondeListo = false;
 /* Devuelve la altura a la que hay que dejar la pantalla, o null si toca empezar en Inicio. */
@@ -47,7 +47,7 @@ function recordarDonde() {
   if (!d || !(Date.now() - d.at >= 0 && Date.now() - d.at < DONDE_MIN * 60000)) return null;
   if (d.incog) INCOG.on = true; /* si las dejaste ocultas, siguen ocultas */
   if (["inicio", "patrimonio", "objetivos", "imagine", "ajustes"].indexOf(d.tab) < 0) return null;
-  ui.tab = d.tab; if (SUBS.some(function (x) { return x[0] === d.sub; })) ui.sub = d.sub;
+  ui.tab = d.tab; if (PAGINAS[d.sub]) ui.sub = d.sub; if (d.tab === "ajustes" && PAG_AJ[d.aj]) ui.aj = d.aj;
   if (["lista", "tablero", "cielo"].indexOf(d.subObj) >= 0) ui.subObj = d.subObj; if (d.lab) ui.lab = d.lab;
   return Number(d.y) || 0;
 }

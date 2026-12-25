@@ -159,7 +159,7 @@
     "4": { n: "En flor", f: "Gana entre un 30 y un 60 %" },
     "5": { n: "En plenitud", f: "Gana más de un 60 %" }
   };
-  /* ajustes del patio (en la app: Ajustes → El patio). Importes en céntimos; porcentajes enteros o con decimales */
+  /* ajustes del patio (en la app: Ajustes › Dinero e impuestos › El patio). Importes en céntimos; porcentajes enteros o con decimales */
   var AJ_DEF = { ben: [5, 15, 30, 60], per: [5, 15, 30, 50], tam: [150000, 600000, 1800000], tope: 0 };
   var AJ = JSON.parse(JSON.stringify(AJ_DEF));
   /* límites de los ajustes: porcentajes de beneficio hasta 1.000 %, de pérdida por debajo de 100 %, importes hasta 10 millones de euros */
@@ -518,7 +518,7 @@
   function rs(a, b) { var x = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x27d4eb2d); return rng(((x ^ (x >>> 15)) >>> 0) || 1); }
   var ESC_T = 1;
   /* 2.9.2 · decisión de Joan (16 dic 2026): la altura es proporcional a lo que vale (el doble de euros, el doble de alto).
-     Techo: la altura máxima si está puesta en Ajustes › El patio; si no, el mayor valor de la historia.
+     Techo: la altura máxima si está puesta en Ajustes › Dinero e impuestos › El patio; si no, el mayor valor de la historia.
      El baremo (brote, arbusto, árbol, árbol grande) ya no cambia la altura: solo decide la forma de la planta.
      Las de menos del 8,6 % del techo se dibujan con la altura mínima (12 px), para que se puedan ver y tocar. */
   function fraccionAltura(v, vmax) {
@@ -1463,7 +1463,7 @@
       /* las filas salen de las posiciones; si no cuadran con el total del mes (datos de prueba), una sola fila */
       return sum === d.abono ? rec.map(function (p) { return { k: p.n, v: eur(p.ap[N - 1]) }; }) : [{ k: "Aportaciones del mes", v: eur(d.abono) }]; })() : [{ k: "Este mes", v: "nada" }], nota: "Aportaciones del mes a tus inversiones." };
     if (hit.tipo === "agua") return { k: "Intereses del mes", t: eur(d.agua), filas: (d.intereses || []).map(function (i) { return { k: i[0], v: eur(i[1]) }; }), nota: "Los dividendos se ven en la inversión que los paga." };
-    if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes → El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
+    if (hit.tipo === "deposito" && E_.sinFondo) return { k: "Fondo de seguridad", t: "Sin elegir", filas: [{ k: "Liquidez", v: eur(E_.parado) }], nota: "Elige en Ajustes › Dinero e impuestos › El patio qué cuenta es tu fondo de seguridad. Mientras tanto, lo que sobra va al lago." };
     if (hit.tipo === "deposito") return { k: "Fondo de seguridad · " + M.c, t: eur(dep), filas: (conObj ? [{ k: fijo ? "Objetivo (a mano)" : "Objetivo: " + MO + " meses de gasto", v: eur(obj) }].concat(E_.gastoMedio > 0 ? [{ k: "Cubre", v: (dep / E_.gastoMedio).toFixed(1).replace(".", ",") + " meses de gasto" }] : []).concat([{ k: "Falta", v: dep >= obj ? "lleno" : eur(obj - dep) }]) : [{ k: "Objetivo", v: "apunta tu gasto" }]).concat([ { k: "Este mes", v: k === N - 1 ? (lleno ? "+0,00 €" : "+" + eur(Math.max(0, d.pozo))) : "+" + eur(dep - (k > 0 ? E_.deposito[k - 1] : dep)) }]), nota: conObj ? "El ahorro del mes va aquí antes que a nada. Al llegar a " + (fijo ? eur(obj) : MO + " meses de gasto") + ", lo que sobra pasa a la liquidez libre." : "Cuando apuntes tu gasto del mes, aquí verás cuántos meses cubre y cuánto falta." };
     if (hit.tipo === "pozo") return { k: "Liquidez · dinero parado", t: eur(E_.parado), filas: [{ k: "Libre", v: eur(E_.parado - dep) }, { k: "Fondo de seguridad", v: eur(dep) }].concat(E_.cuentas.map(function (c) { return { k: c[0], v: eur(c[1]) }; })), nota: "Saldo de tu última foto." };
     if (hit.tipo === "rincon") return { k: "Aparte · no cuentan", t: "Práctica y candidatas", filas: E_.rincon.map(function (r) { return { k: r[0], v: r[1] }; }), nota: "Una candidata pasa a inversión con la primera aportación." };
@@ -1531,7 +1531,7 @@
     /* escala de altura: lo que vale cada altura */
     g.font = "600 8px 'Geist Mono', ui-monospace, monospace"; g.textAlign = "left";
     var ultimaY = 1e9;
-    /* 2.6.2: las líneas son los escalones del baremo (Ajustes › El patio) */
+    /* 2.6.2: las líneas son los escalones del baremo (Ajustes › Dinero e impuestos › El patio) */
     Hs.AJ.tam.map(function (v, i) { return [v, Hs.TAM[i].toUpperCase() + " HASTA"]; }).forEach(function (m) {
       var v = m[0], y = G - alto(v) * f * rA; if (ultimaY - y < 26 || y < 30) return; ultimaY = y;
       g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 0.8; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(izq - 4, y); g.lineTo(Wc - 6, y); g.stroke(); g.setLineDash([]);

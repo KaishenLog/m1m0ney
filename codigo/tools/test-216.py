@@ -8,7 +8,7 @@ SHOT = "/home/claude/rev/f216/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:300] if det != "" else ""))
 def datos():
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.1"; d["settings"]["gastoMensual"] = None
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"; d["settings"]["gastoMensual"] = None
     return d
 HOJA = "(()=>{const h=document.querySelector('#hoja');return h&&!h.hidden&&h.classList.contains('on')?h.innerText.replace(/[\\u202f\\xa0]/g,' '):null})()"
 async def main():
