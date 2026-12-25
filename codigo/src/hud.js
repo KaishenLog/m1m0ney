@@ -1337,7 +1337,12 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["capas", "Patrimonio y Ajustes, por tarjetas", "Cada tarjeta explica qué hay dentro y enseña lo principal. Tócala para entrar; vuelves con «‹» o deslizando a la derecha. Tocar la pestaña te lleva siempre a la portada."],
+  var n = [["patrimonio", "La arena", "Miles de granos dibujan tu dinero, con el color de cada familia. La misma arena cambia de forma al pasar de una pantalla a otra. Se calma sola y se para a los 20 segundos."],
+    ["mas", "Dime, en el «+»", "Escribe o dicta «Metí 200 en MSCI ayer» y te lo dejo relleno para que lo repases. También contesta preguntas y guarda ideas. Todo dentro del móvil. La rueda de siempre sigue tirando hacia abajo."],
+    ["check", "Ponme al día", "Lo que te espera, una cosa por pantalla. El collar del «+» tiene un tramo por cada una y se cierra en verde cuando no queda nada."],
+    ["objetivos", "Objetivos, en cuatro tarjetas", "Con dinero (un tarro que se llena), De vida (paso a paso, con un botón «Hecho»), Tu cielo y Tablero."],
+    ["imagine", "Imagine, en cuatro tarjetas", "La balanza de «¿Y si…?», la máquina del tiempo, tus meses de vida y tus ideas."],
+    ["capas", "Patrimonio y Ajustes, por tarjetas", "Cada tarjeta explica qué hay dentro y enseña lo principal. Tócala para entrar; vuelves con «‹» o deslizando a la derecha. Tocar la pestaña te lleva siempre a la portada."],
     ["editar", "Dibujar, con el lápiz", "En el gráfico a pantalla completa, el lápiz abre un abanico con las 8 herramientas. Mantenlo pulsado para usar la última. El dibujo elegido lleva su píldora de colores, texto y borrar."],
     ["grafica", "Cruzar gráficos", "Comparar › Cruzar: 2 o 3 series en las mismas fechas. Enlazados, superpuestas o sus cifras, listas para copiar. Tus tendencias se miden sobre el rendimiento, para que se puedan comparar."],
     ["capas", "Serie y capas, juntas", "En el cajón del borde derecho. Y la tabla sube deslizando hacia arriba."],

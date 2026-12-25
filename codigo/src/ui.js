@@ -377,8 +377,8 @@ function montarTirar() {
    por el otro lado; la foto de fondo no se mueve y la píldora de la barra se reparte entre las dos. */
 var ORDEN_TABS = ["inicio", "patrimonio", "objetivos", "imagine"], _gestoEje = null;
 function htmlVecina(tab) {
-  var antes = ui.tab, v, subA = ui.sub; ui.tab = tab; if (tab === "patrimonio") ui.sub = "portada"; /* deslizando se llega a la portada */
-  try { v = VISTAS[tab](); } finally { ui.tab = antes; ui.sub = subA; }
+  var antes = ui.tab, v, subA = ui.sub; ui.tab = tab; var oA = ui.subObj, iA = ui.subIm; if (tab === "patrimonio") ui.sub = "portada"; if (tab === "objetivos") ui.subObj = "portada"; if (tab === "imagine") ui.subIm = "portada"; /* deslizando se llega a la portada */
+  try { v = VISTAS[tab](); } finally { ui.tab = antes; ui.sub = subA; ui.subObj = oA; ui.subIm = iA; }
   return '<div class="vec-in" style="transform:translate3d(0,' + (-(ui.scroll[tab] || 0)) + 'px,0)"><header class="cielo' + (v.cieloAlto ? " alto" : "") + '">' + v.cielo + '</header><main class="vec-vista">' + v.html + "</main></div>";
 }
 function montarDeslizarPestanas() {
@@ -394,7 +394,7 @@ function montarDeslizarPestanas() {
     if (ui.tab === "objetivos" && (ui.editarTablero || ui.herr === "dibujar" || document.querySelector("#tablero .item.cogido"))) return true; /* con edición, no cambia de pestaña */
     return false;
   };
-  var capas = function () { return [$("#cielo"), $("#vista")]; };
+  var capas = function () { return [$("#cielo"), $("#vista"), ARENA.capa()].filter(Boolean); };
   var mover = function (off, conTrans) {
     var W = window.innerWidth, tr = conTrans ? "transform var(--m-pestana) " + conTrans : "none";
     capas().forEach(function (el) { el.style.transition = tr; el.style.transform = off ? "translate3d(" + off + "px,0,0)" : ""; });
@@ -460,7 +460,7 @@ function montarDeslizarPestanas() {
     }
     if (vale) {
       mover(d.dir > 0 ? -W : W, "var(--c-salida)");
-      setTimeout(function () { g = null; irA(d.vecino, null, { sinAnim: true }); limpiar(); }, 290);
+      setTimeout(function () { g = null; ARENA.deslizada(d.dir > 0 ? -W : W); irA(d.vecino, null, { sinAnim: true }); limpiar(); }, 290);
     } else {
       mover(0, "var(--c-muelle)");
       setTimeout(function () { g = null; limpiar(); }, 290);
@@ -476,6 +476,7 @@ function montarVolverAjustes() {
   app.addEventListener("touchstart", function (e) {
     x0 = null; if (!puedeVolver() || $("#cine") || $("#cerrojo") || $("#visor") || $("#puerta") || (_rueda && _rueda.st.abierta) || e.touches.length !== 1 || !$("#hoja").hidden || !$("#flujo").hidden) return;
     var t = e.touches[0]; if (t.clientX < 20 || t.clientX > window.innerWidth - 20) return;
+    if (ui.tab === "objetivos" && ui.subObj === "tablero" && (ui.editarTablero || e.target.closest(".item"))) return;
     if (e.target.closest("input, textarea, select, .chips, svg[role=img], .anillo, .tabbar, [data-desliza]")) return;
     x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); horiz = null;
   }, { passive: true });
@@ -508,7 +509,7 @@ function pintar(animar) {
   aplicarTema();
   var abierta = _rueda && _rueda.st.abierta;
   $("#tabbar").innerHTML = BARRA.map(function (id) {
-    if (id === "+") return '<button type="button" class="mas' + (abierta ? " abierto" : "") + '" data-a="rueda" aria-haspopup="menu" aria-expanded="' + !!abierta + '" aria-label="' + (abierta ? "Cerrar" : "Apuntar") + '"><span class="mas-c">' + icono("mas", 26) + "</span></button>";
+    if (id === "+") return '<button type="button" class="mas' + (abierta ? " abierto" : "") + '" data-a="dime" aria-haspopup="dialog" aria-expanded="' + !!abierta + '" aria-label="' + (abierta ? "Cerrar" : "Apuntar") + '"><span class="mas-c">' + icono("mas", 26) + "</span></button>";
     var t = TABS.filter(function (x) { return x.id === id; })[0];
     return '<button type="button" data-a="tab:' + t.id + '" class="' + (ui.tab === t.id ? "on" : "") + '"' +
       (ui.tab === t.id ? ' aria-current="page"' : "") + ">" + icono(t.ic, 26) + "<span>" + t.nombre + "</span></button>";
@@ -531,6 +532,7 @@ function pintar(animar) {
   if (animar) { main.classList.remove("entra"); void main.offsetWidth; main.classList.add("entra"); }
   if (v.despues) v.despues();
   cargarMiniaturas(main);
+  ARENA.pintar(); botonArena();
 }
 
 /* Tacto: vibración real en Android. En iPhone no hay API: el único pulso es el de un interruptor nativo.
@@ -586,11 +588,17 @@ function vigilarHapticos() {
     .observe(document.body, { childList: true, subtree: true });
   ponerHapticos();
 }
+/* C13 · Al tocar una pestaña, la pastilla se desliza hasta ella, igual que con el dedo */
+function pastillaViaja(de, a) {
+  var bar = $("#tabbar"), q = function (t) { var b = bar.querySelector('[data-a="tab:' + t + '"]'); return b && { l: b.offsetLeft, t: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; }, x = q(de), y = q(a); if (!x || !y || quieto()) return;
+  setTimeout(function () { var p = document.createElement("i"); p.className = "pildora-movil"; p.style.cssText = "left:" + x.l + "px;top:" + x.t + "px;width:" + x.w + "px;height:" + x.h + "px"; bar.insertBefore(p, bar.firstChild); bar.classList.add("desliza"); void p.offsetWidth; p.style.transition = "transform .5s var(--c-muelle)"; p.style.transform = "translate3d(" + (y.l - x.l) + "px,0,0)"; setTimeout(function () { if (!p.isConnected) return; p.remove(); bar.classList.remove("desliza"); }, 470); }, 0);
+}
 function irA(tab, sub, op) {
-  var cambia = ui.tab !== tab, app = desplazador(), subAntes = ui.sub;
-  if (tab === "patrimonio" && !sub) sub = "portada"; if (tab === "ajustes") ui.aj = null; /* 2.21 · tocar la pestaña lleva a su portada */
+  var antesTab = ui.tab, cambia = ui.tab !== tab, app = desplazador(), subAntes = ui.sub;
+  if (tab === "patrimonio" && !sub) sub = "portada"; if (tab === "objetivos" && !(op && op.dentro)) ui.subObj = "portada"; if (tab === "imagine") ui.subIm = "portada"; if (tab === "ajustes") ui.aj = null; /* 2.21 · tocar la pestaña lleva a su portada */
   if (cambia && !paginaAbierta()) ui.scroll[ui.tab] = app.scrollTop; /* cada pestaña recuerda su scroll [3.3] */
   ui.tab = tab; if (sub) ui.sub = sub;
+  if (cambia && !(op && op.sinAnim)) pastillaViaja(antesTab, tab);
   pintar(!(op && op.sinAnim));
   if (cambia && ui.tab === "patrimonio" && ui.sub !== "portada") app.scrollTop = 0; else if (cambia) app.scrollTop = ui.scroll[tab] || 0; else if (!sub || sub !== subAntes) app.scrollTop = 0;
 }
@@ -703,11 +711,11 @@ VISTAS.inicio = function () {
   } else if (!uc) cambio = '<div class="frase">' + (S.posiciones.length ? "Aún no has apuntado lo que vale cada cosa." : "Empieza añadiendo lo primero que tienes.") + "</div>";
   else cambio = '<div class="frase">Tu primera foto. A partir de la siguiente verás cómo cambia.</div>';
   var cp = uc ? copilotoInicio() : null, visto = cp ? cifraAlAbrir(cp) : t.val, tareas = tareasInicio();
-  var estado = S.posiciones.length && uc ? '<div class="cp-estado"><i class="' + (tareas.length ? "hay" : "") + '"></i>Revisado ahora · ' + (tareas.length ? tareas.length + (tareas.length === 1 ? " cosa" : " cosas") + " para ti" : "todo al día") + "</div>" : "";
+  var estado = S.posiciones.length && uc ? '<div class="cp-estado"><i class="' + (tareas.length ? "hay" : "") + '"></i>Revisado ahora · ' + (tareas.length ? '<button type="button" class="cp-ponme" data-a="alDia">' + tareas.length + (tareas.length === 1 ? " cosa" : " cosas") + " para ti ›</button>" : "todo al día") + "</div>" : "";
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes' + (hayNovedades() ? ", hay novedades" : "") + '">' + icono("rueda", 22) + (hayNovedades() ? '<i class="punto-nuevo"></i>' : "") + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" + estado +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
-    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(visto) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + (uc ? lineaPrecios() : "") + "</div>" + miniTendencia();
+    (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraONada(cifraPartida(visto)) + "</button>"
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? '<div class="ini-chips">' + chipCambio(cp) + chipTuyo(uc, t) + "</div>" : "") + cambio + (uc ? lineaPrecios() : "") + "</div>" + miniTendencia();
 
   var html = cp ? tarjetaNuevo(cp) : "";
   if (tareas.length) {
@@ -718,6 +726,7 @@ VISTAS.inicio = function () {
       '<button type="button" class="btn prim ancho" data-a="' + x0.accion + '">' + esc(x0.boton || "Ver") + "</button>") + "</div>";
     var resto = tareas.slice(1, 3);
     if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
+    if (tareas.length > 1) html += '<button type="button" class="btn ancho ini-aldia" data-a="alDia">' + icono("check", 18) + "Ponme al día · " + tareas.length + " cosas</button>";
     if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
   }
   html += filaCopiloto();
@@ -725,7 +734,7 @@ VISTAS.inicio = function () {
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
-    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + "</small></span>" +
+    return '<button type="button" class="fila" data-a="verObj:' + o.id + '"><span class="emo-fila" style="background:' + rgba(c, 0.18) + '">' + esc(o.emoji || "🎯") + '</span><span class="txt"><strong>' + esc(tituloVisible(o.titulo)) + "</strong><small>" + esc(tx.sub.replace(/^faltan/, "te faltan")) + masCerca(o, cp) + "</small></span>" +
       '<span class="der"><span class="num">' + (frac ? tx.p.actual + "/" + tx.p.meta : tx.pct + " %") + '</span><span class="barra fina"><i style="width:' + tx.pct + "%;background:" + c + '"></i></span></span></button>';
   }).join("") + "</div>" + focoMesHTML(objetivosEnFoco(50)), '<button class="textlink" data-a="tab:objetivos">Objetivos</button>');
   html += bloqueProximoMes();
@@ -733,6 +742,8 @@ VISTAS.inicio = function () {
   if (!S.posiciones.length) html += vacioInicio();
   return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { if (cp) copilotoMover(cp); } };
 };
+/* C1 · Lo que sería tuyo si lo vendieras todo hoy, siempre junto a la cifra */
+function chipTuyo(uc, t) { var neto = t.val - impuestoLatente(S, uc).total - comisionSalida(S, uc); return neto === t.val ? "" : '<button type="button" class="chip chip-tuyo" data-a="desglose:hacienda" aria-label="Tuyo si vendieras hoy, ' + esc(eur(neto)) + '. Ver de dónde sale">tuyo <b class="num">' + eur(neto) + "</b></button>"; }
 /* Minigráfico de 12 meses: «vale» continua, «pusiste» punteada y, entre ambas, lo del mercado al 16 %. */
 function tareasInicio() {
   var l = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
@@ -743,6 +754,8 @@ function tareasInicio() {
   return ordenarProximo(l);
 }
 function iconoTarea(x) { return { cargoSi: "moneda", nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", borradorRenta: "moneda", motivo: "corazon", verObj: "diana", apoSi: "repetir", partidas: "editar", verPos: "aviso", tab: "aviso" }[x.accion.split(":")[0]] || "punto"; }
+/* C5 · Cuánto te ha acercado a tu meta lo que ha cambiado desde tu última visita (solo si la meta mide todo tu patrimonio) */
+function masCerca(o, cp) { var d = cp && o.clase !== "vida" && !o.repite && (o.fuente || {}).tipo === "total" && o.cuenta !== "aportado" ? cp.r.total : 0; return d > 0 ? " · " + eur(d) + " más cerca" : ""; }
 function filaTarea(x, attr) {
   return '<button type="button" class="tarea" ' + attr + '="' + x.accion + '"><span class="dot">' + icono(iconoTarea(x), 18) + "</span><span><b>" + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>" + icono("adelante", 18, "chev") + "</button>";
 }
@@ -763,16 +776,13 @@ function miniTendencia() {
   var cs = cortesEnRango("1A"); if (cs.length < 2) return "";
   var acum = 0, pts = cs.map(function (c, k) { var tt = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : tt.inv; return { v: tt.val, i: acum }; });
   var hoyE = estadoAlDia(S); if (hoyE && hoyE.provisional) { var th = totales(S, hoyE); pts.push({ v: th.val, i: acum + cambioEntre(S, cs[cs.length - 1], hoyE).tuyo }); }
-  var W = 180, H = 52, max = -Infinity, min = Infinity;
+  var W = 350, H = 76, max = -Infinity, min = Infinity;
   pts.forEach(function (p) { max = Math.max(max, p.v, p.i); min = Math.min(min, p.v, p.i); });
   if (max === min) { max += 1; min -= 1; }
-  var x = function (k) { return 2 + k / (pts.length - 1) * (W - 4); }, y = function (v) { return 3 + (1 - (v - min) / (max - min)) * (H - 6); };
+  var x = function (k) { return 3 + k / (pts.length - 1) * (W - 14); }, y = function (v) { return 8 + (1 - (v - min) / (max - min)) * (H - 24); };
   var lin = function (c) { return pts.map(function (p, k) { return (k ? "L" : "M") + x(k).toFixed(1) + " " + y(p[c]).toFixed(1); }).join(""); };
-  var area = lin("v") + pts.slice().reverse().map(function (p, k) { return "L" + x(pts.length - 1 - k).toFixed(1) + " " + y(p.i).toFixed(1); }).join("") + "Z";
   var dif = pts[pts.length - 1].v - pts[0].v, meses = Math.round((fechaDe(hoyISO()) - fechaDe(cs[0].date)) / 2.63e9);
-  return '<div class="mini-tend" role="button" tabindex="0" data-hudabre="total" aria-label="Ver tu patrimonio a pantalla completa"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Tendencia de 12 meses: lo que vale y lo aportado">' +
-    '<path d="' + area + '" fill="var(--mercado)" fill-opacity=".16"/><path d="' + lin("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 3" stroke-linecap="round"/>' +
-    '<path d="' + lin("v") + '" fill="none" stroke="var(--tinta-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+  return '<div class="mini-tend" role="button" tabindex="0" data-hudabre="total" aria-label="Ver tu patrimonio a pantalla completa"><div class="tend-dib">' + arena("linea", { v: pts.map(function (p) { return (p.v - min) / (max - min); }), vibra: 1 }, { k: "linea", principal: true, clase: "ar-todo" }) + '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Tendencia de 12 meses: lo que vale y lo aportado"><path d="' + lin("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 3" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>' +
     '<div class="mini-txt"><b class="num ' + sgn(dif) + '">' + eurS(dif) + "</b><small>" + (meses >= 11 ? "en un año" : "desde " + mesAnio(cs[0].date)) + "</small></div></div>";
 }
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
@@ -841,7 +851,7 @@ VISTAS.patrimonio = function () {
   var neto = t.val - lat.total - (uc ? comisionSalida(S, uc) : 0), mostrado = ui.hacienda ? neto : t.val, vacia = !S.posiciones.length || !uc;
   /* 2.21 · Portada con cuatro tarjetas; cada una abre su página (paginas.js). Con Patrimonio vacío, solo lo que toca hacer [6.8] */
   var pag = vacia ? null : ui.sub === "portada" ? null : ui.sub;
-  var cifra = '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(mostrado) + "</button>";
+  var cifra = '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraONada(cifraPartida(mostrado)) + "</button>";
   var chipNeto = vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>";
   if (pag) return {
     cielo: cabeceraPagina("sub:portada", "Patrimonio", PAGINAS[pag].t, pag === "resumen" ? "" : frasePagina(pag, uc)) + (pag === "resumen" ? cifra + chipIncognito() + chipNeto : chipIncognito()),

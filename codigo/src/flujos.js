@@ -116,12 +116,12 @@ function fotosUsadas() {
 /* ---------- Flujo genérico a pantalla completa ---------- */
 
 function abrirFlujo(html, op) {
-  var f = $("#flujo"); f.hidden = false; f.innerHTML = html; ponerUnidades(f); document.body.classList.add("con-flujo");
+  var f = $("#flujo"); f.hidden = false; f.innerHTML = html; ponerUnidades(f); document.body.classList.add("con-flujo"); ARENA.pintar();
   f.onclick = function (e) { var b = e.target.closest("[data-f]"); if (b && op.alAccion) op.alAccion(b.dataset.f, b, e); };
   f.oninput = function (e) { if (op.alCambiar) op.alCambiar(e); };
   document.body.style.overflow = "hidden";
 }
-function cerrarFlujo() { var f = $("#flujo"); f.hidden = true; f.innerHTML = ""; f.classList.remove("fm", "ap"); document.body.classList.remove("con-flujo"); document.body.style.overflow = ""; document.onkeydown = teclasGlobales; }
+function cerrarFlujo() { var f = $("#flujo"); f.hidden = true; f.innerHTML = ""; f.classList.remove("fm", "ap"); document.body.classList.remove("con-flujo"); document.body.style.overflow = ""; document.onkeydown = teclasGlobales; ARENA.pintar(); }
 
 /* ---------- Foto del mes: una posición por pantalla [2.4 · fase 4 · C2, M3–M7, A2] ----------
    Sin introducción: va directo a la primera posición. Orden por proveedor (para abrir cada app del banco una vez),

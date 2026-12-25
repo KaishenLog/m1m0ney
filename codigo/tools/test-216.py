@@ -8,7 +8,7 @@ SHOT = "/home/claude/rev/f216/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:300] if det != "" else ""))
 def datos():
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"; d["settings"]["gastoMensual"] = None
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.22.0"; d["settings"]["gastoMensual"] = None
     return d
 HOJA = "(()=>{const h=document.querySelector('#hoja');return h&&!h.hidden&&h.classList.contains('on')?h.innerText.replace(/[\\u202f\\xa0]/g,' '):null})()"
 async def main():
@@ -30,7 +30,7 @@ async def main():
         antes = await J("JSON.stringify([S.posiciones,S.cortes,S.movimientos,S.ingresos,S.objetivos])")
         ok("1 · en abril, Inicio ofrece el borrador de la renta", await J("tareasInicio().some(t=>t.accion==='borradorRenta:2026')"))
         await J("ui.tab='imagine'; pintar(true)"); await paso()
-        ok("2 · Imagine enseña las tres herramientas", await J("document.querySelectorAll('.fut').length") == 3)
+        ok("2 · Imagine enseña las tres herramientas", await J("['ysi','maquina','vida'].filter(a=>document.querySelector('.pag-carta [data-a='+a+']')).length") == 3)
         await pg.screenshot(path=SHOT + "1-imagine.png")
         await pg.click('[data-a="ysi"]'); await paso()
         h = await J(HOJA)

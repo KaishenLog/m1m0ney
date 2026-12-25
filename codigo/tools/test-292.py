@@ -13,7 +13,7 @@ DIGITOS_EUR = re.compile(r"\d[\d.,]*\s?€")
 async def nueva(b, bio=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.22.0"
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}"
                             + ("window.__bioOk=true;" if bio else ""))
     pg = await c.new_page(); errs = []
@@ -47,7 +47,7 @@ async def main():
         await pg.screenshot(path=SHOT + "2-cerrojo-on.png")
         await pin(pg)
         r = await J("[!!document.getElementById('cerrojo'), document.querySelector('#cielo .cifra-grande').textContent, !!document.querySelector('#cielo [data-a=verCifras]')]")
-        ok("3 · al entrar con el PIN, la cifra de Inicio sale como **** € y aparece «Incógnito · Ver cifras»", not r[0] and "****" in r[1] and not re.search(r"\d", r[1]) and r[2], r)
+        ok("3 · al entrar con el PIN, la cifra de Inicio sale como **** € y aparece «Incógnito · Ver cifras»", not r[0] and "Cifra oculta" in r[1] and not re.search(r"\d", r[1]) and r[2], r)
         txt = await J("document.getElementById('app').innerText")
         ok("4 · en Inicio no queda ningún importe en euros a la vista", not DIGITOS_EUR.search(txt), DIGITOS_EUR.findall(txt)[:5])
         await pg.screenshot(path=SHOT + "3-inicio.png")
@@ -88,7 +88,7 @@ async def main():
         ok("13 · tras el PIN se ven las cifras; el interruptor sigue encendido para la próxima vez", re.search(r"\d", r[0]) and not r[1] and r[2] == "1", r)
         await J("cerrar(); 0"); await pg.wait_for_timeout(400); await pin(pg)
         r = await J("document.querySelector('#cielo .cifra-grande').textContent")
-        ok("14 · al volver a cerrarse la app, entra otra vez en incógnito", "****" in r, r)
+        ok("14 · al volver a cerrarse la app, entra otra vez en incógnito", "Cifra oculta" in r, r)
         await J("cerrar(); 0"); await pg.wait_for_timeout(300)
         await pg.click('#cerrojo [data-c="incog"]'); await pg.wait_for_timeout(150); await pin(pg)
         r = await J("[document.querySelector('#cielo .cifra-grande').textContent, localStorage.getItem('m1m0ney2.incognito')]")
@@ -110,7 +110,7 @@ async def main():
         await pg.screenshot(path=SHOT + "7-cerrojo-bio.png")
         await pg.click('#cerrojo [data-c="bio"]'); await pg.wait_for_timeout(1200)
         r = await J("[!!document.getElementById('cerrojo'), document.querySelector('#cielo .cifra-grande').textContent]")
-        ok("19 · Desbloquear con Face ID entra en incógnito", not r[0] and "****" in r[1], r)
+        ok("19 · Desbloquear con Face ID entra en incógnito", not r[0] and "Cifra oculta" in r[1], r)
         await pg.click('#cielo [data-a="verCifras"]'); await pg.wait_for_timeout(600)
         r = await J("[!!document.getElementById('cerrojo'), document.querySelector('#cielo .cifra-grande').textContent]")
         ok("20 · «Ver cifras» con Face ID: una sola vez y sin volver al cerrojo", not r[0] and re.search(r"\d", r[1]), r)
@@ -129,7 +129,7 @@ async def main():
 
         # ---------- La rueda del Campo, bajo la isla ----------
         c = await b.new_context(viewport={"width": 393, "height": 852}, locale="es-ES"); await c.clock.install(time=FECHA)
-        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.21.0"
+        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.22.0"
         await c.add_init_script("localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');")
         pg = await c.new_page(); await pg.goto(URL); await pg.wait_for_timeout(1200)
         await pg.add_style_tag(content=":root{--safe-t:59px !important}")

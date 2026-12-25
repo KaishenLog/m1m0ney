@@ -74,9 +74,10 @@ var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {
   if (_trayendo) return; _trayendo = true;
   document.querySelectorAll(".precios-linea").forEach(function (b) { b.classList.add("pidiendo"); b.querySelector("small").textContent = "Pidiendo los precios…"; });
+  ARENA.buscar(true); var giro = Date.now(), late = setInterval(function () { ARENA.pulso(.5); }, 700); /* el aro gira lo que tarda la respuesta */
   var t0 = new Date().toISOString(), v0 = totales(S, estadoAlDia(S)).val;
   refrescarPreciosVivos(true).then(function () {
-    _trayendo = false;
+    _trayendo = false; clearInterval(late); setTimeout(function () { ARENA.buscar(false); }, Math.max(0, 900 - (Date.now() - giro)));
     /* Se cuenta cuáles han llegado: si falla una sola, las demás sí están al día. */
     var l = S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); });
     var no = l.filter(function (p) { var x = precioVivo(p); return !x || !(x.at >= t0); }), dif = totales(S, estadoAlDia(S)).val - v0;

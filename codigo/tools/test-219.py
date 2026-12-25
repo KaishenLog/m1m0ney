@@ -34,7 +34,7 @@ async def main():
         async def largo(sel, ms):
             bx = await pg.locator(sel).bounding_box(); await pg.mouse.move(bx["x"] + 60, bx["y"] + 20); await pg.mouse.down(); await pg.clock.run_for(ms); await pg.wait_for_timeout(100); await pg.mouse.up(); await pg.wait_for_timeout(100); await pg.clock.run_for(500); await pg.wait_for_timeout(200)
         await largo("#cifra", 700)
-        ok("8 · toque largo: cifras ocultas, sin abrir el desglose", await J("INCOG.on && document.querySelector('#cifra').innerText.includes('****') && document.querySelector('#hoja').hidden"), await J("document.querySelector('#cifra').innerText")); await pg.screenshot(path=SHOT + "2-oculto.png")
+        ok("8 · toque largo: cifras ocultas, sin abrir el desglose", await J("INCOG.on && document.querySelector('#cifra').textContent.includes('Cifra oculta') && document.querySelector('#hoja').hidden"), await J("document.querySelector('#cifra').innerText")); await pg.screenshot(path=SHOT + "2-oculto.png")
         await largo("#cifra", 700); ok("9 · otra vez: vuelven", await J("!INCOG.on"))
         await largo("#cifra", 100); ok("10 · un toque corto sigue abriendo el desglose", await J("!document.querySelector('#hoja').hidden")); await J("cerrarHoja()"); await paso()
         # 18
@@ -93,7 +93,7 @@ async def main():
         c, pg, errs = await abrir(b, datos()); J = pg.evaluate
         await J("(()=>{const s=S.settings;S=estadoVacio();S.onboarded=true;S.settings.entradaVista=s.entradaVista;guardar();pintar()})()"); await pg.wait_for_timeout(200)
         sin = []
-        for v in ["irA('inicio')", "irA('patrimonio','resumen')", "irA('objetivos')", "irA('imagine')"]:
+        for v in ["irA('inicio')", "irA('patrimonio','resumen')", "irA('objetivos')", "irA('imagine');ACC_EXTRA.subIm('ideas')"]:
             await J(v); await pg.clock.run_for(400); t = await J("[document.querySelector('#vista').innerText.includes('Por ejemplo'), !!document.querySelector('#vista .btn.prim')]")
             if not all(t): sin.append((v, t))
             await pg.screenshot(path=SHOT + "v-%s.png" % "".join(x for x in v if x.isalnum())[:20])

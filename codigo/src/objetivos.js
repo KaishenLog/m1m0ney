@@ -111,43 +111,7 @@ function fotoSrcAttr(id, tam) {
 
 ui.subObj = null; ui.editarTablero = false; ui.herr = "mover"; ui.colorTrazo = 0; ui.busca = ""; ui.catEmoji = 1;
 
-VISTAS.objetivos = function () {
-  /* 2.4 · 6.3 [A4]: «Lista | Tablero», a elegir; se recuerda la última vista (la primera vez, Lista). «Tu cielo» guarda los logros. */
-  if (!ui.subObj) ui.subObj = S.settings.vistaObj === "tablero" ? "tablero" : "lista";
-  if (ui.subObj === "lienzo") ui.subObj = "tablero"; if (ui.subObj === "progreso") ui.subObj = "cielo";
-  if (ui.subObj === "cielo") return { cielo: '<button type="button" class="volver-inicio" data-a="subObj:' + (S.settings.vistaObj || "lista") + '">' + icono("atras", 18) + 'Objetivos</button><div class="k">Tu cielo</div><div class="cielo-titulo">Lo que ya lograste</div>', html: vistaProgreso() };
-  var cielo = '<div class="k">Objetivos</div><div class="cielo-titulo">¿Cuánto me falta?</div>' +
-    '<div class="obj-cab"><div class="seg2" role="tablist"><button class="' + (ui.subObj === "lista" ? "on" : "") + '" data-a="subObj:lista">Lista</button><button class="' + (ui.subObj === "tablero" ? "on" : "") + '" data-a="subObj:tablero">Tablero</button></div>' +
-    (ui.subObj === "tablero" && (S.objetivos.length || S.lienzo.length) ? '<button type="button" class="chip' + (ui.editarTablero ? " on" : "") + '" data-a="editarTablero">' + (ui.editarTablero ? "Listo" : "Editar") + "</button>" : "") + "</div>";
-  if (!S.objetivos.length && !S.lienzo.length) return { cielo: cielo, html: vacioObjetivos() };
-  if (ui.subObj === "lista") return { cielo: cielo, html: vistaListaObj() };
-  return { cielo: cielo, html: vistaLienzo(), despues: montarLienzo, lienzo: true, sinFab: true };
-};
-/* Lista: «Tu cielo» y secciones por plazo, con filas de 72 px */
-function vistaListaObj() {
-  var logr = S.objetivos.filter(function (o) { return o.logrado && !o.repite; }).sort(function (a, b) { return a.logrado.fecha < b.logrado.fecha ? 1 : -1; });
-  var html = "";
-  if (logr.length) {
-    var u = logr[0], hash = function (s0, k) { var h = 0; for (var i = 0; i < s0.length; i++) h = (h * 31 + s0.charCodeAt(i) + k) | 0; return Math.abs(h); };
-    var pts = logr.slice(0, 7).map(function (o) { return [6 + hash(o.id, 1) % 52, 6 + hash(o.id, 7) % 28]; });
-    html += '<button type="button" class="cielo-card" data-a="subObj:cielo"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true">' +
-      pts.map(function (q, i) { return (i ? '<line x1="' + pts[i - 1][0] + '" y1="' + pts[i - 1][1] + '" x2="' + q[0] + '" y2="' + q[1] + '"/>' : "") + '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="1.8"/>'; }).join("") + "</svg>" +
-      '<span class="txt"><strong>Tu cielo: ' + logr.length + (logr.length === 1 ? " logro" : " logros") + "</strong><small>El último, " + esc(u.clase === "dinero" ? eur(u.logrado.valor) : u.titulo) + " · " + fechaCorta(u.logrado.fecha) + "</small></span>" + icono("adelante", 18, "chev") + "</button>";
-  }
-  var activos = S.objetivos.filter(function (o) { return !o.logrado || o.repite; });
-  var hoy = hoyISO(), en12 = hoyISO(new Date(fechaDe(hoy).getFullYear() + 1, fechaDe(hoy).getMonth(), fechaDe(hoy).getDate()));
-  var G = { anio: [], luego: [], sin: [], pausa: [] };
-  activos.forEach(function (o) {
-    if (o.pausa) return G.pausa.push(o);
-    var l = fechaLimite(o);
-    if (o.repite || (l && l <= en12)) G.anio.push(o); else if (l) G.luego.push(o); else G.sin.push(o);
-  });
-  [["anio", "Este año"], ["luego", "Más adelante"], ["sin", "Sin plazo"], ["pausa", "En pausa"]].forEach(function (g) {
-    if (G[g[0]].length) html += bloque(g[1], '<div class="panel lista">' + G[g[0]].map(filaObjLista).join("") + "</div>");
-  });
-  html += '<button class="btn ancho" data-a="nuevoObj" style="margin-top:6px">' + icono("mas", 18) + "Nuevo objetivo</button>";
-  return html;
-}
+/* La portada y las páginas están en portadas.js */
 var ESTADO_TXT = { "en camino": "en camino", justo: "justo", atrasado: "⚠ atrasado", vencido: "vencido" };
 function filaObjLista(o) {
   var t = textosObjetivo(o), p = t.p, c = colorObj(o), foto = (o.fotos || [])[0], linea = t.sub;
@@ -212,11 +176,7 @@ function vistaLienzo() {
     .concat(S.lienzo.map(function (d) { return { d: d, z: d.z || 1, alto: d.y + (d.w || d.tam || 60) + 40 }; }));
   var alto = Math.max(window.innerHeight - 160, items.reduce(function (a, x) { return Math.max(a, x.alto); }, 0) + 260);
   var html = "";
-  var anio = new Date().getFullYear(), mes = new Date().getMonth();
-  if ((mes === 11 || mes === 0) && !ui.ritualVisto) {
-    var y = mes === 11 ? anio + 1 : anio;
-    html += '<button type="button" class="ritual" data-a="ritual:' + y + '"><span>✨</span><span><b>Tus objetivos de ' + y + "</b><small>Elige qué quieres conseguir este año. Sin obligación.</small></span>" + icono("adelante", 18) + "</button>";
-  }
+  html += ritualHTML();
   html += '<div class="tablero' + (ui.herr === "dibujar" ? " dibujando" : "") + '" id="tablero" style="height:' + Math.round(alto) + 'px">' +
     '<svg class="trazos" id="trazos" width="100%" height="100%" aria-hidden="true">' + S.trazos.map(function (t) {
       return '<path d="' + caminoTrazo(t) + '" stroke="' + COLOR_OBJ[t.c || 0] + '"/>';
@@ -593,12 +553,12 @@ function celebrarLogro(o, antes) {
   try { localStorage.setItem("m1m0ney2.logroDia", hoyISO()); } catch (e) {}
   vibrar("logro"); sonarMomento("logro");
   var reducir = S.settings.reducirMovimiento || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var html = '<div class="logro"><div class="estrellas">' + (reducir ? "" : Array.from({ length: 18 }, function (_, i) { return '<i style="--a:' + (i * 20) + "deg;--d:" + (60 + (i % 3) * 30) + 'px"></i>'; }).join("")) + "</div>" +
-    '<div class="logro-emoji">' + esc(o.emoji || "🌟") + '</div><div class="k">Objetivo logrado</div><h1>' + esc(tituloVisible(o.titulo)) + "</h1>" +
+  var html = '<div class="logro">' + arena("perla", {}, { k: "perla", principal: true, clase: "ar-perla" }) +
+    '<div class="k">Objetivo logrado</div><h1>' + esc(tituloVisible(o.titulo)) + "</h1>" +
     (o.porque ? '<p class="porque grande">«' + esc(o.porque) + "»</p>" : "") +
     (o.logrado && o.clase === "dinero" ? '<p class="num" style="font-size:22px">' + eur(o.logrado.valor) + "</p>" : "") +
     (o.creado ? '<p class="tiny">Empezaste el ' + fecha(o.creado) + " · " + (function () { var m = Math.max(0, Math.round((fechaDe(hoyISO()) - fechaDe(o.creado.slice(0, 10))) / 2.63e9)); return m < 1 ? "menos de un mes" : m === 1 ? "1 mes" : m + " meses"; })() + "</p>" : "") +
-    '<p class="tiny">Logrado se queda logrado. Lo verás como una estrella en tu cielo.</p>' +
+    '<p class="tiny">Logrado se queda logrado. Ya es una perla de tu cielo.</p>' +
     '<button class="btn prim ancho" data-f="cielo">Ver mi cielo</button><button class="btn ancho" data-f="salir" style="margin-top:10px">Seguir</button></div>';
   abrirFlujo(html, { alAccion: function (a) { cerrarFlujo(); if (a === "cielo") { ui.tab = "objetivos"; ui.subObj = "cielo"; } pintar(true); } });
 }
@@ -611,13 +571,12 @@ function vistaProgreso() {
   var pausa = S.objetivos.filter(function (o) { return o.pausa && !o.logrado; });
   var sel = porId(logrados, ui.estrella) || logrados[0];
   var hash = function (s, k) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i) + k) | 0; return Math.abs(h); };
-  var estrellas = logrados.map(function (o) { return { o: o, x: 8 + hash(o.id, 1) % 84, y: 10 + hash(o.id, 7) % 70 }; });
-  var lineas = estrellas.slice().sort(function (a, b) { return a.o.logrado.fecha < b.o.logrado.fecha ? -1 : 1; });
+  /* De la más antigua a la más nueva, de izquierda a derecha */
+  var sitios = puntosCielo(logrados.length), lineas = logrados.slice().reverse().map(function (o, i) { return { o: o, x: sitios[i][0] * 100, y: sitios[i][1] * 90 }; }), estrellas = lineas;
   var html = '<section class="cielo-logros panel">' +
-    '<div class="k">Tu cielo</div><h3>' + (logrados.length ? logrados.length + (logrados.length === 1 ? " logro cumplido" : " logros cumplidos") : "Aún sin estrellas") + "</h3>" +
-    '<p class="tiny">' + (logrados.length ? "Cada estrella es un objetivo logrado. Tócalas." : "Cuando logres tu primer objetivo, aparecerá aquí su estrella.") + "</p>" +
-    '<div class="constelacion"><svg viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">' +
-    lineas.map(function (e, i) { return i ? '<line x1="' + lineas[i - 1].x + '" y1="' + lineas[i - 1].y + '" x2="' + e.x + '" y2="' + e.y + '"/>' : ""; }).join("") + "</svg>" +
+    '<div class="k">Tu cielo</div><h3>' + (logrados.length ? logrados.length + (logrados.length === 1 ? " logro cumplido" : " logros cumplidos") : "Aún sin perlas") + "</h3>" +
+    '<p class="tiny">' + (logrados.length ? "Cada perla es un objetivo logrado. Tócalas." : "Cuando logres tu primer objetivo, aparecerá aquí su perla.") + "</p>" +
+    '<div class="constelacion">' + (lineas.length ? arena("cielo", { p: lineas.slice(-24).map(function (e) { return [e.x / 100, e.y / 90]; }), sel: sel ? Math.min(10, lineas.slice(-24).map(function (e) { return e.o.id; }).indexOf(sel.id)) : null }, { k: "cielo", principal: true, clase: "ar-todo" }) : "") +
     estrellas.map(function (e, i) { return '<button type="button" class="estrella' + (sel && sel.id === e.o.id ? " on" : "") + '" data-a="estrella:' + e.o.id + '" style="left:' + e.x + "%;top:" + (e.y / 90 * 100) + "%;--i:" + i + '" aria-label="' + esc(e.o.titulo) + '"><i></i></button>'; }).join("") +
     "</div>" + (sel ? '<div class="sel-estrella"><span class="emo">' + esc(sel.emoji || "🌟") + "</span><div><b>" + esc(tituloVisible(sel.titulo)) + '</b><small class="num">' + fecha(sel.logrado.fecha) + (sel.clase === "dinero" ? " · " + eur(sel.logrado.valor) : "") + "</small>" + (sel.porque ? '<small class="porque">«' + esc(sel.porque) + "»</small>" : "") + "</div></div>" : "") + "</section>";
   html += '<div class="figs tres"><div class="fig"><span class="v num">' + logrados.length + '</span><span class="s">cumplidos</span></div><div class="fig"><span class="v num">' + marcha.length + '</span><span class="s">en marcha</span></div><div class="fig"><span class="v num">' + pausa.length + '</span><span class="s">en pausa</span></div></div>';
@@ -660,7 +619,6 @@ function hojaRitual(y) {
 }
 
 Object.assign(ACC_EXTRA, {
-  subObj: function (x) { ui.subObj = x; if (x === "lista" || x === "tablero") { S.settings.vistaObj = x; guardar(); } if (x !== "tablero") { ui.editarTablero = false; ui.herr = "mover"; } pintar(true); desplazador().scrollTop = 0; },
   editarTablero: function () { ui.editarTablero = !ui.editarTablero; ui.herr = "mover"; pintar(); },
   herr: function (x) { ui.herr = ui.herr === x && x !== "mover" ? "mover" : x; pintar(); if (x === "emoji" && ui.herr === "emoji") setTimeout(function () { var i = $("#buscaEmoji"); if (i && matchMedia("(pointer:fine)").matches) i.focus(); }, 50); },
   colorTrazo: function (x) { ui.colorTrazo = +x; pintar(); },

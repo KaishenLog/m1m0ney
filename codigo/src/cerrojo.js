@@ -76,9 +76,9 @@ function incogBoton() {
 }
 function revelarCifras() {
   var conf = cerrojoConf();
-  if (!conf) { INCOG.on = false; return pintar(); }
+  if (!conf) return cambiarIncognito(false);
   if (!conf.bio) return cerrar({ revelar: true });
-  pedirBiometria(conf.bio).then(function () { INCOG.on = false; pintar(); avisar("Cifras a la vista hasta que se cierre la app"); },
+  pedirBiometria(conf.bio).then(function () { cambiarIncognito(false); avisar("Cifras a la vista hasta que se cierre la app"); },
     function () { avisar("No se ha reconocido. Prueba otra vez"); });
 }
 ACC_EXTRA.verCifras = revelarCifras;

@@ -37,14 +37,16 @@ function plural(n, uno, varios) { return '<b class="num">' + n + "</b> " + (n ==
 function paginaAbierta() {
   if (ui.tab === "patrimonio") return ui.sub !== "portada" && S.posiciones.length && estadoAlDia(S) ? ui.sub : null;
   if (ui.tab === "ajustes") return ui.aj || null;
-  if (ui.tab === "objetivos") return ui.subObj === "cielo" ? "cielo" : null;
+  if (ui.tab === "objetivos") return ui.subObj && ui.subObj !== "portada" ? ui.subObj : null;
+  if (ui.tab === "imagine") return ui.subIm === "ideas" ? "ideas" : null;
   return null;
 }
 /* Qué hace «volver» (el botón y deslizar a la derecha). */
 function volverPagina() {
   if (ui.tab === "patrimonio" && paginaAbierta()) return ACC.sub("portada");
   if (ui.tab === "ajustes") return ui.aj ? ACC_EXTRA.aj("") : irA("inicio");
-  if (ui.tab === "objetivos" && ui.subObj === "cielo") return ACC_EXTRA.subObj(S.settings.vistaObj || "lista");
+  if (ui.tab === "objetivos" && paginaAbierta()) return ACC_EXTRA.subObj("portada");
+  if (ui.tab === "imagine" && paginaAbierta()) return ACC_EXTRA.subIm("portada");
 }
 function puedeVolver() { return ui.tab === "ajustes" || !!paginaAbierta(); }
 /* Entrar empuja desde la derecha y volver devuelve la portada a la altura en que la dejaste. */
@@ -58,39 +60,14 @@ function pasarPagina(entra, cambio) {
     el.classList.remove("pag-entra", "pag-vuelve", "entra"); void el.offsetWidth; el.classList.add(entra ? "pag-entra" : "pag-vuelve");
     el.addEventListener("animationend", function fin(e) { if (e.target !== el) return; el.classList.remove("pag-entra", "pag-vuelve"); el.removeEventListener("animationend", fin); });
   });
+  if (!!entra !== !!habia) cartaCrece(entra);
   if (entra) { var t = $("#cielo .pag-titulo"); if (t) t.focus({ preventScroll: true }); }
 }
 ACC_EXTRA.pagina = function (x) { pasarPagina(x !== "portada", function () { ui.sub = x; ui.filtro = null; }); };
 ACC_EXTRA.labIr = function (x) { pasarPagina(true, function () { ui.sub = "analisis"; ui.lab = x; ui.filtro = null; }); };
 ACC_EXTRA.aj = function (x) { pasarPagina(!!x, function () { ui.aj = PAG_AJ[x] ? x : null; }); };
 
-/* ---------- Patrimonio ---------- */
-function portadaPatrimonio(uc) {
-  var t = totales(S, uc), ben = t.val - t.inv, b0 = Math.max(t.val, t.inv) || 1;
-  var activas = filasVisibles(S, uc).slice().sort(function (a, b) { return b.val - a.val; }), mayor = activas[0];
-  var html = tarjetaPagina("sub:resumen", PAGINAS.resumen,
-    '<span class="barra-tm"><i class="tm-tuyo" style="width:' + (Math.min(t.inv, t.val) / b0 * 100).toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + (Math.max(0, ben) / b0 * 100).toFixed(1) + '%"></i></span>' +
-    '<span class="pag-par"><span>Aportado <b class="num">' + eur(t.inv) + '</b></span><span>Del mercado <b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></span></span>");
-  html += tarjetaPagina("sub:posiciones", PAGINAS.posiciones, !activas.length ? "" :
-    '<span class="pag-iconos">' + activas.slice(0, 6).map(function (r) { return identidadPos(r.pos); }).join("") + (activas.length > 6 ? '<em class="num">+' + (activas.length - 6) + "</em>" : "") + "</span>" +
-    '<span class="pag-par"><span>' + plural(activas.length, "posición", "posiciones") + '</span><span>La mayor, ' + esc(mayor.pos.name) + "</span></span>");
-  var ult = ultimoDelHistorial(), n = S.movimientos.length;
-  html += tarjetaPagina("sub:movimientos", PAGINAS.movimientos, ult ?
-    '<span class="pag-ultimo"><span>' + esc(ult.t) + "</span><b class=\"num\">" + ult.v + "</b></span>" +
-    '<span class="pag-par"><span>' + plural(n, "movimiento", "movimientos") + "</span><span>El último, " + fechaCorta(ult.d) + "</span></span>" : '<span class="pag-par"><span>Aún no has apuntado ningún movimiento</span></span>');
-  var g = agrupar(S, uc, "familia").slice().sort(function (a, b) { return b.val - a.val; })[0], tir = tirAnual(S), k = impuestoLatente(S, uc).total;
-  var mini = [["reparto", "Reparto", g ? esc(g.grupo.nombre) + " " + pct(g.peso) : "Cómo lo tienes"], ["rendimiento", "Rendimiento", tir == null ? "Faltan fotos" : pctSigno(tir) + " al año"],
-    ["calculadora", "Calculadora", "Cuánto tendrás"], ["hacienda", "Hacienda", k ? "≈ " + eur(k) + " si vendes" : "Nada que pagar hoy"]];
-  html += tarjetaPagina("sub:analisis", PAGINAS.analisis, "", '<div class="pag-minis">' + mini.map(function (m) {
-    return '<button type="button" class="pag-mini" data-a="labIr:' + m[0] + '"><b>' + m[1] + "</b><small>" + m[2] + "</small></button>"; }).join("") + "</div>");
-  return '<div class="pag-portada">' + html + "</div>";
-}
-function ultimoDelHistorial() {
-  var m = S.movimientos.slice().sort(function (a, b) { return a.date !== b.date ? (a.date > b.date ? -1 : 1) : ((a.createdAt || "") > (b.createdAt || "") ? -1 : 1); })[0];
-  if (!m) return null;
-  var p = porId(S.posiciones, m.posId);
-  return { d: m.date, t: movCorto(m) + " · " + (p ? p.name : "—"), v: eur(m.amount) };
-}
+/* ---------- Patrimonio: la portada está en portadas.js ---------- */
 /* Lo que dice cada página bajo su título */
 function frasePagina(sub, uc) {
   if (sub === "posiciones") { var n = filasVisibles(S, uc).length; return plural(n, "posición", "posiciones") + ' · <b class="num">' + eur(totales(S, uc).val) + "</b>"; }

@@ -4,7 +4,7 @@ Uso: servir /home/claude/site en :8765 y ejecutar  python3 tools/test-fase7.py""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.21.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.22.0"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det) if det else ""))
 async def toque(cdp, tipo, pts): await cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [{"x": x, "y": y} for x, y in pts]})
@@ -92,7 +92,7 @@ async def main():
         ok("12 · en «No hay bastante» el principal es «Cambiar el importe»", (await J("document.querySelector('#hoja .btn.prim').textContent")) == "Cambiar el importe")
         await J("cerrarHoja(); cerrarFlujo(); pintar(); 0"); await pg.wait_for_timeout(300)
         # 13 · rueda
-        await pg.click("#tabbar .mas"); await pg.wait_for_timeout(550)
+        await pg.evaluate("abrirRuedaFija()"); await pg.wait_for_timeout(550)
         n4 = await J("document.querySelectorAll('#rueda [role=menuitem]').length")
         fx, fy = await J("(()=>{const e=document.querySelector('#rueda .rueda-sec[data-r=\"foto\"] .rs-et').getBoundingClientRect();return [e.left+e.width/2,e.top+e.height/2]})()")
         await pg.mouse.click(fx, fy); await pg.wait_for_timeout(400)
@@ -109,7 +109,7 @@ async def main():
         for k in range(1, 11): await toque(cdp, "touchMove", [(196, 250 + k * 10)]); await pg.wait_for_timeout(16)
         await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(400)
         fija = await J("_rueda.st.abierta && _rueda.st.modo")
-        ok("13 · el «+» abre la rueda con 4 botones y Foto abre la foto; tirar y llevar a la derecha abre Moví; soltar sin moverse la deja fija", n4 == 4 and foto and movi == "Moví dinero" and fija == "fija", [n4, foto, movi, fija])
+        ok("13 · la rueda fija abre con 4 botones y Foto abre la foto; tirar y llevar a la derecha abre Moví; soltar sin moverse la deja fija", n4 == 4 and foto and movi == "Moví dinero" and fija == "fija", [n4, foto, movi, fija])
         await J("_rueda.cerrar(true); 0"); await pg.wait_for_timeout(250)
         # 14 · deslizar entre pestañas
         await J("irA('patrimonio'); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)

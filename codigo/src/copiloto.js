@@ -29,6 +29,7 @@ function cuandoFue(iso) {
   var d = diasEntre(iso, hoyISO());
   return d <= 0 ? "hace un rato" : d === 1 ? "desde ayer" : d < 7 ? "desde hace " + d + " días" : "desde el " + fechaCorta(iso);
 }
+var COLOR_CAUSA = { "pt-mercado": 18, "pt-comision": 17, "pt-tuyo": 16 };
 var ICONO_PARTE = { aportado: "moneda", intereses: "moneda", comisiones: "moneda", cuentas: "banco", nuevas: "mas", quitadas: "cerrar", correcciones: "editar", divisa: "repetir", mercado: "grafica" };
 function claseParte(p) { return p.id === "mercado" || p.id === "divisa" ? "pt-mercado" : p.id === "comisiones" ? "pt-comision" : "pt-tuyo"; }
 
@@ -69,16 +70,18 @@ function copilotoMover(cp) {
   var pasos = cp.nuevas, listo = function () {
     cp.partes.forEach(function (p) { _cp.visto[p.id] = p.cent; }); _cp.mostrado = cp.val; guardarVisita();
   };
-  if (quieto() || incognito() || (_cp.mostrado === cp.val && !pasos.length)) { el.innerHTML = cifraPartida(cp.val); listo(); return; }
+  if (incognito()) return listo();
+  if (quieto() || (_cp.mostrado === cp.val && !pasos.length)) { el.innerHTML = cifraPartida(cp.val); listo(); return; }
   var actual = _cp.mostrado, en = function (ms, fn) { _cp.relojes.push(setTimeout(fn, ms)); };
   var falta = pasos.reduce(function (s, p) { return s + p.cent - (_cp.visto[p.id] || 0); }, 0);
   /* Si los pasos no llevan exactamente al total de hoy (algo cambió entre medias), se va de un salto. */
   if (!pasos.length || actual + falta !== cp.val) { rodarCifra(el, actual, cp.val); pasos.forEach(function (p) { marcaFila(p.id); }); listo(); return; }
   pasos.forEach(function (p, k) {
     var ms = 650 + k * 1100, d = p.cent - (_cp.visto[p.id] || 0);
-    en(ms, function () { marcaFila(p.id); });
-    en(ms + 320, function () {
-      var c = $("#cifra"); if (!c) return;
+    /* El dinero nuevo va de su línea a la cifra; lo que se va, sale de ella */
+    en(ms, function () { marcaFila(p.id); var f = document.querySelector('.cp-fila[data-parte="' + p.id + '"] i'), c0 = $("#cifra"), k0 = COLOR_CAUSA[claseParte(p)]; if (f && c0 && ui.tab === "inicio") ARENA.chorro(d < 0 ? c0 : f, d < 0 ? f : c0, k0, k0, { lado: d < 0 ? -20 : 20 }); });
+    en(ms + 560, function () {
+      var c = $("#cifra"); if (!c) return; c.dataset.causa = claseParte(p);
       rodarCifra(c, actual, actual + d); actual += d;
       _cp.visto[p.id] = p.cent; _cp.mostrado = actual; guardarVisita();
     });

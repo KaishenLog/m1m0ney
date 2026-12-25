@@ -40,7 +40,7 @@ def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
     css = escala_texto(css)
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "flujos.js"))
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "arena.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "flujos.js"))
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
     # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
     lugares = {}

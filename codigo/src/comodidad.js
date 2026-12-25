@@ -37,7 +37,7 @@ function hojaCalendarioAportacion(pl) {
 var KEY_DONDE = "m1m0ney2.donde", DONDE_MIN = 30;
 function anotarDonde() {
   if (!S || !S.onboarded || !_dondeListo) return;
-  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, lab: ui.lab || null, aj: ui.aj || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
+  try { localStorage.setItem(KEY_DONDE, JSON.stringify({ at: Date.now(), tab: ui.tab, sub: ui.sub, subObj: ui.subObj || null, subIm: ui.subIm || null, lab: ui.lab || null, aj: ui.aj || null, y: Math.round(desplazador().scrollTop), incog: !!INCOG.on })); } catch (e) {}
 }
 var _dondeListo = false;
 /* Devuelve la altura a la que hay que dejar la pantalla, o null si toca empezar en Inicio. */
@@ -48,7 +48,7 @@ function recordarDonde() {
   if (d.incog) INCOG.on = true; /* si las dejaste ocultas, siguen ocultas */
   if (["inicio", "patrimonio", "objetivos", "imagine", "ajustes"].indexOf(d.tab) < 0) return null;
   ui.tab = d.tab; if (PAGINAS[d.sub]) ui.sub = d.sub; if (d.tab === "ajustes" && PAG_AJ[d.aj]) ui.aj = d.aj;
-  if (["lista", "tablero", "cielo"].indexOf(d.subObj) >= 0) ui.subObj = d.subObj; if (d.lab) ui.lab = d.lab;
+  if (["dinero", "vida", "tablero", "cielo"].indexOf(d.subObj) >= 0) ui.subObj = d.subObj; if (d.subIm === "ideas") ui.subIm = "ideas"; if (d.lab) ui.lab = d.lab;
   return Number(d.y) || 0;
 }
 function volverDonde(y) { if (y == null) return; var app = desplazador(); app.scrollTop = y; setTimeout(function () { if (Math.abs(app.scrollTop - y) > 4 && app.scrollTop < 5) app.scrollTop = y; }, 120); }
@@ -64,7 +64,7 @@ function hayNovedades() { return !!(S && S.settings.entradaVista && S.settings.n
 /* ---------- 17 · Ocultar las cifras al momento ---------- */
 function alternarIncognito() {
   if (INCOG.on) return revelarCifras(); /* quitarlo pide Face ID o el PIN, si hay cerrojo */
-  INCOG.on = true; pintar(); anotarDonde(); vibrar("medio");
+  cambiarIncognito(true); anotarDonde(); vibrar("medio");
   avisar("Cifras ocultas. Para verlas, mantén pulsado otra vez");
 }
 ACC_EXTRA.incogAhora = alternarIncognito;

@@ -31,37 +31,30 @@ function familiasDial(privado) {
   return { fam: fam, etiquetas: true };
 }
 function htmlCine(privado) {
-  var CX = 195, CY = 422, D = familiasDial(privado), FAM = D.fam, semilla = 11;
-  var rnd = function () { semilla = (semilla * 16807) % 2147483647; return (semilla - 1) / 2147483646; };
-  var caida = function () { var a = rnd() * 2 * Math.PI, d = 190 + rnd() * 290; return [d * Math.cos(a), d * Math.sin(a) * 1.3, rnd() * 0.45]; };
+  var CX = 195, CY = 422, D = familiasDial(privado), FAM = D.fam;
   var bounds = [], acc = 0; FAM.forEach(function (f) { bounds.push(acc); acc += f[1]; });
-  var ticks = "", N = 120;
-  for (var i = 0; i < N; i++) {
-    var frac = i / N * 100, f = 0; bounds.forEach(function (b, j) { if (b <= frac + 1e-9) f = j; });
-    var th = -90 + i * 3, mayor = i % 10 === 0, prevF = 0;
-    bounds.forEach(function (b, j) { if (b <= (i - 1) / N * 100 + 1e-9) prevF = j; });
-    var borde = i === 0 || prevF !== f;
-    var L = borde ? 20 : mayor ? 16 : 11, x = CX + 74 * Math.cos(th * Math.PI / 180), y = CY + 74 * Math.sin(th * Math.PI / 180), c = caida();
-    ticks += '<i class="pt" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;--dx:" + c[0].toFixed(0) + "px;--dy:" + c[1].toFixed(0) + "px;--d:" + c[2].toFixed(2) + 's"><b class="tk" style="background:' + (borde ? "#fff" : FAM[f][0]) + ";--rot:" + (th + 90) + "deg;--L:" + L + "px;--d2:" + (1.45 + c[2]).toFixed(2) + 's"></b></i>';
-  }
   var etis = D.etiquetas ? FAM.map(function (fa, j) {
     var mid = -90 + (bounds[j] + fa[1] / 2) * 3.6, x = CX + 122 * Math.cos(mid * Math.PI / 180), y = CY + 122 * Math.sin(mid * Math.PI / 180);
     return '<span class="eti4" style="left:' + x.toFixed(0) + "px;top:" + y.toFixed(0) + "px;--d:" + (2.25 + j * 0.08).toFixed(2) + 's"><b class="num" style="color:' + fa[0] + '">' + Math.round(fa[1]) + " %</b><small>" + esc(fa[2]) + "</small></span>";
   }).join("") : "";
-  var base = "";
-  for (var k = 0; k < 18; k++) {
-    var bx = 121 + 44 * k / 17 + (rnd() * 2 - 1), by = 437 + (rnd() * 2.4 - 1.2), cc = caida(), sz = rnd() < 0.66 ? 3 : 4;
-    base += '<i class="pb" style="left:' + (bx - sz / 2).toFixed(1) + "px;top:" + (by - sz / 2).toFixed(1) + "px;width:" + sz + "px;height:" + sz + "px;background:" + FAM[Math.floor(rnd() * FAM.length)][0] + ";--dx:" + cc[0].toFixed(0) + "px;--dy:" + cc[1].toFixed(0) + "px;--d:" + (cc[2] * 0.5).toFixed(2) + 's"></i>';
-  }
   var slot = function (l, d) { return '<span class="s"><span class="ap" style="--d:' + d + 's">' + l + "</span></span>"; };
-  return '<div class="escena"><div class="base1">' + base + '</div><span class="linea1"></span>' +
+  return '<div class="escena"><span class="linea1"></span>' +
     '<div class="grafico encoge"><svg class="hil" width="390" height="844" viewBox="0 0 390 844" aria-hidden="true">' +
     '<circle class="draw" cx="195" cy="422" r="96" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1" pathLength="100" transform="rotate(-90 195 422)" style="--d:1.85s;--dur:.7s"/>' +
     '<circle class="draw" cx="195" cy="422" r="52" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1" pathLength="100" transform="rotate(90 195 422)" style="--d:1.95s;--dur:.7s"/></svg>' +
-    '<div class="orbita">' + ticks + '</div><span class="lente4 vidrio-c"><span class="k" style="font-size:8.5px;letter-spacing:.18em">Portfolio</span></span></div>' + etis +
+    '<span class="lente4 vidrio-c"><span class="k" style="font-size:8.5px;letter-spacing:.18em">Portfolio</span></span></div>' + etis +
     '<span class="impacto"></span><div class="marca">' + slot("M", 4.1) + '<span class="s"><span class="aguja" style="text-shadow:0 0 14px var(--accent)">1</span></span>' + slot("M", 4.16) +
     '<span class="s"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" style="overflow:visible"><circle class="pulso glow" cx="0" cy="0" r="9.5" fill="none" stroke="var(--accent)" stroke-width="3"/></svg></span>' +
     slot("N", 4.22) + slot("E", 4.28) + slot("Y", 4.34) + '</div></div><span class="skip">Toca para saltar</span>';
+}
+/* 2.22 · La arena llega de todas partes, forma el dial con tu reparto y se recoge en el «0» del nombre */
+function arenaCine(c, privado) {
+  var FAM = familiasDial(privado).fam, l = new ARENA.Lienzo("arena-cine"), R0 = Math.random; c.firstChild.appendChild(l.c); l.medir(390, 844); l.iniciar();
+  var partes = FAM.map(function (f) { return [Math.max(0, COLORES_HEX.indexOf(f[0])), f[1]]; }), n = new ARENA.Nube(10000); n.org = [195 - 86.6, 422 - 86.6]; ARENA.F.aro(n, 173.2, 173.2, { partes: partes }, false);
+  for (var i = 0; i < n.n; i++) { var a = R0() * Math.PI * 2, d = 300 + R0() * 260, k = i * 8; n.f[k] = 86.6 + Math.cos(a) * d; n.f[k + 1] = 86.6 + Math.sin(a) * d * 1.35; n.f[k + 3] = 1.7; n.f[k + 4] = n.a[i * 12 + 8]; n.f[k + 5] = 0; }
+  n.t0 = .1; n.dur = 1.35; n.ret = .55; n.lenta = .6; l.N = { d: n }; l.despertar();
+  setTimeout(function () { if (!l.c.isConnected) return; var z = new ARENA.Nube(10000); z.org = [195 - 11.2, 422 - 11.2]; ARENA.F.aro(z, 22.4, 22.4, { partes: partes }, false); z.desde(n, l.t, 0, n.org[0] - z.org[0], n.org[1] - z.org[1]); z.t0 = l.t; z.dur = .62; z.ret = .2; l.soltar(n); l.N = { d: z }; l.despertar(); }, 3080);
+  return function () { l.vivo = false; try { var e = l.gl && l.gl.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); } catch (e) {} };
 }
 /* ---------- Sonido de la entrada ----------
    Original, sintetizado en el momento con Web Audio: ni archivos ni nada de fuera (funciona en modo avión).
@@ -322,6 +315,7 @@ function entradaCine(motivo, alTerminar, opciones) {
   var inicio = Date.now();
   var ajustar = function () { var k = Math.min(window.innerWidth / 390, window.innerHeight / 844) * 1.0; c.firstChild.style.transform = "translate(-50%,-50%) scale(" + Math.max(0.7, Math.min(1.6, k)) + ")"; };
   ajustar(); window.addEventListener("resize", ajustar);
+  var apagar = arenaCine(c, opciones.privado);
   var hecho = false, t = setTimeout(salir, CINE_FIN), parar = sonarEntrada();
   var golpes = []; /* 2.4 · 3.5 [M14]: sin vibración en la cinemática; solo vibran los toques */
   function salir() {
@@ -336,7 +330,8 @@ function entradaCine(motivo, alTerminar, opciones) {
     /* Con cerrojo, su fondo es el de la animación: no se ve la pantalla de inicio entre una y otro. */
     c.classList.add("sale"); if (!opciones.privado) document.body.classList.remove("en-cine");
     window.removeEventListener("resize", ajustar);
-    setTimeout(function () { c.remove(); }, 560);
+    var kk = Math.max(0.7, Math.min(1.6, Math.min(window.innerWidth / 390, window.innerHeight / 844))); ARENA.semilla = { x: window.innerWidth / 2, y: window.innerHeight / 2, r: 9.6 * kk }; /* del «0» a la primera pantalla */
+    setTimeout(function () { apagar(); c.remove(); }, 560);
     if (alTerminar) alTerminar();
   }
   c.onclick = salir;

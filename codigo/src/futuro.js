@@ -36,13 +36,15 @@ function hojaYSi(modo) {
     cuerpo += '<div class="ysi-et"><span>Lo invertido cae un</span><b class="num" id="ysiCaida">' + st.caida + " %</b></div>" + rango("caida", 5, 70, 5, st.caida, "Cuánto cae lo invertido") +
       '<div class="ysi-res" id="ysiRes" aria-live="polite">' + resCaida(st) + "</div>";
   }
+  cuerpo = cuerpo.replace("</div>", "</div>" + '<div id="ysiDib">' + dibujoYSi(st) + "</div>"); /* la balanza, justo bajo los tres modos */
+  var balanza = function () { $("#ysiDib").innerHTML = dibujoYSi(st); ARENA.pintar(); };
   abrirHoja("¿Y si…?", cuerpo + NADA_SE_GUARDA, {
     alAccion: function (a) {
       if (a.indexOf("modo:") === 0) return hojaYSi(a.slice(5));
       if (a.indexOf("anios:") === 0) { st.anios = +a.slice(6); return hojaYSi(); }
     },
     alCambiar: function (ev, form) {
-      var el = ev.target, res = $("#ysiRes"); if (!res) return;
+      var el = ev.target, res = $("#ysiRes"); if (!res) return; setTimeout(function () { if ($("#ysiDib")) balanza(); }, 0);
       if (el.name === "pos") { if (st.pos !== el.value) { st.pos = el.value; hojaYSi(); } return; }
       if (el.name === "parte") { st.parte = +el.value; var r = simularVenta(S, st.pos, valorDe(st.pos) * st.parte / 100); form.elements.imp.value = centTexto(r.importe); res.innerHTML = resVenta(r); return; }
       if (el.name === "imp") { var v = valorDe(st.pos), x = Math.max(0, aCent(el.value)), r2 = simularVenta(S, st.pos, x); st.parte = v ? Math.min(100, r2.importe / v * 100) : 0; form.elements.parte.value = st.parte; res.innerHTML = resVenta(r2) + (x > v ? '<p class="tiny">Solo tienes ' + eur(v, 2) + ": calculo con todo.</p>" : ""); return; }
@@ -51,6 +53,14 @@ function hojaYSi(modo) {
     },
     alEnviar: function () { if (document.activeElement) document.activeElement.blur(); }
   });
+}
+/* A la izquierda, hoy; a la derecha, lo que pruebas. Lo que perderías se separa del montón */
+function dibujoYSi(st) {
+  var uc = estadoAlDia(S), a, b, ta = "Hoy", tb = "Tendrías", col = 13;
+  if (st.modo === "vender") { var r = st.pos && simularVenta(S, st.pos, valorDe(st.pos) * st.parte / 100); if (!r) return ""; a = r.antes; b = r.despues; tb = "Te quedarían"; col = 17; }
+  else if (st.modo === "mas") { var m0 = Math.max(0, mediaInvertida(S, 12)); a = maquinaTiempo(S, st.anios, m0).escenarios[1].valor; b = maquinaTiempo(S, st.anios, m0 + st.extra * 100).escenarios[1].valor; ta = "Como vas"; tb = "Metiendo más"; }
+  else { var c = simularCaida(S, st.caida); a = c.antes; b = c.despues; }
+  return '<div class="balanza">' + arena("balanza", { partes: partesFamilia(uc), a: a || 1, b: b || 0, col: col }, { k: "balanza", principal: true, clase: "ar-balanza" }) + '<div><span>' + ta + '</span><b class="num">' + eur(a) + '</b></div><div><span>' + tb + '</span><b class="num">' + eur(b) + "</b></div></div>";
 }
 function valorDe(posId) { var e = estadoAlDia(S); return e && e.v[posId] ? e.v[posId].val : 0; }
 function resVenta(r) {
@@ -86,13 +96,13 @@ function hojaMaquina() {
     campo("Metes cada mes", '<input class="importe" name="aporte" type="text" inputmode="decimal" value="' + esc(centTexto(st.aporte)) + '">', "Empiezo con tu media de los últimos 12 meses") +
     '<p class="tiny">Tres suposiciones sobre lo invertido; el dinero parado se queda igual. No descuenta Hacienda ni la inflación. <button type="button" class="textlink" data-h="rentab">Cambiar las rentabilidades</button></p>' + NADA_SE_GUARDA, {
     alAccion: function (a) {
-      if (a.indexOf("a:") === 0) { st.anios = +a.slice(2); var r = document.querySelector('#hoja [name="anios"]'); if (r) r.value = st.anios; $("#maqRes").innerHTML = resMaquina(st); return; }
+      if (a.indexOf("a:") === 0) { st.anios = +a.slice(2); var r = document.querySelector('#hoja [name="anios"]'); if (r) r.value = st.anios; $("#maqRes").innerHTML = resMaquina(st); ARENA.pintar(); return; }
       if (a === "rentab") { cerrarHoja(); setTimeout(function () { ACC.parametros(); }, 280); }
     },
     alCambiar: function (ev) {
       var el = ev.target;
       if (el.name === "anios") st.anios = +el.value; else if (el.name === "aporte") st.aporte = Math.max(0, aCent(el.value)); else return;
-      $("#maqRes").innerHTML = resMaquina(st);
+      $("#maqRes").innerHTML = resMaquina(st); ARENA.pintar();
     },
     alEnviar: function () { if (document.activeElement) document.activeElement.blur(); }
   });
@@ -105,7 +115,9 @@ function resMaquina(st) {
   var nombres = { prudente: "Prudente", media: "Media", optimista: "Optimista" };
   return '<div class="k">' + (st.anios ? "En " + y + " · dentro de " + st.anios + (st.anios === 1 ? " año" : " años") : "Hoy") + "</div>" +
     '<div class="cifra-grande maq-cifra">' + cifraPartida(media.valor) + "</div>" +
-    '<svg class="maq-graf" viewBox="0 0 320 120" width="100%" height="120" preserveAspectRatio="none" role="img" aria-label="Tres caminos posibles">' +
+    arena("columnas", { priv: false, g: .34, c: colsMaquina(m, st.anios, 6) }, { k: "maq", principal: true, clase: "ar-maq" }) +
+    '<div class="maq-ley"><span><i style="background:#b8c6d8"></i>Lo de hoy</span><span><i style="background:#46acf0"></i>Lo que metes</span><span><i style="background:#be70f4"></i>Lo que crece</span></div>' +
+    '<svg class="maq-graf" viewBox="0 0 320 120" width="100%" height="74" preserveAspectRatio="none" role="img" aria-label="Tres caminos posibles">' +
     linea(m.escenarios[2].serie, "optimista") + linea(media.serie, "media") + linea(m.escenarios[0].serie, "prudente") + "</svg>" +
     '<div class="maq-esc">' + m.escenarios.map(function (e) { return '<div class="' + e.id + '"><span><i></i>' + nombres[e.id] + " · " + numTexto(e.pct) + ' %</span><b class="num">' + eur(e.valor) + "</b></div>"; }).join("") +
     "</div>" + (st.anios ? '<p class="maq-puesto">De eso habrás puesto tú <b class="num">' + eur(m.puesto) + "</b> (lo de hoy más lo que metas).</p>" : "");
@@ -121,6 +133,7 @@ function hojaVida() {
     var a = Math.floor(m.meses / 12), r = m.meses % 12;
     cuerpo = '<div class="vida-num"><b class="num">' + m.meses + "</b><span>" + (m.meses === 1 ? "mes" : "meses") + "</span></div>" +
       '<p class="vida-frase">' + (a ? "Son " + a + (a === 1 ? " año" : " años") + (r ? " y " + r + (r === 1 ? " mes" : " meses") : "") + " " : "") + "viviendo de lo que tienes, sin ingresar nada, gastando " + eur(m.gasto) + " al mes.</p>" +
+      (m.meses ? arena("meses", { t: Math.min(120, m.meses), s: m.mesesParado }, { k: "meses", principal: true, clase: "ar-meses", estilo: "aspect-ratio:" + 12 + "/" + Math.ceil(Math.min(120, m.meses) / 12) }) + '<div class="maq-ley"><span><i style="background:#1cba86"></i>Sin vender nada</span><span><i style="background:#3a80ff"></i>Vendiendo</span><span>Cada fila, un año</span></div>' : "") +
       '<div class="ysi-res">' + filaRes("Si lo vendieras todo hoy", eur(m.neto)) + (m.hacienda || m.comision ? filaRes("Ya restado: Hacienda y comisiones", "−" + eur(m.hacienda + m.comision)) : "") +
       filaRes("Sin vender nada (solo lo parado)", m.mesesParado + (m.mesesParado === 1 ? " mes" : " meses")) + "</div>" +
       (m.pension ? '<p class="tiny">No cuento tu plan de pensiones (' + eur(m.pension) + "): no se puede sacar cuando quieras.</p>" : "") +

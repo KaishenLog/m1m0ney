@@ -22,14 +22,16 @@ function abrirHoja(titulo, cuerpo, op) {
   /* Un solo envío: si la hoja ya se está cerrando (o la ha sustituido otra), el segundo toque de un doble toque no guarda otra vez. */
   form.onsubmit = function (e) { e.preventDefault(); if (hojaActual !== op || !h.classList.contains("on")) return; if (op.alEnviar) op.alEnviar(leerForm(form), form); };
   form.oninput = function (e) { if (op.alCambiar) op.alCambiar(e, form); };
-  cargarMiniaturas(h);
+  cargarMiniaturas(h); ARENA.pintar();
+  var ap = desplazador(), my = ap.scrollTop + ap.clientHeight / 2; ["#cielo", "#vista"].forEach(function (s) { var e = $(s); e.style.transformOrigin = "50% " + (my - e.offsetTop) + "px"; }); if (ARENA.capa()) ARENA.capa().style.transformOrigin = "50% " + (my - ARENA.capa().offsetTop) + "px";
+  document.body.classList.add("con-hoja"); /* C12 · el fondo se aleja */
   if (op.foco) { var f = h.querySelector(op.foco); if (f) setTimeout(function () { f.focus(); }, 280); }
 }
 function cerrarHoja() {
   var h = $("#hoja"), velo = $("#velo");
   h.classList.remove("on"); velo.classList.remove("on");
-  hojaActual = null;
-  setTimeout(function () { if (!hojaActual) { h.hidden = true; velo.hidden = true; h.innerHTML = ""; h.style.zIndex = ""; velo.style.zIndex = ""; } }, 260);
+  hojaActual = null; document.body.classList.remove("con-hoja");
+  setTimeout(function () { if (!hojaActual) { h.hidden = true; velo.hidden = true; h.innerHTML = ""; ARENA.pintar(); h.style.zIndex = ""; velo.style.zIndex = ""; } }, 260);
 }
 /* Guardar una edición buscando el registro por su id (no por el objeto: si los datos se recargaron con la hoja abierta, el objeto ya no es el mismo). */
 function reemplazarPorId(lista, id, x) { x.id = x.id || id; var i = lista.findIndex(function (y) { return y.id === id; }); if (i >= 0) lista[i] = x; else lista.push(x); }
