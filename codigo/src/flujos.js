@@ -492,7 +492,7 @@ function flujoCorte(soloIds) {
       var e = F.entradas[r.pos.id], mon = monDe(r);
       if (conAviso(r)) {
         var mesAnt = x.antes ? MESES_L[fechaDe(x.antes.date).getMonth()] : "la foto anterior";
-        revisa.push('<div class="fm-rev"><div><b>' + esc(r.pos.name) + ' · <span class="num">' + pctTxt(pctCambio(r, e.nat)) + "</span></b><small>Pusiste " + dinero(e.nat, mon, 0) + "; en " + esc(mesAnt) + " valía " + dinero(natDe(r.anterior), mon, 0) + ". ¿Una errata?</small></div>" +
+        revisa.push('<div class="fm-rev"><div><b>' + esc(r.pos.name) + ' · <span class="num">' + pctTxt(pctCambio(r, e.nat)) + "</span></b><small>Has escrito " + dinero(e.nat, mon, 0) + "; en " + esc(mesAnt) + " valía " + dinero(natDe(r.anterior), mon, 0) + ". ¿Una errata?</small></div>" +
           '<button type="button" class="btn" data-f="ir:' + r.pos.id + '">Corregir</button></div>');
       } else if ((!e || e.saltada) && r.anterior) {
         revisa.push('<div class="fm-rev"><div><b>' + esc(r.pos.name) + "</b><small>Se queda con " + dinero(natDe(r.anterior), mon, 0) + " del " + fechaCorta(x.antes ? x.antes.date : F.fecha) + ", marcada «sin actualizar»</small></div>" +
@@ -1022,28 +1022,20 @@ function compartirODescargar(nombre, archivo, hecho) {
   else descargarArchivo(nombre, archivo, hecho);
 }
 
-/* Recordatorio mensual: una web gratuita no puede enviar notificaciones; el calendario del móvil sí. */
-function icsRecordatorio(dia, hora) {
-  var d = fechaDe(hoyISO()); if (d.getDate() >= dia) d.setMonth(d.getMonth() + 1); d.setDate(Math.min(dia, 28));
-  var hh = hora.replace(":", "") + "00", f = hoyISO(d).replace(/-/g, "");
-  var ahora = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//M1M0NEY//ES", "CALSCALE:GREGORIAN", "BEGIN:VEVENT", "UID:m1m0ney-foto-mensual@m1m0ney", "DTSTAMP:" + ahora,
-    "DTSTART:" + f + "T" + hh, "DURATION:PT10M", "RRULE:FREQ=MONTHLY;BYMONTHDAY=" + Math.min(dia, 28), "SUMMARY:M1M0NEY · la foto del mes",
-    "DESCRIPTION:Abre M1M0NEY y apunta lo que vale cada cosa. Unos 2 minutos.", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:La foto del mes", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-}
+/* Recordatorio mensual: una web gratuita no puede enviar notificaciones; tu calendario sí. 2.19: Google, Outlook o cualquier otro (comodidad.js). */
 function hojaRecordatorio(alTerminar) {
   var r = S.settings.recordatorio || { dia: 1, hora: "20:00" };
   abrirHoja("Recordatorio mensual", '<p class="flujo-sub" style="margin-top:0">¿Qué día del mes hacemos la foto?</p>' +
     selector("dia", [1, 5, 10, 15, 20, 25, 28].map(function (n) { return { v: n, t: "Día " + n }; }), r.dia) +
     campo("Hora", selector("hora", ["09:00", "13:00", "20:00", "22:00"].map(function (h) { return { v: h, t: h }; }), r.hora)) +
-    '<div class="nota">Una app web gratuita no puede enviarte notificaciones. Este botón crea un evento que se repite cada mes en el calendario de tu móvil, que es quien te avisa. Además, la app te lo recuerda en «Lo próximo».</div>' +
-    botonera(icono("reloj", 18) + "Añadir al calendario", S.settings.recordatorio ? '<button type="button" class="btn" data-h="quitar">Quitar</button>' : null), {
-    alAccion: function (a) { if (a === "quitar") { S.settings.recordatorio = null; guardar(); cerrarHoja(); pintar(); if (alTerminar) alTerminar(); } },
-    alEnviar: function (v) {
-      var rec = { dia: Number(v.dia || 1), hora: v.hora || "20:00" };
+    '<div class="nota">Una app web gratuita no puede enviarte notificaciones: te avisa tu calendario, cada mes. El evento solo te recuerda abrir M1M0NEY. Además, la app te lo recuerda en «Lo próximo».</div>' +
+    botonesCalendario() + (S.settings.recordatorio ? '<button type="button" class="textlink" data-h="quitar" style="margin-top:14px">Quitar el recordatorio de la app</button><p class="tiny" style="margin:2px">El evento se borra en tu calendario.</p>' : ""), {
+    alAccion: function (a, el, form) {
+      if (a === "quitar") { S.settings.recordatorio = null; guardar(); cerrarHoja(); pintar(); if (alTerminar) alTerminar(); return; }
+      if (a.indexOf("cal:") !== 0) return;
+      var v = leerForm(form), rec = { dia: Number(v.dia || 1), hora: v.hora || "20:00" };
       S.settings.recordatorio = rec; guardar();
-      var archivo = new File([icsRecordatorio(rec.dia, rec.hora)], "M1M0NEY foto mensual.ics", { type: "text/calendar" });
-      compartirODescargar(archivo.name, archivo, function () { avisar("Ábrelo para añadirlo a tu calendario"); });
+      ponerEnCalendario(a.slice(4), eventoFoto(rec));
       cerrarHoja(); pintar(); if (alTerminar) alTerminar();
     }
   });
@@ -1151,6 +1143,7 @@ function flujoMovimiento(kind, pre) {
   if (pre.desde !== undefined) M.desde = vale(pre.desde);
   if (pre.hacia !== undefined) M.hacia = vale(pre.hacia);
   if (M.desde && M.desde === M.hacia) M.hacia = null;
+  if (pre.objetivoId) M.objetivoId = pre.objetivoId;
   var hoy = estadoAlDia(S);
   var disponible = function (id) { var e = hoy && hoy.v[id]; return e ? e.val : 0; };
   /* Tipo interno deducido de «desde» y «hacia» */
@@ -1534,8 +1527,8 @@ function flujoMovimiento(kind, pre) {
       volver: true, foco: '[name="name"]',
       alAccion: function (a) { if (a === "__volver") elegirPos(rol); },
       alEnviar: function (f, form) {
-        var nom = (f.name || "").trim(); if (!nom) { form.querySelector('[name="name"]').focus(); return avisar("Ponle un nombre"); }
-        if (!f.tipoId) return avisar("Elige un tipo");
+        var nom = (f.name || "").trim(); if (!nom) return avisarCampo("name", "Ponle un nombre");
+        if (!f.tipoId) return avisarCampo("tipoId", "Elige un tipo");
         var x = { id: uid("p"), createdAt: new Date().toISOString(), name: nom, tipoId: f.tipoId, providerId: null, currency: base(), precio: null, units: null, motivo: "", desc: "", cada: null, regla: null,
           icono: null, forma: null, color: null, candidata: false, practica: !!(otro && otro.practica && M.verbo === "movi"), active: true, fotos: [] };
         cerrarHoja(); cambiar(function () { S.posiciones.push(x); }, "Posición añadida: " + nom);
@@ -1778,7 +1771,7 @@ function cargoOtra(posId) {
   var x = datosCargo(posId); if (!x) return pintar();
   abrirHoja("¿Cuánto te cobraron?", campo("Comisión de " + x.pos.name, importe("amount", x.importe), "Desde " + x.de.name) + botonera("Apuntar"), {
     foco: '[name="amount"]',
-    alEnviar: function (f) { var c = aCent(f.amount); if (!c) return avisar("Escribe el importe"); cerrarHoja(); apuntarCargo(x, c); }
+    alEnviar: function (f) { var c = aCent(f.amount); if (!c) return avisarCampo("amount", "Escribe el importe"); cerrarHoja(); apuntarCargo(x, c); }
   });
 }
 function cargoNo(posId) {
@@ -1907,7 +1900,7 @@ function arrastreHoja() {
   /* Solo cuenta en hojas con botón de guardar: las que guardan al momento (tamaño, giro, notas del lienzo) no tienen nada que perder. */
   h.addEventListener("input", function (e) { if (e.target.matches("input:not([type=range]):not([type=search]), textarea, select") && h.querySelector("button[type=submit]")) h.dataset.sucio = "1"; });
   h.addEventListener("touchstart", function (e) {
-    if (e.touches.length > 1 || e.target.closest("input[type=range], .tablero, textarea")) return;
+    if (e.touches.length > 1 || e.target.closest("input[type=range], .tablero, textarea, #cmSvg")) return;
     var enCab = e.target.closest(".asa, .hoja-cab");
     if (!enCab && (h.scrollTop > 0 || h.dataset.sucio)) return;
     y0 = e.touches[0].clientY; t0 = Date.now(); d = 0; activo = !!enCab;
@@ -1953,7 +1946,9 @@ function arrancar() {
   var mostrar = function () {
     $("#app").hidden = false;
     if (!S) { S = estadoVacio(); }
-    var seguir = function () { if (!S.onboarded) flujoBienvenida(); else pintar(true); };
+    aplicarTexto();
+    var alturaAntes = S.onboarded ? recordarDonde() : (_dondeListo = true, null); /* 2.19 · vuelve a donde estabas */
+    var seguir = function () { if (!S.onboarded) flujoBienvenida(); else { pintar(true); volverDonde(alturaAntes); alturaAntes = null; } };
     /* 1,5 s de carga con el logo (desde que se abre la app) y luego la animación o, sin ella, el cerrojo. */
     /* Cinemática: 1,5 s de logo y la animación. El resto de aperturas: logo 0,3 s y fundido de 300 ms [A10]. */
     secuenciaEntrada(motivo, seguir, (motivo ? 1500 : 300) - (window.performance ? performance.now() : 0));
@@ -1966,7 +1961,7 @@ function arrancar() {
     setTimeout(function () { refrescarPreciosVivos(true); }, 900);
     if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes → Copia"); }, 1200);
   };
-  vigilarCerrojo(); vigilarHapticos();
+  vigilarCerrojo(); vigilarHapticos(); montarToqueLargo();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */
   mostrar();
 

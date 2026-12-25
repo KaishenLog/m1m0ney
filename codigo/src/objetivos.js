@@ -166,8 +166,8 @@ function vacioObjetivos() {
     '<div class="fantasma" style="left:6%;top:10px;width:58%;transform:rotate(-2deg)"><span>🗾</span><i></i><i class="c"></i></div>' +
     '<div class="fantasma" style="right:4%;top:70px;width:34%;transform:rotate(3deg)"><span>🛟</span><i></i></div>' +
     '<div class="fantasma" style="left:16%;top:200px;width:44%;transform:rotate(1.5deg)"><span>⛵</span><i></i><i class="c"></i></div></div>' +
-    '<div class="vacio-txt"><h3>Pon aquí lo que quieres conseguir</h3><p>Un viaje, un colchón de seis meses, aprender a bucear. Los de dinero avanzan solos con tu patrimonio; los de vida, con los pasos que marques.</p>' +
-    '<button class="btn prim" data-a="nuevoObj">' + icono("mas", 18) + "Mi primer objetivo</button>" +
+    '<div class="vacio-txt"><h3>Pon aquí lo que quieres conseguir</h3><p>Un viaje, un colchón de seis meses, aprender a bucear. Los de dinero avanzan solos con tu patrimonio; los de vida, con los pasos que marques.</p>' + ejemploVacio("10.000 € en indexados para " + (Number(hoyISO().slice(0, 4)) + 2)) +
+    '<button class="btn prim" data-a="nuevoObj">' + icono("mas", 18) + "Crear</button>" +
     '<p class="tiny" style="margin-top:14px">Sin plazo si no quieres: ponle fecha solo si te ayuda.</p></div>';
 }
 
@@ -395,7 +395,7 @@ function hojaDetalleObjetivo(id) {
     cuerpo += '<div class="panel pad"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num t2">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + '"></i></span>' +
       '<p class="ritmo" style="color:' + c + '">' + icono("subir", 14) + esc(t.ritmo) + "</p>" +
       (usoObjetivo(o) === "manual" ? '<p class="tiny">Cuenta ' + esc(fuenteTexto(o)) + ". No suma en tu patrimonio: lo actualizas tú.</p>" + '<button type="button" class="btn ancho" data-h="llevo" style="margin-top:8px">' + icono("editar", 18) + "Actualizar lo que llevo</button></div>" :
-      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo que has puesto" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada foto.") + "</p>" +
+      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo aportado" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada foto.") + "</p>" +
       (!o.repite && hudFuenteObjetivo(o) && S.cortes.length > 1 ? '<div class="det-hud">' + hudBoton("obj:" + o.id, "este objetivo en el gráfico") + "</div>" : "") + "</div>");
     avisosApartados(S).forEach(function (av) {
       if (av.conflicto && av.objetivo.id === o.id) cuerpo += '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(av.pos.name) + " ya es entera para " + esc(av.de.titulo) + ". Este objetivo no cuenta nada de ella: edítalo y aparta una parte.</div>";
@@ -491,7 +491,7 @@ function hojaFormObjetivo(o, borrador) {
           li ? "Libres: " + eur(li.libre) + " de " + eur(li.val) + (modo === "porcentaje" ? ". En % sube y baja con el mercado" : ". En euros se queda fijo") : "");
     }
     if (fsel === "manual") cuerpo += campo("Lo que llevas ahora", importe("llevo", d._llevo != null ? d._llevo : llevaManual(d), "640"), "Efectivo, lo que te guarda alguien, lo que te deben. No cuenta en tu patrimonio");
-    cuerpo += d.repite || fsel === "manual" ? "" : campo("Con", selector("cuenta", [{ v: "valor", t: "Lo que vale" }, { v: "aportado", t: "Lo que he puesto" }], d.cuenta));
+    cuerpo += d.repite || fsel === "manual" ? "" : campo("Con", selector("cuenta", [{ v: "valor", t: "Lo que vale" }, { v: "aportado", t: "Lo aportado" }], d.cuenta));
   } else if (!d.repite) {
     cuerpo += campo("Pasos (uno por línea)", '<textarea name="pasos" rows="4" placeholder="Matrícula&#10;Módulo de seguridad&#10;Examen teórico">' + esc((d.pasos || []).map(function (p) { return p.t; }).join("\n")) + "</textarea>", "Opcional. Al marcar el último, se celebra el logro.");
   }
@@ -541,8 +541,8 @@ function hojaFormObjetivo(o, borrador) {
     },
     alEnviar: function (v, form) {
       leer(form);
-      if (!d.titulo.trim()) return avisar("Ponle un nombre");
-      if (d.clase === "dinero" && !(d.meta > 0)) return avisar("Pon la meta en euros");
+      if (!d.titulo.trim()) return avisarCampo("titulo", "Ponle un nombre");
+      if (d.clase === "dinero" && !(d.meta > 0)) return avisarCampo("meta", "Pon la meta en euros");
       if (d.clase === "dinero") {
         var ftp = d.fuente.tipo;
         if (/^(familia|tipo|proveedor|posiciones)$/.test(ftp) && !(d.fuente.ids || []).length) return avisar("Elige de dónde sale");

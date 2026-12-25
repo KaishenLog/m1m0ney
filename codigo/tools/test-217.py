@@ -8,7 +8,7 @@ SHOT = "/home/claude/rev/f217/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:300] if det != "" else ""))
 def datos():
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.17.0"; return d
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.0"; return d
 HOJA = "(()=>{const h=document.querySelector('#hoja');return h&&!h.hidden&&h.classList.contains('on')?h.innerText.replace(/[\\u202f\\xa0]/g,' '):null})()"
 async def main():
     os.makedirs(SHOT, exist_ok=True)

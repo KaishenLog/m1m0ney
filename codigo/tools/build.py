@@ -5,7 +5,7 @@ Uso: python3 tools/build.py
 Las fotos del cielo se leen de src/cielo/{amanecer,dia,atardecer,noche}.(webp|jpg|png).
 Para cambiar una foto basta con sustituir el archivo y volver a ejecutar este script.
 """
-import base64, pathlib, sys
+import base64, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -21,10 +21,26 @@ def cielo(nombre):
     return ""  # sin foto: la app dibuja un degradado
 
 
+def escala_texto(css):
+    """2.19 · «Texto más grande»: cada tamaño de letra (y el alto de los botones) se multiplica por --tx.
+    El gráfico a pantalla completa, el Campo, la cinemática, el cerrojo y la rueda guardan sus medidas."""
+    fuera = re.compile(r"#hud|\.hud|\.dib|\.cmp|\.cz-|#patio|\.pt-|#cine|\.cn\b|#cerrojo|\.cerrojo|#carga|#puerta|\.logo-m|\.txt-p|#rueda|\.rueda|#visor|\.eje|text\b|#tabbar|\.tabbar|@")
+    letra = re.compile(r"(font-size:\s*|font:[^;{}]*?\s)((?:\d*\.)?\d+)(px|rem)\b")
+    alto = re.compile(r"(min-height:\s*)((?:\d*\.)?\d+)(px)\b")
+    def regla(m):
+        sel, cuerpo = m.group(1), m.group(2)
+        if fuera.search(sel): return m.group(0)
+        cuerpo = letra.sub(lambda x: "%scalc(%s%s * var(--tx, 1))" % x.groups(), cuerpo)
+        if re.search(r"\.btn\b|\.chip\b|\.fila\b|\.ajuste\b", sel): cuerpo = alto.sub(lambda x: "%scalc(%s%s * var(--tx, 1))" % x.groups(), cuerpo)
+        return sel + "{" + cuerpo + "}"
+    return re.sub(r"([^{}]*)\{([^{}]*)\}", regla, css)
+
+
 def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "entrada.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "copiloto.js", "futuro.js", "cuentas.js", "flujos.js"))
+    css = escala_texto(css)
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "flujos.js"))
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
     # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
     lugares = {}

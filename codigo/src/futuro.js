@@ -130,7 +130,7 @@ function hojaVida() {
     foco: m.gasto > 0 ? null : '[name="gasto"]',
     alEnviar: function (f) {
       var g = Math.max(0, aCent(f.gasto || ""));
-      if (!g) return avisar("Escribe cuánto gastas al mes, por ejemplo 1.200");
+      if (!g) return avisarCampo("gasto", "Escribe cuánto gastas al mes, por ejemplo 1.200");
       if (frenarEnHoja(document.querySelector("#hoja form"), sospechaGasto(g))) return;
       S.settings.gastoMensual = g; guardar(); pintar(); hojaVida();
     }

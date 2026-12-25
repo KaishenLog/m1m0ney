@@ -120,7 +120,7 @@ function fraseCamino(d) {
 }
 function hojaCamino() {
   var d = datosCamino();
-  if (!d) return abrirHoja("Tu camino", '<p class="quiet">Con dos fotos del mes verás aquí el recorrido: lo que pusiste, lo que hizo el mercado y lo que sería tuyo.</p>', {});
+  if (!d) return abrirHoja("Tu camino", '<p class="quiet">Con dos fotos del mes verás aquí el recorrido: lo aportado, lo que hizo el mercado y lo que sería tuyo.</p>', {});
   ui.cm = ui.cm || {};
   var s = d.serie, ult = s.length - 1, peor = peorTramo(s), firma = s[ult].d + "|" + s[ult].val + "|" + s.length;
   var nuevo = esNuevo("camino", firma);
@@ -129,10 +129,10 @@ function hojaCamino() {
   var chip = function (k, t) { return '<button type="button" class="chip cm-chip cm-chip-' + k + (ui.cm[k] === false ? "" : " on") + '" data-h="cm:' + k + '" aria-pressed="' + (ui.cm[k] !== false) + '">' + t + "</button>"; };
   var cuerpo = '<p class="conclusion">' + esc(fraseCamino(d)) + "</p>" +
     '<div class="cm-cab"><b class="num" id="cmVale"></b><span id="cmMes"></span></div>' +
-    '<div class="cm-tres"><div><span class="k">Pusiste</span><b class="num" id="cmPuesto"></b></div><div><span class="k">Del mercado</span><b class="num" id="cmMerc"></b></div><div><span class="k">Tuyo tras Hacienda</span><b class="num" id="cmNeto"></b></div></div>' +
+    '<div class="cm-tres"><div><span class="k">Aportado</span><b class="num" id="cmPuesto"></b></div><div><span class="k">Del mercado</span><b class="num" id="cmMerc"></b></div><div><span class="k">Tuyo tras Hacienda</span><b class="num" id="cmNeto"></b></div></div>' +
     '<svg id="cmSvg" viewBox="0 0 ' + CM_W + " " + CM_H + '" width="100%" role="img" aria-label="Tu patrimonio desde ' + esc(mesAnio(s[0].d)) + ". Desliza el dedo para leer cada foto.\"></svg>" +
     '<div class="cm-ejes"><span>' + mesAnio(s[0].d) + '</span><span id="cmFin"></span></div>' +
-    '<div class="chips cm-chips">' + chip("puesto", "Pusiste") + chip("neto", "Tuyo") + (d.meta ? chip("meta", "Meta") : "") + '<button type="button" class="textlink cm-otra" data-h="cm:otra">↻ Ver otra vez</button></div>' +
+    '<div class="chips cm-chips">' + chip("puesto", "Aportado") + chip("neto", "Tuyo") + (d.meta ? chip("meta", "Meta") : "") + '<button type="button" class="textlink cm-otra" data-h="cm:otra">↻ Ver otra vez</button></div>' +
     (peor ? '<p class="tiny">El peor tramo fue hasta ' + mesAnio(s[peor.i].d) + ": el mercado te quitó " + eur(-peor.cent) + ".</p>" : "") +
     (pie ? '<p class="tiny">' + esc(pie) + "</p>" : "");
   var dib;
@@ -223,7 +223,7 @@ function respuestaHTML(q, animar) {
     r.barras.map(function (b, k) {
       return '<div class="pr-barra ' + b[3] + '" style="--k:' + k + '"><div><span>' + esc(b[0]) + '</span><b class="num">' + esc(b[1]) + '</b></div><span class="pr-pista"><i style="width:' + Math.max(1.5, Math.abs(b[2]) / max * 100).toFixed(1) + '%"></i></span></div>';
     }).join("") + (r.pie ? '<p class="tiny">' + esc(r.pie) + "</p>" : "") +
-    (r.ir ? '<button type="button" class="textlink" data-a="' + r.ir[0] + '">' + r.ir[1] + " ›</button>" : "") + "</div>";
+    (r.ir ? '<button type="button" class="textlink" data-h="ir:' + r.ir[0] + '">' + r.ir[1] + " ›</button>" : "") + "</div>";
 }
 function hojaPreguntale() {
   var l = preguntasHay(); if (!l.length) return;
@@ -234,7 +234,7 @@ function hojaPreguntale() {
     '<p class="tiny pr-nota">Respondo con tus cifras, dentro del móvil. No opino sobre qué comprar o vender.</p>';
   abrirHoja("Pregúntale", cuerpo, {
     alAccion: function (a) {
-      if (a.indexOf("pr:") !== 0) return;
+      if (irDeHoja(a) || a.indexOf("pr:") !== 0) return;
       var q = l.filter(function (x) { return x.id === a.slice(3); })[0]; if (!q || q.id === sel.id) return;
       sel = q; ui.pregunta = q.id;
       $("#hoja").querySelectorAll(".pr-preguntas .chip").forEach(function (c) { var on = c.dataset.h === a; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); });
@@ -275,7 +275,7 @@ function frasePeso(grupos) {
 function fraseTuyoMercado(t) {
   var ben = t.val - t.inv;
   if (t.val <= 0) return "";
-  if (ben < 0) return "Hoy tienes menos de lo que pusiste.";
+  if (ben < 0) return "Hoy tienes menos de lo aportado.";
   var diez = Math.round(ben / t.val * 10);
   return diez < 1 ? "Casi todo lo que tienes lo has puesto tú." : "De cada 10 euros que tienes, " + (diez === 1 ? "1 lo ha" : diez + " los ha") + " puesto el mercado.";
 }

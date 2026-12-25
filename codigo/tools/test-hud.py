@@ -3,7 +3,7 @@
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.17.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.20.0"
 SHOT = "/home/claude/rev/f25/"
 res = []
 import os; FECHA = os.environ.get("FECHA", "2026-11-23T10:00:00")  # fecha fija: la ventana del gráfico depende del día (un logro puede caer bajo el dedo)
@@ -50,9 +50,9 @@ async def main():
         await toque(cdp, "touchStart", [(x1, yy)]); await pg.wait_for_timeout(30)
         await toque(cdp, "touchStart", [(x1, yy), (x2, yy)]); await pg.wait_for_timeout(200)
         await toque(cdp, "touchMove", [(x1 + 1, yy), (x2 - 1, yy)]); await pg.wait_for_timeout(80)
-        await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(120)
         r = await J("[!!HUD.med, HUD.med&&HUD.med.a<HUD.med.b, document.querySelector('.hud-lect').innerText]")
-        ok("Medir · dos dedos quietos miden un tramo (se queda al soltar) con rentabilidad anual y mayor caída", r[0] and r[1] and "Rentabilidad anual" in r[2] and "Mayor caída" in r[2], r[2].replace("\n", " · "))
+        await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(120)
+        ok("Medir · dos dedos quietos miden un tramo (al levantarlos vuelve la lectura) con rentabilidad anual y mayor caída", r[0] and r[1] and await J("!HUD.med") and "MIDIENDO" in r[2].upper() and "Rentabilidad anual" in r[2] and "Mayor caída" in r[2], r[2].replace("\n", " · "))
         # 5 · TIR del tramo = tirAnual; menos de 3 meses: «necesito 3 meses»
         r = await J("(()=>{const v=HUD.d.val, a=HUD.d.pts[v[v.length-13]].fecha, b=HUD.d.pts[v[v.length-1]].fecha; return [tirFuente(S,{tipo:'total'},a,b)===tirAnual(S,a,b), tirAnual(S,a,b)]})()")
         await J("HUD.med={a:HUD.d.val[HUD.d.val.length-3],b:HUD.d.val[HUD.d.val.length-1]}; hudLectura(); 0")
@@ -122,9 +122,9 @@ async def main():
         await pg.screenshot(path=SHOT + "hud-6-capas.png")
         nota = await J("document.querySelector('.hud-nota').textContent")
         await J("document.querySelector('[data-hud=\"cerrarHoja\"]').click(); 0"); await pg.wait_for_timeout(250)
-        ll = await J("(document.querySelector('.hud-llegas')||{}).innerText||''")
+        ll = await J("document.querySelector('.hud-lect').innerText")
         cap = await J("(()=>{const b=document.querySelector('[data-hud=\"capas\"]');return (b.getAttribute('aria-label')||b.textContent).split(' (')[0]})()")  # 2.11: el asa de capas lo dice en su nombre accesible
-        ok("Capas · cuatro «Pronto» desactivadas; la proyección pone «Todo + futuro», el cono y «cuándo llegas»; la nota dice «No es una previsión»", len(pronto) == 4 and all("Pronto" in x for x in pronto) and "No es una previsión" in nota and "CUÁNDO LLEGAS" in ll.upper() and "Con la media" in ll and cap == "Capas · 6" and await J("!!document.querySelector('.hud-cono') && !!document.querySelector('.hud-futuro')"), [pronto, ll.replace("\n", " · "), cap])
+        ok("Capas · siete casillas, sin «Pronto»; la proyección pone «Todo + futuro», el cono y «cuándo llegas»; la nota dice «No es una previsión»", pronto == ["Compras"] and "No es una previsión" in nota and "CUÁNDO LLEGAS" in ll.upper() and "Con la media" in ll and cap == "Capas · 6" and await J("!!document.querySelector('.hud-cono') && !!document.querySelector('.hud-futuro')"), [pronto, ll.replace("\n", " · "), cap])
         await pg.screenshot(path=SHOT + "hud-6-proyeccion.png")
         await J("cerrarHud(true); 0"); await pg.wait_for_timeout(200)
         # Posición en modo precio desde la ficha
@@ -134,12 +134,12 @@ async def main():
         await pg.screenshot(path=SHOT + "hud-7-precio.png")
         # 4 · coste medio en la última foto = coste FIFO de la ficha
         r4 = await J("(()=>{const s=serie(S,{fuente:{tipo:'posicion',id:'p-msci'}}), l=s.puntos.filter(Boolean).pop(), u=ultimoCorte(S), e=u.v['p-msci']; return [l.costeMedio, Math.round(costeFIFO(S,'p-msci',e.units,u.date)/e.units), Math.round(e.inv/e.units)]})()")
-        ok("Posición · desde la ficha abre «MSCI WORLD · PRECIO» con precio, «sobre lo que te costó», participaciones y máximo", r[0] == "precio" and "PRECIO" in r[1].upper() and "sobre lo que te costó" in r[2] and "participaciones" in r[2] and "máximo" in r[2], r[2].replace("\n", " · "))
+        ok("Posición · desde la ficha abre «MSCI WORLD · PRECIO» con precio, «sobre tu coste medio», participaciones y máximo", r[0] == "precio" and "PRECIO" in r[1].upper() and "sobre tu coste medio" in r[2] and "participaciones" in r[2] and "máximo" in r[2], r[2].replace("\n", " · "))
         ok("4 · el coste medio en la última foto coincide con el coste FIFO de la ficha", r4[0] == r4[1] == r4[2], r4)
         await J("document.querySelector('[data-hud=\"girar\"]').click(); 0"); await pg.wait_for_timeout(300)
         lat = await J("[...document.querySelectorAll('.hud-lat .hud-et')].map(e=>e.textContent)")
         await pg.screenshot(path=SHOT + "hud-8-precio-girado.png")
-        ok("Posición · en horizontal, paneles Ganancia, Rentabilidad anual y Si vendieras hoy (≈, estimación)", lat == ["Ganancia", "Rentabilidad anual", "Si vendieras hoy"] and "estimación" in await J("document.querySelector('.hud-lats').innerText"), lat)
+        ok("Posición · en horizontal, paneles Ganancia, Rentabilidad anual y Si vendieras hoy (≈, estimación)", lat == ["Ganancia", "Rentabilidad anual", "Si vendieras hoy"] and "estimación" in await J("document.querySelector('.hud-lado').innerText"), lat)
         await J("document.querySelector('[data-hud=\"girar\"]').click(); 0"); await pg.wait_for_timeout(200)
         # Cerrar: Escape devuelve el foco al ⤢ (la ficha sigue abierta)
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(450)
@@ -183,13 +183,14 @@ async def main():
         ok("Rendimiento · tocar una fila del ranking resalta su serie y baja las demás", r[0] is not None and r[1] == r[2] - 1, r)
         # 10 · límites: con 4 series, la quinta no entra; las referencias sí
         await J("document.querySelector('[data-hud=\"cmpElegir\"]').click(); 0"); await pg.wait_for_timeout(250)
+        await J("[...document.querySelectorAll('.cmp-chip[aria-pressed=false][data-hud^=\"cmpSerie:familia\"]')][0].click(); 0"); await pg.wait_for_timeout(150)
         lleno = await J("(document.querySelector('.cmp-lleno')||{}).textContent")
         await J("document.querySelector('[data-hud=\"cmpSerie:posicion:p-btc\"]').click(); 0"); await pg.wait_for_timeout(150)
         n5 = await J("HUD.cmpB.series.length")
         await J("document.querySelector('[data-hud=\"cmpRef:esp\"]').click(); 0"); await pg.wait_for_timeout(150)
         nr = await J("HUD.cmpB.refs.length"); prac = await J("!!document.querySelector('[data-hud=\"cmpSerie:posicion:p-ref\"]')")
         await pg.screenshot(path=SHOT + "cmp-0-hoja.png")
-        ok("10 · con 4 series la quinta no se puede añadir («4 de 4 · quita una…»); las referencias sí", n5 == 4 and nr == 2 and lleno == "4 de 4 · quita una para añadir otra", [n5, nr, lleno])
+        ok("10 · con 5 series la sexta no se puede añadir («5 de 5 · quita una…»); las referencias sí", n5 == 5 and nr == 2 and lleno == "5 de 5 · quita una para añadir otra", [n5, nr, lleno])
         # índice propio: la posición de práctica «MSCI World · referencia» se compara como una serie más
         await J("document.querySelector('[data-hud=\"cmpSerie:posicion:p-sp\"]').click(); 0"); await pg.wait_for_timeout(100)
         await J("document.querySelector('[data-hud=\"cmpSerie:posicion:p-ref\"]').click(); 0"); await pg.wait_for_timeout(100)

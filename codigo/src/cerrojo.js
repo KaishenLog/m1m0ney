@@ -234,8 +234,8 @@ function hojaCerrojo(cambiando) {
         if (a === "probar") { cerrarHoja(); setTimeout(cerrar, 300); }
       },
       alEnviar: function (v) {
-        if (!/^\d{6}$/.test(v.pin1 || "")) return avisar("El PIN son 6 cifras");
-        if (v.pin1 !== v.pin2) return avisar("Los dos PIN no coinciden");
+        if (!/^\d{6}$/.test(v.pin1 || "")) return avisarCampo("pin1", "El PIN son 6 cifras");
+        if (v.pin1 !== v.pin2) return avisarCampo("pin2", "Los dos PIN no coinciden");
         var salt = azar(16), vieja = conf;
         avisar("Guardando…");
         hashPin(v.pin1, salt, 250000).then(function (h) {

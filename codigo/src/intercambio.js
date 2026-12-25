@@ -151,10 +151,11 @@ function exportarCSVs(S) {
     ["Última copia", new Date().toISOString()] /* este archivo ES una copia: al restaurarlo, es la última */
   ];
   Object.keys(st.fx).forEach(function (m) { filasAj.push(["Cambio " + m, cNum(st.fx[m].rate) + " · " + (st.fx[m].date || "") + " · " + (st.fx[m].origen || "")]); });
-  filasAj.push(["Nombre", st.nombre || ""], ["Vibración", cSiNo(st.vibracion !== false)], ["Sonido de la entrada", cSiNo(st.sonidoEntrada !== false)], ["Zona horaria", st.zona || ""], ["Recordatorio", st.recordatorio ? st.recordatorio.dia + " · " + st.recordatorio.hora : ""], ["Cinemática vista", st.entradaVista || ""]);
+  filasAj.push(["Nombre", st.nombre || ""], ["Vibración", cSiNo(st.vibracion !== false)], ["Sonido de la entrada", cSiNo(st.sonidoEntrada !== false)], ["Zona horaria", st.zona || ""], ["Recordatorio", st.recordatorio ? st.recordatorio.dia + " · " + st.recordatorio.hora : ""], ["Cinemática vista", st.entradaVista || ""], ["Tamaño del texto", st.texto || ""], ["Novedades vistas", st.novedadesVista || ""]);
   if (st.fondoMias && Object.keys(st.fondoMias).length) filasAj.push(["datos:fondoMias", JSON.stringify(st.fondoMias)]);
   /* Lo decorativo del lienzo y el planificador viajan como texto estructurado: no tienen sentido en una hoja de cálculo. */
   ["planes", "areas", "lienzo", "trazos"].forEach(function (k) { if ((S[k] || []).length) filasAj.push(["datos:" + k, JSON.stringify(S[k])]); });
+  if (st.cruzar) filasAj.push(["datos:cruzar", JSON.stringify(st.cruzar)]);
   if (S.gastos && Object.keys(S.gastos).length) filasAj.push(["datos:gastos", JSON.stringify(S.gastos)]);
   if (st.patio) filasAj.push(["datos:patio", JSON.stringify(st.patio)]);
   var merc = {}; S.posiciones.forEach(function (p) { if (p.mercado) merc[p.id] = p.mercado; });
@@ -176,7 +177,7 @@ function exportarCSVs(S) {
   archivos.push({ nombre: "13 objetivos.csv", texto: csvTexto(["Objetivo", "Emoji", "Clase", "Meta €", "Cuenta", "Fuente", "Plazo", "Fecha límite", "Se repite", "Por qué", "Pasos", "Logrado el", "Valor logrado €", "En pausa", "Creado", "id", "datos"],
     S.objetivos.map(function (o) {
       var etq = function (lista, v) { var x = lista.filter(function (y) { return y[0] === (v || ""); })[0]; return x ? x[1] : v || ""; };
-      return [o.titulo, o.emoji || "", o.clase, o.clase === "dinero" ? cEuros(o.meta) : "", o.clase === "dinero" ? (o.cuenta === "aportado" ? "lo que he puesto" : "lo que vale") : "", o.clase === "dinero" ? fuenteTxt(o) : "",
+      return [o.titulo, o.emoji || "", o.clase, o.clase === "dinero" ? cEuros(o.meta) : "", o.clase === "dinero" ? (o.cuenta === "aportado" ? "lo aportado" : "lo que vale") : "", o.clase === "dinero" ? fuenteTxt(o) : "",
         etq(PLAZOS, o.plazo || "sin"), o.fecha || "", o.repite ? etq(REPITE, o.repite) : "", o.porque || "",
         (o.pasos || []).map(function (p) { return (p.hecho ? "[x] " : "[ ] ") + p.t; }).join(" | "), o.logrado ? o.logrado.fecha : "", o.logrado && o.clase === "dinero" ? cEuros(o.logrado.valor) : "", cSiNo(o.pausa), o.creado || "", o.id,
         JSON.stringify({ fuente: o.fuente, pasos: o.pasos, periodos: o.periodos, lienzo: o.lienzo, fotos: o.fotos, color: o.color })];
@@ -340,8 +341,11 @@ function importarCSVs(archivos) {
   if (aj["Sonido de la entrada"]) st.sonidoEntrada = lSiNo(aj["Sonido de la entrada"]);
   if (aj["Zona horaria"]) st.zona = aj["Zona horaria"];
   if (aj["Recordatorio"]) { var rc = aj["Recordatorio"].split("·").map(function (x) { return x.trim(); }); st.recordatorio = { dia: parseNum(rc[0]), hora: rc[1] || "20:00" }; }
+  if (aj["Tamaño del texto"]) st.texto = aj["Tamaño del texto"];
+  if (aj["Novedades vistas"]) st.novedadesVista = aj["Novedades vistas"];
   if (aj["Cinemática vista"]) st.entradaVista = aj["Cinemática vista"];
   if (aj["datos:fondoMias"]) { try { st.fondoMias = JSON.parse(aj["datos:fondoMias"]); } catch (e) {} delete S.fondoMias; }
+  if (aj["datos:cruzar"]) { try { st.cruzar = JSON.parse(aj["datos:cruzar"]); } catch (e) {} delete S.cruzar; }
   if (aj["datos:patio"]) { try { st.patio = JSON.parse(aj["datos:patio"]); } catch (e) {} delete S.patio; }
   if (aj["datos:puente"]) { try { st.puente = JSON.parse(aj["datos:puente"]); } catch (e) {} delete S.puente; }
   if (aj["datos:mercado"]) { try { var mm = JSON.parse(aj["datos:mercado"]); S.posiciones.forEach(function (p) { if (mm[p.id]) p.mercado = mm[p.id]; }); } catch (e) {} delete S.mercado; }

@@ -24,7 +24,7 @@ var ICO_DESHACER = dibIco('<path d="M9 7H4V2"/><path d="M4 7a9 9 0 1 1-1 7"/>');
 var ICO_PAPELERA = dibIco('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
 
 function dibEstado() {
-  if (!HUD.dib) HUD.dib = { on: false, herr: "cursor", iman: true, sel: null, tmp: null, pend: null, drag: null, hist: [] };
+  if (!HUD.dib) HUD.dib = { on: false, abanico: false, elegida: false, ultima: null, herr: "cursor", iman: true, sel: null, tmp: null, pend: null, drag: null, hist: [] };
   return HUD.dib;
 }
 function dibClave() { return hudKey(HUD.fuente) + "|" + (HUD.modo === "precio" ? "precio" : "valor"); }
@@ -83,6 +83,7 @@ function dibUno(o, G, sel) {
     h += '<circle cx="' + a.x.toFixed(1) + '" cy="' + a.y.toFixed(1) + '" r="6" fill="' + col + '"/><circle cx="' + a.x.toFixed(1) + '" cy="' + a.y.toFixed(1) + '" r="11" fill="none" stroke="' + col + '" stroke-opacity=".5"/>' +
       '<g class="dib-chip dib-nota-g"><rect x="' + bx.toFixed(1) + '" y="' + (a.y - 13).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="22" rx="6" fill="rgba(8,13,20,.86)" stroke="' + col + '"/><text x="' + (bx + 8).toFixed(1) + '" y="' + (a.y + 2).toFixed(1) + '" style="fill:' + col + '">' + esc(t.length > 28 ? t.slice(0, 27) + "…" : t) + "</text></g>";
   }
+  if (o.txt && o.tipo !== "nota" && o.tipo !== "zona") h += '<text class="dib-zona-t" x="' + (o.tipo === "horizontal" ? X0 + 6 : a.x + 8).toFixed(1) + '" y="' + (o.tipo === "vertical" ? Y0 + 14 : a.y - 9).toFixed(1) + '" fill="' + col + '">' + esc(o.txt) + "</text>";
   if (sel) [a].concat(b && o.tipo !== "horizontal" && o.tipo !== "vertical" && o.tipo !== "nota" ? [b] : []).forEach(function (q) {
     h += '<circle class="dib-asa" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="8" stroke="' + col + '"/>';
   });
@@ -166,50 +167,40 @@ function dibUp(p) {
   }
   if (!D.tmp) return;
   var o = D.tmp, cr = D.creando || {}; D.tmp = null; D.creando = null;
-  if (cr.dos && !cr.seg && p && Math.hypot(p.x - cr.p0.x, p.y - cr.p0.y) < 10) { D.pend = { a: o.a }; hudVivo("Toca el segundo punto"); dibAyuda("Toca el segundo punto"); dibRefrescar(); return; }
+  if (cr.dos && !cr.seg && p && Math.hypot(p.x - cr.p0.x, p.y - cr.p0.y) < 10) { D.pend = { a: o.a }; dibAyuda("Toca el segundo punto"); dibRefrescar(); return; }
   var nuevo = { id: uid("d"), tipo: o.tipo, a: { t: o.a.t, v: o.a.v }, c: o.c || 0 };
   if (o.b) nuevo.b = { t: o.b.t, v: o.b.v };
   var l = dibLista().concat([nuevo]); dibGuardarLista(l);
   D.sel = nuevo.id; if (!D.fijo) D.herr = "cursor";
   vibrar("ligero"); hudVivo(DIB_NOMBRE[nuevo.tipo] + " añadida");
-  dibPintarDock(); dibRefrescar(); dibAyuda();
+  D.aviso = null; dibPintarDock(); dibRefrescar();
   if (nuevo.tipo === "nota") dibEditarNota(nuevo.id);
 }
 function dibCancelar() { var D = HUD && HUD.dib; if (!D) return; D.tmp = null; D.creando = null; if (D.drag) { S.dibujos[dibClave()] = JSON.parse(D.drag.antes); if (!S.dibujos[dibClave()].length) delete S.dibujos[dibClave()]; D.drag = null; } dibRefrescar(); }
 
 /* ---------- Barra de herramientas, barra del seleccionado y nota ---------- */
-function dibDockHtml() {
-  var D = dibEstado(), n = dibLista().length;
-  return '<div class="dib-dock" role="toolbar" aria-label="Herramientas de dibujo">' + DIB_HERR.map(function (h) {
-    return '<button type="button" class="hud-btn dib-h' + (D.herr === h[0] ? " on" : "") + '" data-hud="dibH:' + h[0] + '" aria-pressed="' + (D.herr === h[0]) + '" aria-label="' + h[1] + " (" + h[2] + ')" title="' + h[1] + " · " + h[2] + '">' + dibIco(h[3]) + "<small>" + h[1] + "</small></button>";
-  }).join("") + '<span class="dib-sep"></span>' +
-    '<button type="button" class="hud-btn dib-h" data-hud="dibIman" aria-pressed="' + D.iman + '" aria-label="Imán a las fotos (I)" title="Imán · I">' + ICO_IMAN + "<small>Imán</small></button>" +
-    '<button type="button" class="hud-btn dib-h" data-hud="dibDeshacer" aria-label="Deshacer (Ctrl+Z)" title="Deshacer · Ctrl+Z"' + (D.hist.length ? "" : " disabled") + ">" + ICO_DESHACER + "<small>Deshacer</small></button>" +
-    '<button type="button" class="hud-btn dib-h" data-hud="dibBorrarTodo" aria-label="Borrar todos los dibujos de esta serie"' + (n ? "" : " disabled") + ">" + ICO_PAPELERA + "<small>Todo</small></button></div>";
-}
-function dibPintarDock() { var d = HUD && HUD.el.querySelector(".dib-dock"); if (d) d.outerHTML = dibDockHtml(); }
+/* 2.20 · El panel de lectura hace de barra: deshacer, imán, borrar todo y listo (mezcla.js) */
+function dibPintarDock() { if (HUD && HUD.dib && HUD.dib.on && !HUD.cmp) { var f = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.hud; hudLectura(); if (f && f.indexOf("dib") === 0) hudFoco('.dib-dock [data-hud="' + f + '"]'); } }
+function dibAyuda(txt) { var D = HUD && HUD.dib; if (!D) return; D.aviso = txt || null; dibPintarDock(); }
+/* Píldora del dibujo elegido: flota junto a él, sin salirse ni tapar el eje de valores. */
 function dibPintarSel() {
   var g = HUD && HUD.el.querySelector(".hud-graf"); if (!g) return;
   var viejo = g.querySelector(".dib-sel"); if (viejo) viejo.remove();
   var D = HUD.dib; if (!D || !D.on || !D.sel || D.drag) return;
-  var o = dibLista().filter(function (x) { return x.id === D.sel; })[0]; if (!o) return;
-  g.insertAdjacentHTML("beforeend", '<div class="dib-sel hud-panel" role="toolbar" aria-label="' + esc(DIB_NOMBRE[o.tipo]) + ' seleccionada"><span class="hud-et">' + esc(DIB_NOMBRE[o.tipo]) + "</span>" +
-    DIB_COL.map(function (c, i) { return '<button type="button" class="dib-color' + ((o.c || 0) === i ? " on" : "") + '" data-hud="dibColor:' + i + '" aria-label="Color ' + (i + 1) + '" style="--c:' + c + '"></button>'; }).join("") +
-    (o.tipo === "nota" || o.tipo === "zona" ? '<button type="button" class="hud-btn dib-mini" data-hud="dibTexto">' + (o.tipo === "nota" ? "Texto" : "Nombre") + "</button>" : "") +
-    '<button type="button" class="hud-btn hud-ico dib-mini" data-hud="dibBorrar" aria-label="Borrar (Supr)">' + ICO_PAPELERA + "</button></div>");
-}
-function dibAyuda(txt) {
-  var a = HUD && HUD.el.querySelector(".hud-ayuda"); if (!a) return;
-  var D = HUD.dib;
-  a.textContent = txt || (D && D.on ? (D.herr === "cursor" ? "Toca un dibujo para elegirlo · arrastra para moverlo o sus puntos para cambiarlo · dos dedos para acercar" :
-    DIB_DOS[D.herr] ? "Arrastra de un punto a otro (o toca dos veces) · el imán se pega a tus fotos" : D.herr === "nota" ? "Toca donde quieras la nota" : "Toca donde quieras la línea") :
-    HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar");
+  var o = dibLista().filter(function (x) { return x.id === D.sel; })[0]; if (!o || !HUD.G) return;
+  g.insertAdjacentHTML("beforeend", '<div class="dib-sel hud-panel" role="toolbar" aria-label="' + esc(DIB_NOMBRE[o.tipo]) + ' seleccionada">' +
+    DIB_COL.map(function (c, i) { return '<button type="button" class="dib-color' + ((o.c || 0) === i ? " on" : "") + '" data-hud="dibColor:' + i + '" aria-label="Color ' + ["violeta", "oro", "menta", "rosa", "blanco"][i] + '" aria-pressed="' + ((o.c || 0) === i) + '" style="--c:' + c + '"></button>'; }).join("") +
+    '<button type="button" class="hud-btn dib-mini" data-hud="dibTexto">Texto</button><button type="button" class="hud-btn hud-ico dib-mini" data-hud="dibBorrar" aria-label="Borrar (Supr)">' + ICO_PAPELERA + "</button></div>");
+  var el = g.querySelector(".dib-sel"), G = HUD.G, a = dibPx(o.a), b = o.b ? dibPx(o.b) : a, w = el.offsetWidth, h = el.offsetHeight;
+  if (o.tipo === "horizontal") a = b = { x: (G.W - G.pr) / 2, y: a.y }; if (o.tipo === "vertical") a = b = { x: a.x, y: G.H * .4 };
+  var x = Math.max(8, Math.min(G.W - G.pr - w, (a.x + b.x) / 2 - w / 2)), arriba = Math.min(a.y, b.y) - h - 22, abajo = Math.max(a.y, b.y) + 24;
+  el.style.left = Math.max(4, x).toFixed(0) + "px"; el.style.top = Math.max(4, Math.min(G.H - h - 4, arriba >= 4 ? arriba : abajo)).toFixed(0) + "px";
 }
 function dibEditarNota(id) {
   var o = dibLista().filter(function (x) { return x.id === id; })[0]; if (!o) return;
   var g = HUD.el.querySelector(".hud-graf"), viejo = g.querySelector(".dib-texto"); if (viejo) viejo.remove();
-  g.insertAdjacentHTML("beforeend", '<form class="dib-texto hud-panel" novalidate><label class="hud-et" for="dibTxt">' + (o.tipo === "nota" ? "Texto de la nota" : "Nombre de la zona") + '</label>' +
-    '<input id="dibTxt" maxlength="60" value="' + esc(o.txt || "") + '" placeholder="' + (o.tipo === "nota" ? "Compré tras la caída" : "Crisis de 2026") + '" autocomplete="off">' +
+  g.insertAdjacentHTML("beforeend", '<form class="dib-texto hud-panel" novalidate><label class="hud-et" for="dibTxt">' + (o.tipo === "nota" ? "Texto de la nota" : o.tipo === "zona" ? "Nombre de la zona" : "Texto junto al dibujo") + '</label>' +
+    '<input id="dibTxt" maxlength="60" value="' + esc(o.txt || "") + '" placeholder="' + (o.tipo === "nota" ? "Compré tras la caída" : "Opcional") + '" autocomplete="off">' +
     '<div class="dib-texto-b"><button type="button" class="hud-btn" data-hud="dibTxtNo">Cancelar</button><button type="submit" class="hud-btn dib-ok">Guardar</button></div></form>');
   var f = g.querySelector(".dib-texto"), inp = f.querySelector("input");
   f.onsubmit = function (e) { e.preventDefault(); var l = dibLista().map(function (x) { return x.id === id ? Object.assign({}, x, { txt: inp.value.trim() }) : x; }); dibGuardarLista(l); f.remove(); dibRefrescar(); };
@@ -219,13 +210,13 @@ function dibEditarNota(id) {
 function dibClick(cmd, arg) {
   if (cmd.indexOf("dib") !== 0) return false;
   var D = dibEstado();
-  if (cmd === "dibujar") { D.on = !D.on; D.pend = null; D.tmp = null; if (!D.on) D.sel = null; hudPintar(); hudFoco('[data-hud="dibujar"]'); return true; }
-  if (cmd === "dibH") { if (D.herr === arg && arg !== "cursor") D.fijo = !D.fijo; else D.fijo = false; D.herr = arg; D.pend = null; if (arg !== "cursor") D.sel = null; dibPintarDock(); dibRefrescar(); dibAyuda(D.fijo ? "Herramienta fija: dibuja varias seguidas. Toca otra para soltarla" : null); return true; }
+  if (cmd === "dibujar" || cmd === "dibAbanico") { tocarLapiz(); return true; }
+  if (cmd === "dibListo") { dibSalir(); return true; }
+  if (cmd === "dibH") { if (D.herr === arg && arg !== "cursor" && D.elegida) D.fijo = !D.fijo; else D.fijo = false; D.herr = arg; D.pend = null; if (arg !== "cursor") { D.sel = null; D.ultima = arg; } D.elegida = true; D.aviso = null; if (!D.on) { D.on = true; D.abanico = false; hudPintar(); return true; } D.abanico = false; pintarAbanico(); dibPintarDock(); dibRefrescar(); if (D.fijo) dibAyuda("Herramienta fija: dibuja varias seguidas. Elige otra para soltarla"); return true; }
   if (cmd === "dibIman") { D.iman = !D.iman; dibPintarDock(); hudVivo(D.iman ? "Imán encendido" : "Imán apagado"); return true; }
   if (cmd === "dibDeshacer") { dibDeshacer(); return true; }
   if (cmd === "dibBorrarTodo") {
-    var b = HUD.el.querySelector('[data-hud="dibBorrarTodo"]');
-    if (!D.confirmar) { D.confirmar = true; if (b) b.querySelector("small").textContent = "¿Seguro?"; setTimeout(function () { if (HUD && HUD.dib) { HUD.dib.confirmar = false; dibPintarDock(); } }, 2500); return true; }
+    if (!D.confirmar) { D.confirmar = true; dibPintarDock(); hudFoco('[data-hud="dibBorrarTodo"]'); setTimeout(function () { if (HUD && HUD.dib) { HUD.dib.confirmar = false; dibPintarDock(); } }, 3500); return true; }
     D.confirmar = false; D.sel = null; dibGuardarLista([]); dibPintarDock(); dibRefrescar(); hudVivo("Dibujos borrados · Deshacer los recupera"); return true;
   }
   if (cmd === "dibColor") { D.color = +arg; var l = dibLista().map(function (x) { return x.id === D.sel ? Object.assign({}, x, { c: +arg }) : x; }); dibGuardarLista(l); dibRefrescar(); return true; }
@@ -249,10 +240,10 @@ function dibTeclas(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   if (k === "d") { e.preventDefault(); dibClick("dibujar"); return true; }
   if (!D.on) return false;
-  if (e.key === "Escape") { if (D.pend || D.tmp || D.sel || D.herr !== "cursor") { e.preventDefault(); D.pend = null; D.tmp = null; D.sel = null; D.herr = "cursor"; D.fijo = false; dibPintarDock(); dibRefrescar(); dibAyuda(); return true; } return false; }
+  if (e.key === "Escape") { if (D.pend || D.tmp || D.sel || D.herr !== "cursor") { D.aviso = null; e.preventDefault(); D.pend = null; D.tmp = null; D.sel = null; D.herr = "cursor"; D.fijo = false; dibPintarDock(); dibRefrescar(); dibAyuda(); return true; } return false; }
   if (e.key === "Delete" || e.key === "Backspace") { if (D.sel) { e.preventDefault(); dibBorrarSel(); return true; } return false; }
   var mapa = { t: "tendencia", r: "rayo", h: "horizontal", v: "vertical", z: "zona", m: "medida", n: "nota" };
-  if (mapa[k]) { e.preventDefault(); dibClick("dibH", mapa[k]); return true; }
+  if (mapa[k]) { e.preventDefault(); D.fijo = false; if (D.herr === mapa[k]) D.herr = "cursor"; dibClick("dibH", mapa[k]); return true; }
   if (k === "i") { e.preventDefault(); dibClick("dibIman"); return true; }
   return false;
 }

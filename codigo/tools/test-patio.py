@@ -12,7 +12,7 @@ def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond
 async def nueva(b, demo=DEMO, hoy_visto=True, reducir=False, cerrojo=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, reduced_motion="reduce" if reducir else "no-preference")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.17.0"
+    d = json.loads(json.dumps(demo)); d["settings"]["entradaVista"] = "2.20.0"
     ini = "if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");"
     if hoy_visto: ini += "localStorage.setItem('m1m0ney2.ultimaApertura', '" + FECHA[:10] + "');"
     ini += "}"
@@ -82,7 +82,7 @@ async def main():
         await pg.screenshot(path=SHOT + "t-gasto.png")
         focos = await J("Array.from(document.querySelectorAll('.pt-foco')).map(b=>b.getAttribute('aria-label'))")
         r = await abre("MSCI")
-        ok("12 · tocar un árbol enseña sus cifras (vale, pusiste, del mercado) y lleva a su ficha", "MSCI" in r[0] and "Vale" in r[2] and "Pusiste" in r[2] and "Ver ficha" in r[2], r[0])
+        ok("12 · tocar un árbol enseña sus cifras (vale, pusiste, del mercado) y lleva a su ficha", "MSCI" in r[0] and "Vale" in r[2] and "Aportado" in r[2] and "Ver ficha" in r[2], r[0])
         await pg.click('#hoja [data-h="ficha"]'); await pg.wait_for_timeout(600)
         ok("13 · «Ver ficha» abre la ficha de la posición encima del campo", "MSCI" in await J("document.querySelector('#hoja h2').textContent") and await J("!!document.getElementById('patio')"))
         await J("cerrarHoja()"); await pg.wait_for_timeout(500)

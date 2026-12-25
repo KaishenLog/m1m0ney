@@ -5,8 +5,7 @@
    ========================================================================= */
 var HUD = null, _hudVisto = false, _hudGiro = 0;
 var RANGOS_HUD = [["6M", "6M"], ["YTD", "YTD"], ["1A", "1A"], ["2A", "2A"], ["5A", "5A"], ["todo", "Todo"]];
-var CAPAS_HUD = [["vale", "Vale"], ["pusiste", "Pusiste"], ["mercado", "Del mercado"], ["objetivos", "Objetivos"], ["logros", "Logros"], ["proyeccion", "Proyección"]];
-var CAPAS_PRONTO = ["Movimientos", "Máximo y caída", "En € de hoy", "Neto de Hacienda"];
+var CAPAS_HUD = [["vale", "Vale"], ["pusiste", "Aportado"], ["mercado", "Del mercado"], ["objetivos", "Objetivos"], ["logros", "Logros"], ["proyeccion", "Proyección"], ["compras", "Compras"]];
 var HUD_M = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 var HUD_ANIO = 365.25 * 864e5;
 
@@ -115,7 +114,7 @@ function abrirHud(op, origen) {
   if (HUD) cerrarHud(true);
   op = op || {};
   var f = op.fuente || { tipo: "total" };
-  HUD = { fuente: f, modo: op.modo || "valor", capas: { vale: true, pusiste: true, mercado: true, objetivos: false, logros: f.tipo === "total", proyeccion: !!op.proyeccion },
+  HUD = { fuente: f, modo: op.modo || "valor", capas: { vale: true, pusiste: true, mercado: true, objetivos: false, logros: f.tipo === "total", proyeccion: !!op.proyeccion, compras: true },
     vista: "grafico", sel: null, med: null, hoja: null, origen: origen || null, giro: _hudGiro, winFijo: op.ventana || null, objId: op.objId || null, tips: null };
   if (f.tipo === "posicion" && !op.modo) { var sp = serie(S, { fuente: f }); if (sp.precioDisponible && !esParado(S, porId(S.posiciones, f.id))) HUD.modo = "precio"; }
   hudDatos();
@@ -166,8 +165,9 @@ function cerrarHud(ya) {
 }
 function hudTeclas(e) {
   if (!HUD) return;
-  if (typeof dibTeclas === "function" && dibTeclas(e)) { e.stopImmediatePropagation(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); if (HUD.hoja) { HUD.hoja = null; hudPintar(); } else cerrarHud(); }
+  if (HUD.dib && HUD.dib.abanico && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return tocarLapiz(); }
+  if (dibTeclas(e) || hudAtajos(e)) { e.stopImmediatePropagation(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); if (HUD.hoja) { HUD.hoja = null; hudPintar(); } else if (HUD.dib && HUD.dib.on && !HUD.cmp) dibSalir(); else if (HUD.vista === "tabla") verTabla(false); else cerrarHud(); }
 }
 function hudResize() { if (HUD) hudPintar(); }
 
@@ -193,6 +193,7 @@ function hudMontar() {
 function hudBtn(attr, txt, extra) { return '<button type="button" class="hud-btn' + (extra && extra.cls ? " " + extra.cls : "") + '" data-hud="' + attr + '"' + (extra && extra.aria ? " " + extra.aria : "") + (extra && extra.dis ? " disabled" : "") + ">" + txt + "</button>"; }
 function hudNCapas() { var n = 0; CAPAS_HUD.forEach(function (c) { if (HUD.capas[c[0]] && hudCapaUsable(c[0])) n++; }); return n; }
 function hudCapaUsable(k) {
+  if (k === "compras") return !!(HUD.d.compras && HUD.d.compras.length);
   if (HUD.modo === "precio") return k === "vale" || k === "pusiste" || k === "mercado";
   if (HUD.d.plana && (k === "pusiste" || k === "mercado")) return false;
   return true;
@@ -205,14 +206,13 @@ function hudCabecera() {
   var vista = '<div class="hud-seg" role="tablist" aria-label="Vista">' + [["grafico", "Gráfico"], ["tabla", "Tabla"]].map(function (x) { return '<button type="button" role="tab" class="hud-btn" data-hud="vista:' + x[0] + '" aria-selected="' + (HUD.vista === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
   var capas = hudBtn("capas", "Capas · " + hudNCapas(), { aria: 'aria-pressed="' + (HUD.hoja === "capas") + '"' });
   var rangos = hudRangos();
-  var dibOn = !!(HUD.dib && HUD.dib.on), dibujar = HUD.vista === "grafico" ? hudBtn("dibujar", ICO_LAPIZ + (g ? "" : "<span>Dibujar</span>"), { cls: "dib-btn" + (g ? " hud-ico" : ""), aria: 'aria-pressed="' + dibOn + '" aria-label="Dibujar en el gráfico (D)"' }) : "";
   /* 2.11 · «Tu mezcla»: asa para cerrar, la serie a la izquierda y Comparar y Girar a la derecha. Dibujar, Tabla y Capas bajan al pie. */
   if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button>' +
     '<div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' +
     hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"', dis: typeof abrirComparar !== "function" }) +
     hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + hudSegPos() + "</header>";
   var tabla = hudBtn("vista:" + (HUD.vista === "tabla" ? "grafico" : "tabla"), HUD.vista === "tabla" ? "Gráfico" : "Tabla", { aria: 'aria-pressed="' + (HUD.vista === "tabla") + '"' });
-  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + dibujar + capas + tabla + girar + "</header>";
+  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + capas + tabla + hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"' }) + girar + "</header>";
 }
 function hudRangos() {
   var proy = HUD.capas.proyeccion && HUD.d.proy;
@@ -238,7 +238,7 @@ function hudPintar() {
     var fo = $("#fondo"); el.querySelector(".hud-fondo").style.backgroundImage = (fo && (fo.style.backgroundImage || getComputedStyle(fo).backgroundImage)) || "none";
   }
   el.classList.toggle("comparando", !!HUD.cmp);
-  if (HUD.cmp) return hudCmpPintar();
+  if (HUD.cmp) return HUD.cmp.modo === "cruzar" ? cruzPintar() : hudCmpPintar();
   var mapa = '<div class="hud-mapa" aria-hidden="true"><svg></svg></div>';
   var cuerpo = HUD.vista === "tabla" ? '<div class="hud-tabla-caja">' + hudTabla() + "</div>" :
     '<div class="hud-graf" role="img" aria-label="' + esc(hudResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' + (g ? mapa : "");
@@ -248,27 +248,28 @@ function hudPintar() {
   else if (!g) {
     var dibOnV = !!(HUD.dib && HUD.dib.on), pocas = HUD.d.val.length < 2;
     pieV = (pocas ? "" : hudRangos()) +
-      '<div class="hud-pie">' + (pocas ? '<p class="hud-ayuda">Con dos fotos ya verás la línea.</p>' : mapa) +
-      (pocas ? "" : hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + dibOnV + '" aria-label="Dibujar (D)" title="Dibujar"' })) + "</div>" +
+      '<div class="hud-pie">' + (pocas ? '<button type="button" class="hud-btn hud-largo" data-hud="hacerFoto">Hacer una foto ahora</button>' : mapa) +
+      (pocas ? "" : hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + dibOnV + '" aria-label="Dibujar (D) · abre las herramientas" title="Dibujar"' })) + "</div>" +
       '<div class="hud-pie2">' + hudBtn("vista:tabla", ICO_ARRIBA + "<span>Tabla</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Ver la tabla"' }) + "</div>" +
       '<button type="button" class="hud-borde-der" data-hud="capas" aria-pressed="' + (HUD.hoja === "capas") + '" aria-label="Capas · ' + hudNCapas() + ' (serie y capas)"><i></i><i></i></button>';
   }
   el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' +
     hudCabecera() +
-    '<div class="hud-cuerpo' + (HUD.vista === "tabla" ? " con-tabla" : "") + '">' + (HUD.vista === "tabla" ? "" : '<div class="hud-lect hud-panel" aria-hidden="true"></div>') + cuerpo +
-    (g && HUD.vista !== "tabla" ? '<aside class="hud-lado"></aside>' + (HUD.modo === "precio" ? '<div class="hud-lats">' + hudLaterales() + "</div>" : "") : "") + "</div>" +
+    '<div class="hud-cuerpo' + (HUD.vista === "tabla" ? " con-tabla" : "") + '">' + (HUD.vista === "tabla" && g ? "" : '<div class="hud-lect hud-panel"' + (HUD.dib && HUD.dib.on && HUD.vista === "grafico" ? "" : ' aria-hidden="true"') + "></div>") + cuerpo +
+    (g && HUD.vista !== "tabla" ? '<aside class="hud-lado"></aside>' + "" : "") + "</div>" +
     pieV +
     (g && HUD.vista !== "tabla" ? '<p class="hud-ayuda">' + (HUD.d.val.length < 2 ? "Con dos fotos ya verás la línea." : "Arrastra para consultar · dos dedos para medir · pellizca para acercar") + "</p>" : "") +
     (HUD.hoja ? hudHoja() : "") +
     '<div class="hud-vivo" aria-live="polite"></div>';
   if (g && HUD.fuente.tipo === "posicion") { var lado = el.querySelector(".hud-lado"); if (lado) lado.insertAdjacentHTML("afterbegin", hudSegPos()); }
-  /* 2.9 · Dibujar: barra de herramientas debajo del gráfico (en vertical) o arriba del lateral (girado) */
-  if (HUD.vista === "grafico" && HUD.dib && HUD.dib.on) {
-    if (g) { var lado2 = el.querySelector(".hud-lado"); if (lado2) lado2.insertAdjacentHTML("afterbegin", dibDockHtml()); }
-    else { var mp = el.querySelector(".hud-rangos") || el.querySelector(".hud-pie"); if (mp) mp.insertAdjacentHTML("beforebegin", dibDockHtml()); }
+  if (g && HUD.vista !== "tabla") {
+    var ld = el.querySelector(".hud-lado"), sg = HUD.modo !== "precio" && !(HUD.dib && HUD.dib.on) && hudObjetivos(HUD.fuente)[0];
+    if (HUD.modo === "precio" && !(HUD.dib && HUD.dib.on)) ld.insertAdjacentHTML("beforeend", hudLaterales());
+    else if (sg) ld.insertAdjacentHTML("beforeend", '<div class="hud-panel hud-lat"><div class="hud-et hud-oro">Siguiente</div><div class="hud-l3">' + esc(tituloVisible(sg.titulo)) + "</div></div>");
+    if (HUD.d.val.length >= 2) ld.insertAdjacentHTML("beforeend", hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + !!(HUD.dib && HUD.dib.on) + '" aria-label="Dibujar (D) · abre las herramientas"' }));
   }
   if (HUD.vista === "grafico") {
-    hudDibujar(); hudGestos(); hudLectura(); if (typeof dibAyuda === "function" && HUD.dib && HUD.dib.on) dibAyuda();
+    hudDibujar(); hudGestos(); hudLectura(); hudEncaja(); lapizLargo(); if (HUD.dib && HUD.dib.abanico) pintarAbanico();
     /* Si el panel de lectura cambia de alto, el gráfico se redibuja a su nuevo tamaño (nunca pisa el mini-mapa) */
     if (HUD.ro) HUD.ro.disconnect();
     if (typeof ResizeObserver !== "undefined") {
@@ -277,6 +278,8 @@ function hudPintar() {
       HUD.ro.observe(gEl);
     }
   }
+  if (HUD.vista === "tabla" && !g) hudLectura();
+  gestoTabla(); gestoBorde();
   hudCabGesto();
 }
 function hudResumen() {
@@ -333,6 +336,7 @@ function hudValorEn(t) { /* valor de la línea en una fecha (recta entre dos fot
   return prev != null ? hudA(prev) : null;
 }
 function hudDibujar() {
+  if (HUD.cmp && HUD.cmp.modo === "cruzar") { HUD.cruz = cruzDatos(); return cruzDibujar(); }
   if (HUD.cmp) return hudCmpDibujar();
   var G = hudGeo(); if (!G) return; HUD.G = G;
   var d = HUD.d, svg = HUD.el.querySelector(".hud-svg"), pr = HUD.modo === "precio", c = HUD.capas, out = [];
@@ -385,7 +389,7 @@ function hudDibujar() {
     var x = G.x(t), y = G.y(vv);
     enc += '<g class="hud-logro" data-tip="logro:' + esc(o.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="transparent"/><path d="' + hudEstrella(x, y, 9) + '"/><text x="' + x.toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" text-anchor="' + (x < G.pl + 70 ? "start" : x > G.W - G.pr - 70 ? "end" : "middle") + '">' + esc(tituloVisible(o.titulo)) + "</text></g>";
   });
-  d.compras.forEach(function (cpr, i) {
+  if (c.compras !== false) d.compras.forEach(function (cpr, i) {
     if (cpr.t < HUD.win.t0 || cpr.t > HUD.win.t1) return; var vv = hudValorEn(cpr.t); if (vv == null) return;
     enc += '<g class="hud-compra" data-tip="compra:' + i + '"><circle cx="' + G.x(cpr.t).toFixed(1) + '" cy="' + G.y(vv).toFixed(1) + '" r="14" fill="transparent"/><circle class="pt" cx="' + G.x(cpr.t).toFixed(1) + '" cy="' + G.y(vv).toFixed(1) + '" r="' + cpr.r + '"/></g>';
   });
@@ -393,7 +397,7 @@ function hudDibujar() {
   /* Capa dinámica: zona de medida, guías y retículas (se mueven sin redibujar las líneas) */
   out.push('<rect class="hud-zona" x="0" y="' + G.pt + '" width="0" height="' + (G.H - G.pt - G.pb) + '" style="display:none"/>' +
     '<line class="hud-guia-v" y1="' + G.pt + '" y2="' + (G.H - G.pb) + '" style="display:none"/><line class="hud-guia-h" x1="' + G.pl + '" x2="' + (G.W - G.pr) + '" style="display:none"/>' +
-    hudReticulaSvg("hud-ret ra", -99, -99) + hudReticulaSvg("hud-ret rb", -99, -99));
+    hudReticulaSvg("hud-ret ra", -99, -99) + hudReticulaSvg("hud-ret rb", -99, -99) + '<g class="hud-et-ejes" style="display:none"></g>');
   svg.innerHTML = out.join("");
   if (typeof dibPintarSel === "function") dibPintarSel();
   hudLlegasPanel();
@@ -412,7 +416,7 @@ function hudLlegas(meta) {
 }
 function hudLlegasPanel() {
   var g = HUD.el.querySelector(".hud-graf"), viejo = g && g.querySelector(".hud-llegas"); if (viejo) viejo.remove();
-  if (!g || !HUD.d.proy || !HUD.capas.objetivos || HUD.modo === "precio") return;
+  return; /* 2.20 · lo dice el panel de lectura, en dorado */
   var o = hudObjetivos(HUD.fuente)[0]; if (!o) return;
   var ll = hudLlegas(o.meta), P = HUD.d.proy, tx = function (x) { return x ? (x.m === 0 ? "ya" : hudMes(hudISO(x.t))) : "más de 8 años"; };
   g.insertAdjacentHTML("beforeend", '<div class="hud-panel hud-llegas"><div class="hud-et">' + esc(eur(o.meta)) + " · Cuándo llegas</div>" +
@@ -440,10 +444,10 @@ function hudPonRet(cls, k) {
 }
 function hudReticula() {
   var el = HUD && HUD.el; if (!el || !HUD.G) return;
-  if (HUD.cmp) return hudCmpReticula();
-  var G = HUD.G, sel = HUD.sel, med = HUD.med, gv = el.querySelector(".hud-guia-v"), gh = el.querySelector(".hud-guia-h"), zona = el.querySelector(".hud-zona"), tr = el.querySelector(".hud-tramo"), svg = el.querySelector(".hud-svg");
+  if (HUD.cmp) return HUD.cmp.modo === "cruzar" ? cruzReticula() : hudCmpReticula();
+  var G = HUD.G, sel = HUD.sel, med = HUD.med, gv = el.querySelector(".hud-guia-v"), gh = el.querySelector(".hud-guia-h"), zona = el.querySelector(".hud-zona"), et = el.querySelector(".hud-et-ejes"), tr = el.querySelector(".hud-tramo"), svg = el.querySelector(".hud-svg");
   if (!gv) return;
-  svg.classList.toggle("midiendo", !!med);
+  svg.classList.toggle("midiendo", !!med); if (et) et.style.display = "none";
   if (med) {
     hudPonRet("ra", med.a); hudPonRet("rb", med.b);
     var xa = G.x(HUD.d.ts[med.a]), xb = G.x(HUD.d.ts[med.b]);
@@ -458,20 +462,27 @@ function hudReticula() {
   var x = G.x(HUD.d.ts[sel]).toFixed(1), y = G.y(hudA(sel)).toFixed(1);
   gv.style.display = ""; gv.setAttribute("x1", x); gv.setAttribute("x2", x);
   gh.style.display = ""; gh.setAttribute("y1", y); gh.setAttribute("y2", y);
+  if (et) { et.style.display = ""; var tv = hudEje(hudA(sel), HUD.modo === "precio"), tf = hudFechaEt(HUD.d.pts[sel].fecha), tw = tf.length * 7 + 12, tx = Math.max(2, Math.min(G.W - G.pr - tw, +x - tw / 2));
+    et.innerHTML = '<rect x="' + (G.W - G.pr + 1) + '" y="' + (+y - 10).toFixed(1) + '" width="' + (G.pr - 3) + '" height="20" rx="6"/><text x="' + (G.W - G.pr + 6) + '" y="' + (+y + 4).toFixed(1) + '">' + tv + '</text><rect x="' + tx.toFixed(1) + '" y="' + (G.H - 20) + '" width="' + tw + '" height="19" rx="6"/><text x="' + (tx + 6).toFixed(1) + '" y="' + (G.H - 6.5) + '">' + tf + "</text>"; }
 }
 
 /* ---------- Panel de lectura ---------- */
 function hudLectura() {
   if (!HUD) return;
-  if (HUD.cmp) return hudCmpLectura();
+  if (HUD.cmp) return HUD.cmp.modo === "cruzar" ? null : hudCmpLectura();
   var el = HUD.el, box = el.querySelector(".hud-lect"); if (!box) return;
   var d = HUD.d, html;
   if (d.val.length < 1) html = '<div class="hud-et">Sin fotos</div><div class="hud-l2">Esta serie aún no tiene ningún valor apuntado.</div>';
+  else if (HUD.dib && HUD.dib.on && HUD.vista === "grafico" && !HUD.med) html = hudLectDibujo();
   else if (HUD.med) html = hudLectMedida(HUD.med.a, HUD.med.b);
+  else if (d.val.length === 1) html = hudLectUna();
+  else if (d.proy && HUD.sel == null && HUD.capas.objetivos && HUD.modo !== "precio" && hudObjetivos(HUD.fuente)[0]) html = hudLectProyeccion();
   else html = HUD.modo === "precio" ? hudLectPrecio(HUD.sel) : hudLectValor(HUD.sel);
-  box.innerHTML = html;
-  hudVivo(box.textContent);
+  box.innerHTML = html; box.classList.toggle("midiendo", !!HUD.med); box.classList.toggle("dibujando", !!(HUD.dib && HUD.dib.on && !HUD.med));
+  hudEncaja();
+  if (!(HUD.dib && HUD.dib.on)) hudVivo(box.textContent);
 }
+function hudLectUna() { var p = HUD.d.pts[HUD.d.val[0]]; return '<div class="hud-et">Una sola foto · ' + hudFechaEt(p.fecha) + '</div><div class="hud-cifra hud-grande" data-v="' + p.vale + '">' + eur(hudA(HUD.d.val[0]), 2) + '</div><div class="hud-l3">Con la próxima foto aparecerá la línea.</div>'; }
 function hudPrimeroVisible() { var d = HUD.d, v = d.val.filter(function (k) { return d.ts[k] >= HUD.win.t0 && d.ts[k] <= HUD.win.t1; }); return v.length ? v[0] : d.val[0]; }
 function hudCambio(ka, kb) {
   var d = HUD.d, a = d.pts[ka], b = d.pts[kb];
@@ -485,14 +496,14 @@ function hudLectValor(sel) {
   /* 2.11 · Tres celdas: Pusiste, Del mercado y el cambio del rango que ves */
   var celda = function (k1, v, cls, sub) { return '<div class="hud-celda"><span class="hud-celda-k">' + k1 + '</span><b class="hud-cifra ' + (cls || "") + '">' + v + "</b>" + (sub ? "<small class=\"hud-cifra\">" + sub + "</small>" : "") + "</div>"; };
   var celdas = "";
-  if (!d.plana) celdas += celda("Pusiste", eur(p.pusiste)) + celda("Del mercado", eurS(p.mercado), "hud-acento");
+  if (!d.plana) celdas += celda("Aportado", eur(p.pusiste)) + celda("Del mercado", eurS(p.mercado), "hud-acento");
   if (k0 != null && k0 !== k && d.pts[k0]) {
     var ch = hudCambio(k0, k), base0 = d.pts[k0].vale, etR = !HUD.libre && HUD.rango ? (RANGOS_HUD.filter(function (r) { return r[0] === HUD.rango; })[0] || [0, ""])[1] : "desde " + hudMes(d.pts[k0].fecha);
     celdas += celda("Cambio " + etR, eurS(ch.total), "", base0 ? pctSigno(ch.total / base0 * 100) : "");
   }
   if (celdas) h += '<div class="hud-celdas">' + celdas + "</div>";
   if (p.sinActualizar && HUD.fuente.tipo === "posicion") h += '<div class="hud-l3 hud-tenue">No se actualizó en esta foto: es el valor de la anterior.</div>';
-  if (d.plana) h += '<div class="hud-l3 hud-tenue">Dinero parado: lo que pusiste es lo que vale.</div>';
+  if (d.plana) h += '<div class="hud-l3 hud-tenue">Dinero parado: lo aportado es lo que vale.</div>';
   return h;
 }
 function hudLectPrecio(sel) {
@@ -502,7 +513,7 @@ function hudLectPrecio(sel) {
   var nComp = d.compras.filter(function (c) { return c.fecha <= p.fecha; }).length;
   var h = '<div class="hud-et">' + (sel == null ? "Hoy · " + hudFechaEt(p.fecha) : hudFechaEt(p.fecha) + " · Foto " + (k + 1)) + "</div>" +
     '<div class="hud-cifra hud-grande" data-v="' + p.precio + '">' + eur(p.precio, 2) + ' <small>/ part.</small></div>';
-  if (sobre != null) h += '<div class="hud-l2"><b class="hud-cifra ' + hudCls(sobre) + '">' + pctSigno(sobre) + "</b> sobre lo que te costó (" + eur(p.costeMedio, 2) + ")</div>";
+  if (sobre != null) h += '<div class="hud-l2"><b class="hud-cifra ' + hudCls(sobre) + '">' + pctSigno(sobre) + "</b> sobre tu coste medio (" + eur(p.costeMedio, 2) + ")</div>";
   h += '<div class="hud-l3 hud-cifra">' + numTexto(Math.round(p.unidades * 10) / 10) + " participaciones · " + eur(p.vale) + "</div>";
   h += '<div class="hud-l3">' + (desdeMax >= -0.05 ? "Estás en tu máximo" : "A " + pctSigno(desdeMax) + " de tu máximo (" + hudMes(cuandoMax) + ")") + " · " + nComp + (nComp === 1 ? " compra" : " compras") + "</div>";
   if (pos && pos.currency !== base()) h += '<div class="hud-l3 hud-tenue">En euros con el cambio de cada foto.</div>';
@@ -510,14 +521,14 @@ function hudLectPrecio(sel) {
 }
 function hudLectMedida(a, b) {
   var d = HUD.d, pa = d.pts[a], pb = d.pts[b], meses = Math.round(mesesEntre(pa.fecha, pb.fecha));
-  var h = '<div class="hud-et">' + hudMesEt(pa.fecha) + " → " + hudMesEt(pb.fecha) + " · " + meses + (meses === 1 ? " mes" : " meses") + "</div>";
+  var h = '<div class="hud-et">Midiendo · ' + hudMesEt(pa.fecha) + " → " + hudMesEt(pb.fecha) + " · " + meses + (meses === 1 ? " mes" : " meses") + "</div>";
   if (HUD.modo === "precio") {
     var dp = (pb.precio / pa.precio - 1) * 100;
     return h + '<div class="hud-cifra hud-grande ' + hudCls(dp) + '">' + pctSigno(dp) + '</div><div class="hud-l2">Precio de ' + eur(pa.precio, 2) + " a " + eur(pb.precio, 2) + "</div>";
   }
   var ch = hudCambio(a, b), tir = tirFuente(S, HUD.fuente, pa.fecha, pb.fecha);
   var ind = serie(S, { fuente: HUD.fuente, desde: pa.fecha, hasta: pb.fecha }).puntos, cm = caidaMaxima(ind);
-  h += '<div class="hud-cifra hud-grande ' + hudCls(ch.total) + '">' + eurS(ch.total) + "</div>";
+  h += '<div class="hud-cifra hud-grande ' + hudCls(ch.total) + '">' + eurS(ch.total) + (pa.vale > 0 ? " <small>" + pctSigno(ch.total / pa.vale * 100) + "</small>" : "") + "</div>";
   if (!d.plana) h += '<div class="hud-l2"><span><i class="hud-pt tuyo"></i>Tuyos <b class="hud-cifra">' + eurS(ch.tuyo) + '</b></span><span><i class="hud-pt mercado"></i>del mercado <b class="hud-cifra ' + hudCls(ch.mercado) + '">' + eurS(ch.mercado) + "</b></span></div>";
   h += '<div class="hud-l3">Rentabilidad anual <b class="hud-cifra">' + (mesesEntre(pa.fecha, pb.fecha) < 3 ? "necesito 3 meses" : tir == null ? "—" : pctSigno(tir)) + "</b></div>";
   h += '<div class="hud-l3">Mayor caída <b class="hud-cifra">' + (cm.fecha && cm.pct < -0.05 ? pctSigno(cm.pct) + "</b> (" + hudMes(cm.fecha) + ")" : "sin caídas</b>") + "</div>";
@@ -546,7 +557,7 @@ function hudFilasTabla() {
 }
 function hudTabla() {
   var d = HUD.d, ks = hudFilasTabla(), pr = HUD.modo === "precio";
-  var cab = pr ? ["Foto", "Precio", "Te costó", "Part.", "Vale"] : ["Foto", "Vale", "Pusiste", "Mercado", "Cambio"];
+  var cab = pr ? ["Foto", "Precio", "Coste medio", "Part.", "Vale"] : ["Foto", "Vale", "Aportado", "Mercado", "Cambio"];
   var sinE = function (t) { return t.replace(/\s?€/g, ""); };
   var filas = ks.map(function (k) {
     var p = d.pts[k], i = d.val.indexOf(k), ant = i > 0 ? d.pts[d.val[i - 1]] : null;
@@ -555,12 +566,12 @@ function hudTabla() {
     return '<tr data-hud="fila:' + k + '" tabindex="0"' + (HUD.sel === k ? ' class="sel" aria-selected="true"' : "") + '><th scope="row"><button type="button" class="hud-fila" data-hud="fila:' + k + '">' + hudFechaCopia(p.fecha) + "</button></th>" +
       celdas.map(function (c) { return '<td class="hud-cifra">' + sinE(c) + "</td>"; }).join("") + "</tr>";
   }).join("");
-  return '<div class="hud-tabla-bar"><span class="hud-et">' + ks.length + (ks.length === 1 ? " foto" : " fotos") + " · en " + (base() === "EUR" ? "euros" : base()) + "</span>" + hudBtn("copiar", "Copiar") + "</div>" +
-    '<div class="hud-tabla-scroll"><table class="hud-tabla"><caption class="hud-sr">' + esc(hudNombre(HUD.fuente, HUD.modo)) + ", de la foto más reciente a la más antigua</caption><thead><tr>" + cab.map(function (c) { return '<th scope="col">' + c + "</th>"; }).join("") + "</tr></thead><tbody>" + filas + "</tbody></table></div>";
+  return '<div class="hud-tabla-bar"><span class="hud-et">' + ks.length + (ks.length === 1 ? " foto" : " fotos") + " · en " + (base() === "EUR" ? "euros" : base()) + "</span></div>" +
+    '<div class="hud-tabla-scroll"><table class="hud-tabla"><caption class="hud-sr">' + esc(hudNombre(HUD.fuente, HUD.modo)) + ", de la foto más reciente a la más antigua</caption><thead><tr>" + cab.map(function (c) { return '<th scope="col">' + c + "</th>"; }).join("") + "</tr></thead><tbody>" + filas + "</tbody></table></div>" + hudBtn("copiar", "Copiar tabla", { cls: "hud-largo" });
 }
 function hudTextoCopia() {
   var d = HUD.d, ks = hudFilasTabla(), pr = HUD.modo === "precio";
-  var cab = pr ? ["Foto", "Precio", "Te costó", "Participaciones", "Vale"] : ["Foto", "Vale", "Pusiste", "Mercado", "Cambio"];
+  var cab = pr ? ["Foto", "Precio", "Coste medio", "Participaciones", "Vale"] : ["Foto", "Vale", "Aportado", "Mercado", "Cambio"];
   return [cab.join("\t")].concat(ks.map(function (k) {
     var p = d.pts[k], i = d.val.indexOf(k), ant = i > 0 ? d.pts[d.val[i - 1]] : null;
     var c = pr ? [hudNumCopia(p.precio), hudNumCopia(p.costeMedio), String(Math.round(p.unidades * 1e4) / 1e4).replace(".", ","), hudNumCopia(p.vale)]
@@ -568,10 +579,10 @@ function hudTextoCopia() {
     return [hudFechaCopia(p.fecha)].concat(c).join("\t");
   })).join("\n");
 }
-function hudCopiar() {
+function hudCopiar(txtX, listo) {
   if (incognito()) return hudAviso("En modo incógnito no se copian cifras");
-  var txt = hudTextoCopia(), n = txt.split("\n").length - 1;
-  var ok = function () { hudAviso("Tabla copiada · " + n + (n === 1 ? " foto" : " fotos")); };
+  var txt = txtX || hudTextoCopia(), n = txt.split("\n").length - 1;
+  var ok = function () { hudAviso(listo || "Tabla copiada · " + n + (n === 1 ? " foto" : " fotos")); };
   var plan = function () {
     var ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
     HUD.el.appendChild(ta); ta.select(); var hecho = false; try { hecho = document.execCommand("copy"); } catch (e) {} ta.remove();
@@ -588,13 +599,7 @@ function hudAviso(t) {
 /* ---------- Hojas del HUD: capas y serie ---------- */
 function hudHoja() {
   var cab = function (t) { return '<div class="hud-hoja-cab"><span class="hud-et">' + t + "</span>" + hudBtn("cerrarHoja", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' }) + "</div>"; };
-  if (HUD.hoja === "capas") {
-    var P = HUD.d.proy, aport = P ? P.aport : Math.max(0, HUD.fuente.tipo === "total" ? mediaInvertida(S, 12) : 0);
-    return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Capas">' + cab("Capas") + '<div class="hud-capas">' +
-      CAPAS_HUD.map(function (c) { var us = hudCapaUsable(c[0]); return '<button type="button" class="hud-btn hud-chip" data-hud="capa:' + c[0] + '" aria-pressed="' + !!(HUD.capas[c[0]] && us) + '"' + (us ? "" : " disabled") + ">" + c[1] + "</button>"; }).join("") +
-      CAPAS_PRONTO.map(function (c) { return '<button type="button" class="hud-btn hud-chip" disabled>' + c + " <small>Pronto</small></button>"; }).join("") + "</div>" +
-      '<p class="hud-nota">Proyección: tu aportación media de 12 meses (' + eur(aport) + ") y tres rentabilidades de Ajustes. No es una previsión.</p></div>";
-  }
+  if (HUD.hoja === "chuleta") return chuletaHoja(cab);
   var f = HUD.cmp ? { tipo: "__" } : HUD.fuente, op = function (attr, txt, on, sub) { return '<button type="button" class="hud-op' + (on ? " on" : "") + '" data-hud="fuente:' + attr + '"><span>' + esc(txt) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>"; };
   var tiene = function (fu) { var ids = idsDeFuente(S, fu); return S.cortes.some(function (c) { return Object.keys(ids).some(function (id) { return c.v[id]; }); }); };
   var grupo = function (tipo, lista, tit) {
@@ -604,14 +609,13 @@ function hudHoja() {
   var conFoto = function (p) { return S.cortes.some(function (c) { return c.v[p.id]; }); };
   var reales = S.posiciones.filter(function (p) { return !p.practica && conFoto(p); }), prac = S.posiciones.filter(function (p) { return p.practica && conFoto(p); });
   var hayCmp = typeof abrirComparar === "function";
-  return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Elegir serie">' + cab("Qué ver") + '<div class="hud-hoja-cuerpo">' +
+  return hudCajon(cab,
     op("total:", "Patrimonio total", f.tipo === "total") + grupo("familia", S.familias, "Familias") + grupo("tipo", S.tipos, "Tipos") + grupo("proveedor", S.proveedores, "Proveedores") +
     (reales.length ? '<div class="hud-et hud-sec">Posiciones</div>' + reales.map(function (p) { return op("posicion:" + p.id, p.name, f.tipo === "posicion" && f.id === p.id, p.active ? "" : "cerrada"); }).join("") : "") +
     (prac.length ? '<div class="hud-et hud-sec">De práctica</div>' + prac.map(function (p) { return op("posicion:" + p.id, p.name, f.tipo === "posicion" && f.id === p.id, "práctica"); }).join("") : "") +
     '<div class="hud-et hud-sec">Comparar</div>' +
     '<button type="button" class="hud-op" data-hud="comparar"' + (hayCmp ? "" : " disabled") + "><span>Comparar…</span>" + (hayCmp ? "" : "<small>Pronto</small>") + "</button>" +
-    '<button type="button" class="hud-op" data-hud="compararAnios"' + (hayCmp ? "" : " disabled") + "><span>Comparar años</span>" + (hayCmp ? "" : "<small>Pronto</small>") + "</button>" +
-    "</div></div>";
+    '<button type="button" class="hud-op" data-hud="compararAnios"' + (hayCmp ? "" : " disabled") + "><span>Comparar años</span>" + (hayCmp ? "" : "<small>Pronto</small>") + "</button>");
 }
 
 /* ---------- Toques en botones ---------- */
@@ -625,9 +629,11 @@ function hudClick(e) {
   if (hudCmpClick(cmd, arg)) return;
   if (cmd === "cerrar") return cerrarHud();
   if (cmd === "girar") { HUD.giro = HUD.giro ? 0 : 90; _hudGiro = HUD.giro; HUD.hoja = null; hudPintar(); return hudFoco('[data-hud="girar"]'); }
-  if (cmd === "vista") { HUD.vista = arg; HUD.hoja = null; hudPintar(); return hudFoco('[data-hud^="vista"]'); }
-  if (cmd === "capas") { HUD.hoja = HUD.hoja === "capas" ? null : "capas"; hudPintar(); return hudFoco(HUD.hoja ? '.hud-hoja [data-hud^="capa:"]' : '[data-hud="capas"]'); }
-  if (cmd === "serie") { HUD.hoja = HUD.hoja === "serie" ? null : "serie"; hudPintar(); return hudFoco(HUD.hoja ? ".hud-hoja .hud-op.on" : '[data-hud="serie"]'); }
+  if (cmd === "vista") return verTabla(arg === "tabla");
+  if (cmd === "chuleta") { HUD.hoja = "chuleta"; hudPintar(); return hudFoco('.hud-hoja [data-hud="cerrarHoja"]'); }
+  if (cmd === "hacerFoto") { cerrarHud(true); return flujoCorte(); }
+  if (cmd === "capas") { if (HUD.hoja) { HUD.hoja = null; hudPintar(); } else abrirCajon("capas"); return hudFoco(HUD.hoja ? '.hud-hoja [data-hud^="capa:"]' : '[data-hud="capas"]'); }
+  if (cmd === "serie") { if (HUD.hoja) { HUD.hoja = null; hudPintar(); } else abrirCajon("serie"); return hudFoco(HUD.hoja ? ".hud-hoja .hud-op.on" : '[data-hud="serie"]'); }
   if (cmd === "cerrarHoja") { var h = HUD.hoja; HUD.hoja = null; hudPintar(); return hudFoco(h === "capas" ? '[data-hud="capas"]' : '[data-hud="serie"]'); }
   if (cmd === "rango") { HUD.rango = arg; HUD.winFijo = null; HUD.libre = false; HUD.win = hudVentanaRango(arg); HUD.med = null; hudTransicion(); return; }
   if (cmd === "capa") {
@@ -682,13 +688,13 @@ function hudMasCercano(x) {
 }
 function hudGestos() {
   var g = HUD.el.querySelector(".hud-graf"); if (!g) return;
-  var ptr = {}, gesto = null, ultimoToque = 0, ultimoXY = null, pend = false;
+  var largo = null, largoXY = null, ptr = {}, gesto = null, ultimoToque = 0, ultimoXY = null, pend = false;
   var tick = function (fn) { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; if (HUD) fn(); }); };
   var n = function () { return Object.keys(ptr).length; };
   var dos = function () { var k = Object.keys(ptr); return [ptr[k[0]], ptr[k[1]]]; };
   g.addEventListener("pointerdown", function (e) {
     if (!HUD || HUD.d.val.length < 1) return;
-    if (e.target.closest(".dib-sel, .dib-texto, .hud-llegas")) return;
+    if (HUD.enBorde || e.target.closest(".dib-sel, .dib-texto")) return;
     var tip = e.target.closest("[data-tip]"); if (tip && n() === 0 && !dibActivo()) { hudTip(tip); return; }
     try { g.setPointerCapture(e.pointerId); } catch (er) {}
     ptr[e.pointerId] = hudLocal(e, g);
@@ -700,7 +706,10 @@ function hudGestos() {
         HUD.libre = false; HUD.win = hudVentanaRango(HUD.rango); HUD.sel = null; HUD.med = null; ultimoToque = 0; gesto = null; hudDibujar(); hudLectura(); hudPintarCab(); return;
       }
       ultimoToque = ahora; ultimoXY = p;
-      gesto = { tipo: "consulta" }; HUD.med = null; HUD.sel = hudMasCercano(p.x); hudReticula(); hudLectura();
+      gesto = { tipo: "consulta" }; HUD.med = null;
+      /* Toque largo en un dibujo: lo elige y entra en dibujar */
+      var hit = !HUD.cmp && HUD.G && HUD.vista === "grafico" ? dibToca(p) : null; clearTimeout(largo);
+      if (hit) { largoXY = p; largo = setTimeout(function () { if (!HUD || !gesto || gesto.tipo !== "consulta") return; var D = dibEstado(); D.on = true; D.elegida = true; D.abanico = false; D.herr = "cursor"; D.sel = hit.o.id; HUD.sel = null; gesto = null; ptr = {}; hudPintar(); vibrar("medio"); }, 450); } HUD.sel = hudMasCercano(p.x); hudReticula(); hudLectura();
     } else if (n() === 2) {
       var ab = dos(), d0 = Math.abs(ab[0].x - ab[1].x) + Math.abs(ab[0].y - ab[1].y);
       gesto = { tipo: "dos", t0: performance.now(), d0: Math.max(d0, 1), win0: { t0: HUD.win.t0, t1: HUD.win.t1 }, mid0: (ab[0].x + ab[1].x) / 2, decidido: null };
@@ -710,11 +719,12 @@ function hudGestos() {
   g.addEventListener("pointermove", function (e) {
     if (!gesto || !ptr[e.pointerId]) return;
     ptr[e.pointerId] = hudLocal(e, g);
+    if (largo && (n() > 1 || Math.hypot(ptr[e.pointerId].x - largoXY.x, ptr[e.pointerId].y - largoXY.y) > 8)) { clearTimeout(largo); largo = null; }
     if (gesto.tipo === "dib" && n() === 1) { var pd = ptr[e.pointerId]; tick(function () { dibMove(pd); }); return; }
     if (gesto.tipo === "consulta" && n() === 1) { var x = ptr[e.pointerId].x; tick(function () { var k = hudMasCercano(x); if (k !== HUD.sel) { HUD.sel = k; hudReticula(); hudLectura(); } }); return; }
     if (gesto.tipo === "dos" && n() === 2) {
       var ab = dos(), dd = Math.abs(ab[0].x - ab[1].x) + Math.abs(ab[0].y - ab[1].y), dt = performance.now() - gesto.t0;
-      if (!gesto.decidido) { if (dt <= 150 && Math.abs(dd / gesto.d0 - 1) > .2) gesto.decidido = "zoom"; else if (dt > 150) gesto.decidido = "medir"; }
+      if (!gesto.decidido) { if (dt <= 250 && Math.abs(dd / gesto.d0 - 1) > .2) gesto.decidido = "zoom"; else if (dt > 250) gesto.decidido = "medir"; }
       if (gesto.decidido === "zoom") { HUD.med = null; tick(function () { hudZoom(gesto, ab, dd); }); }
       else tick(function () { hudMedir(ab); });
     }
@@ -723,7 +733,9 @@ function hudGestos() {
     var pUlt = ptr[e.pointerId] || (e.type === "pointerup" ? hudLocal(e, g) : null);
     delete ptr[e.pointerId];
     if (gesto && gesto.tipo === "dib") { if (e.type === "pointercancel") dibCancelar(); else dibUp(pUlt); gesto = null; return; }
-    if (gesto && gesto.tipo === "dos" && gesto.decidido === "zoom" && n() < 2) { HUD.libre = true; gesto = null; hudPintarCab(); }
+    clearTimeout(largo); largo = null;
+    if (gesto && gesto.tipo === "dos" && gesto.decidido === "zoom" && n() < 2) { HUD.libre = true; gesto = null; if (HUD.cmp && HUD.cmp.modo === "cruzar") hudPintar(); else hudPintarCab(); }
+    else if (gesto && gesto.tipo === "dos" && n() < 2) { gesto = null; HUD.med = null; hudReticula(); hudLectura(); } /* al levantar los dedos vuelve la lectura */
     if (!n()) gesto = null;
   };
   g.addEventListener("pointerup", fin); g.addEventListener("pointercancel", fin);
@@ -878,10 +890,11 @@ document.addEventListener("keydown", function (e) {
    Rendimiento (índice sin aportaciones), Valor, Peso (contra tu objetivo) y Años.
    Como mucho 4 series y 2 referencias. Nunca solo color: cada serie lleva su forma.
    ========================================================================= */
-var CMP_COL = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)", "#B3BDC9"];
-var CMP_FORMA = ["circulo", "cuadrado", "triangulo", "rombo", "circulo"];
-var CMP_AYUDA = { rendimiento: "Cuánto ha hecho cada una sin contar lo que metiste. Es la forma justa de comparar.", valor: "Euros de cada una: sirve para ver tamaños, no para saber cuál rinde más.", peso: "Qué parte de tu patrimonio es cada una, mes a mes." };
-var CMP_MODOS = [["rendimiento", "Rendimiento"], ["valor", "Valor"], ["peso", "Peso"]];
+var CMP_COL = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)", "#FF9FB5"];
+var CMP_FORMA = ["circulo", "cuadrado", "triangulo", "rombo", "cruz"];
+var CMP_AYUDA = { rendimiento: "Cuánto ha hecho cada una sin contar lo que metiste. Es la forma justa de comparar.", valor: "Euros de cada una: sirve para ver tamaños, no para saber cuál rinde más.", peso: "Qué parte de tu patrimonio es cada una, mes a mes.", cruzar: "Dos o tres series a la vez: sus líneas, tus tendencias y sus cifras en las mismas fechas." };
+var CMP_MODOS = [["rendimiento", "Rendimiento"], ["valor", "Valor"], ["peso", "Peso"], ["cruzar", "Cruzar"]];
+var CMP_VER = CMP_MODOS.slice(0, 3).concat([["anios", "Años"], ["cruzar", "Cruzar"]]);
 var CMP_DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
 var CMP_NIVEL = { prudente: "prudente", media: "media", optimista: "optimista" };
 function hudKey(f) { return f.tipo === "total" ? "total" : f.tipo + ":" + f.id; }
@@ -890,6 +903,7 @@ function hudForma(forma, x, y, r, color, extra) {
   var a = 'fill="' + color + '" stroke="rgba(3,8,12,.9)" stroke-width="1"' + (extra || "");
   if (forma === "cuadrado") return '<rect x="' + (x - r * .85).toFixed(1) + '" y="' + (y - r * .85).toFixed(1) + '" width="' + (r * 1.7).toFixed(1) + '" height="' + (r * 1.7).toFixed(1) + '" ' + a + "/>";
   if (forma === "triangulo") return '<path d="M' + x.toFixed(1) + " " + (y - r * 1.1).toFixed(1) + "L" + (x + r).toFixed(1) + " " + (y + r * .75).toFixed(1) + "L" + (x - r).toFixed(1) + " " + (y + r * .75).toFixed(1) + 'Z" ' + a + "/>";
+  if (forma === "cruz") { var z = r * .42, w0 = r * 1.1; return '<path d="M' + [[-z, -w0], [z, -w0], [z, -z], [w0, -z], [w0, z], [z, z], [z, w0], [-z, w0], [-z, z], [-w0, z], [-w0, -z], [-z, -z]].map(function (q) { return (x + q[0]).toFixed(1) + " " + (y + q[1]).toFixed(1); }).join("L") + 'Z" ' + a + "/>"; }
   if (forma === "rombo") return '<path d="M' + x.toFixed(1) + " " + (y - r * 1.15).toFixed(1) + "L" + (x + r * 1.15).toFixed(1) + " " + y.toFixed(1) + "L" + x.toFixed(1) + " " + (y + r * 1.15).toFixed(1) + "L" + (x - r * 1.15).toFixed(1) + " " + y.toFixed(1) + 'Z" ' + a + "/>";
   return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" ' + a + "/>";
 }
@@ -907,7 +921,7 @@ function abrirComparar(op, origen) {
   if (!HUD) abrirHud({ fuente: (op.series && op.series[0]) || { tipo: "total" } }, origen);
   if (!HUD) return;
   var prev = HUD.cmp;
-  HUD.cmp = { modo: op.modo || (prev && prev.modo) || "rendimiento", series: (op.series || (prev && prev.series) || []).slice(0, 4), refs: (op.refs || (prev && prev.refs) || []).slice(0, 2),
+  HUD.cmp = { modo: op.modo || (prev && prev.modo) || "rendimiento", series: (op.series || (prev && prev.series) || []).slice(0, 5), refs: (op.refs || (prev && prev.refs) || []).slice(0, 2),
     dim: op.dim || (prev && prev.dim) || "familia", moneda: (prev && prev.moneda) || "base", nivel: (prev && prev.nivel) || "media", anios: op.anios || (prev && prev.anios) || null, aniosModo: (prev && prev.aniosModo) || "euros", resalta: null };
   if (HUD.cmp.modo === "anios" && !HUD.cmp.anios) HUD.cmp.anios = hudAniosDisp().slice(-3);
   HUD.vista = "grafico"; HUD.sel = null; HUD.med = null; HUD.libre = false; HUD.winFijo = null;
@@ -989,23 +1003,24 @@ function hudPesoDatos() {
 }
 
 /* ---------- Pintar ---------- */
-function hudCmpTitulo() { var C = HUD.cmp; return "Comparar · " + (C.modo === "anios" ? "Años" : C.modo === "peso" ? "Peso por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", ""])[1].toLowerCase() : C.modo === "valor" ? "Valor" : "Rendimiento"); }
+function hudCmpTitulo() { var C = HUD.cmp; return "Comparar · " + (C.modo === "anios" ? "Años" : C.modo === "peso" ? "Peso por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", ""])[1].toLowerCase() : C.modo === "valor" ? "Valor" : C.modo === "cruzar" ? "Cruzar" : "Rendimiento"); }
 function hudCmpCab() {
   var C = HUD.cmp, g = HUD.giro;
   var sel = '<button type="button" class="hud-btn hud-selector hud-et" data-hud="serie" aria-label="Cambiar lo que ves: ' + esc(hudCmpTitulo()) + '"><span>' + esc(hudCmpTitulo()) + "</span> ▾</button>";
   var cerrar = hudBtn("cerrar", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' });
   var girar = hudBtn("girar", (g ? ICO_VERTICAL + "<span>Vertical</span>" : ICO_GIRAR + "<span>Girar</span>"), { aria: 'aria-label="' + (g ? "Volver a vertical" : "Girar a horizontal") + '"' });
-  var seg, elegir;
+  var seg, elegir, ver = '<div class="hud-seg cmp-ver" role="group" aria-label="Qué mirar">' + CMP_VER.map(function (x) { return '<button type="button" class="hud-btn" data-hud="cmpVer:' + x[0] + '" aria-pressed="' + (C.modo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
   if (C.modo === "anios") {
     seg = '<div class="hud-seg" role="group" aria-label="Cómo verlo">' + [["euros", "Euros"], ["rend", "Rendimiento"]].map(function (x) { return '<button type="button" class="hud-btn" data-hud="aniosModo:' + x[0] + '" aria-pressed="' + (C.aniosModo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     elegir = hudBtn("aniosElegir", "Años · " + (C.anios || []).length, { aria: 'aria-pressed="' + (HUD.hoja === "anios") + '"' });
   } else {
-    seg = '<div class="hud-seg" role="group" aria-label="Qué mirar">' + CMP_MODOS.map(function (x) { return '<button type="button" class="hud-btn" data-hud="cmpVer:' + x[0] + '" aria-pressed="' + (C.modo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    seg = "";
     elegir = C.modo === "peso" ? hudBtn("cmpDimElegir", "Por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", "familia"])[1].toLowerCase() + " ▾", { aria: 'aria-pressed="' + (HUD.hoja === "dim") + '"' })
       : hudBtn("cmpElegir", "Series · " + C.series.length + (C.refs.length ? " + " + C.refs.length : ""), { aria: 'aria-pressed="' + (HUD.hoja === "comparar") + '"' });
   }
-  if (!g) return '<header class="hud-cab"><div class="hud-fila1">' + cerrar + sel + girar + '</div><div class="hud-fila2 cmp-fila2">' + seg + elegir + "</div></header>";
-  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + (C.modo === "anios" ? "" : hudRangos()) + elegir + girar + "</header>" + "<!--seg-->" + seg;
+  if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button><div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' + elegir +
+    hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + ver + (seg ? '<div class="hud-fila2 cmp-fila2">' + seg + "</div>" : "") + "</header>";
+  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + (C.modo === "anios" ? "" : hudRangos()) + elegir + girar + "</header>" + (C.modo === "cruzar" ? ver : "<!--seg-->" + ver + seg);
 }
 function hudCmpPintar() {
   var el = HUD.el, g = HUD.giro, C = HUD.cmp;
@@ -1020,7 +1035,7 @@ function hudCmpPintar() {
     (g ? '<aside class="hud-lado">' + seg + abajo + "</aside>" : abajo) + "</div>" +
     (g || C.modo === "anios" ? "" : hudRangos()) +
     '<p class="hud-ayuda cmp-nota">' + nota + "</p>" + (HUD.hoja ? hudCmpHoja() : "") + '<div class="hud-vivo" aria-live="polite"></div>';
-  hudDibujar(); hudGestos(); hudLectura(); hudCabGesto();
+  hudDibujar(); hudGestos(); hudLectura(); hudEncaja(); hudCabGesto();
   if (HUD.ro) HUD.ro.disconnect();
   if (typeof ResizeObserver !== "undefined") {
     var gEl = el.querySelector(".hud-graf"), w0 = gEl.clientWidth, h0 = gEl.clientHeight, pend = false;
@@ -1225,6 +1240,7 @@ function hudCmpAbajo() {
 function hudCmpHoja() {
   var cab = function (t) { return '<div class="hud-hoja-cab"><span class="hud-et">' + t + "</span>" + hudBtn("cerrarHoja", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' }) + "</div>"; };
   if (HUD.hoja === "serie") return hudHoja();
+  var hx = hudCruzHoja(cab); if (hx) return hx;
   if (HUD.hoja === "anios") {
     var A = hudAniosDisp(), C = HUD.cmp, n = (C.anios || []).length;
     return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Elegir años">' + cab("Qué años") + '<div class="hud-capas">' + A.slice().reverse().map(function (y) {
@@ -1233,7 +1249,7 @@ function hudCmpHoja() {
   }
   if (HUD.hoja === "dim") return '<div class="hud-hoja hud-panel" role="dialog" aria-label="Por qué agrupar">' + cab("Peso por") + '<div class="hud-hoja-cuerpo">' + CMP_DIMS.map(function (x) { return '<button type="button" class="hud-op' + (HUD.cmp.dim === x[0] ? " on" : "") + '" data-hud="cmpDim:' + x[0] + '"><span>' + x[1] + "</span></button>"; }).join("") + "</div></div>";
   /* «Comparar»: qué mirar y qué series (borrador hasta pulsar «Comparar N + M») */
-  var B = HUD.cmpB, keys = B.series.map(hudKey), lleno = keys.length >= 4;
+  var B = HUD.cmpB, keys = B.series.map(hudKey), max = B.modo === "cruzar" ? CRUZ_MAX : 5, lleno = keys.length >= max;
   var chip = function (f, txt, sub) {
     var k = hudKey(f), i = keys.indexOf(k), on = i >= 0;
     return '<button type="button" class="hud-btn cmp-chip' + (on ? " on" : "") + (!on && lleno ? " lleno" : "") + '" data-hud="cmpSerie:' + esc(k) + '" aria-pressed="' + on + '"' + (!on && lleno ? ' aria-disabled="true"' : "") + (on ? ' style="border-color:' + CMP_COL[i] + '"' : "") + ">" +
@@ -1250,22 +1266,29 @@ function hudCmpHoja() {
   if (B.modo === "peso") {
     html += '<div class="hud-et hud-sec">Por</div><div class="cmp-chips">' + CMP_DIMS.map(function (x) { return '<button type="button" class="hud-btn cmp-chip' + (B.dim === x[0] ? " on" : "") + '" data-hud="cmpBDim:' + x[0] + '" aria-pressed="' + (B.dim === x[0]) + '"><span>' + x[1] + "</span></button>"; }).join("") + "</div>";
   } else {
-    html += (lleno ? '<p class="cmp-lleno" role="status">4 de 4 · quita una para añadir otra</p>' : "") +
+    html += (lleno ? '<p class="cmp-lleno" role="status">' + max + " de " + max + ' · quita una para añadir otra</p>' : "") +
       '<div class="hud-et hud-sec">Posiciones</div><div class="cmp-chips">' + reales.map(function (p) { return chip({ tipo: "posicion", id: p.id }, p.name, p.active ? "" : "cerrada"); }).join("") + "</div>" +
-      '<div class="hud-et hud-sec">Referencias <small class="cmp-nocuenta">no cuentan para el máximo</small></div><div class="cmp-chips">' + refChip("infl", "Inflación") + refChip("esp", "Lo que esperabas") + (B.modo === "valor" ? refChip("solo", "Solo aportando") : "") + "</div>" +
-      (B.refs.indexOf("esp") >= 0 ? '<div class="hud-seg cmp-seg cmp-nivel" role="group" aria-label="Qué esperabas">' + ["prudente", "media", "optimista"].map(function (n) { return '<button type="button" class="hud-btn" data-hud="cmpNivel:' + n + '" aria-pressed="' + (B.nivel === n) + '">' + n.charAt(0).toUpperCase() + n.slice(1) + " · " + numTexto(S.settings.rentab[n]) + " %</button>"; }).join("") + "</div>" : "") +
+      (B.modo === "cruzar" ? "" : '<div class="hud-et hud-sec">Referencias <small class="cmp-nocuenta">no cuentan para el máximo</small></div><div class="cmp-chips">' + refChip("infl", "Inflación") + refChip("esp", "Lo que esperabas") + (B.modo === "valor" ? refChip("solo", "Solo aportando") : "") + "</div>") +
+      (B.modo !== "cruzar" && B.refs.indexOf("esp") >= 0 ? '<div class="hud-seg cmp-seg cmp-nivel" role="group" aria-label="Qué esperabas">' + ["prudente", "media", "optimista"].map(function (n) { return '<button type="button" class="hud-btn" data-hud="cmpNivel:' + n + '" aria-pressed="' + (B.nivel === n) + '">' + n.charAt(0).toUpperCase() + n.slice(1) + " · " + numTexto(S.settings.rentab[n]) + " %</button>"; }).join("") + "</div>" : "") +
       (fams.length ? '<div class="hud-et hud-sec">Familias</div><div class="cmp-chips">' + fams.map(function (f) { return chip({ tipo: "familia", id: f.id }, f.nombre); }).join("") + "</div>" : "") +
       '<div class="hud-et hud-sec">Tu patrimonio</div><div class="cmp-chips">' + chip({ tipo: "total" }, "Patrimonio total") + "</div>" +
       (prac.length ? '<div class="hud-et hud-sec">De práctica</div><div class="cmp-chips">' + prac.map(function (p) { return chip({ tipo: "posicion", id: p.id }, p.name, "práctica"); }).join("") + "</div>" : "");
   }
   var otraMoneda = B.series.some(function (f) { if (f.tipo !== "posicion") return false; var p = porId(S.posiciones, f.id); return p && p.currency && p.currency !== base(); });
-  var nS = B.modo === "peso" ? 0 : B.series.length, nR = B.modo === "peso" ? 0 : B.refs.length;
-  html += '</div><div class="cmp-pie">' + (otraMoneda && B.modo !== "peso" ? hudBtn("cmpMoneda", (B.moneda === "propia" ? "En su moneda" : "En euros") + " ▾") : "") +
-    '<button type="button" class="hud-btn cmp-ir" data-hud="cmpAplicar"' + (B.modo !== "peso" && !nS ? " disabled" : "") + ">" + (B.modo === "peso" ? "Ver el peso" : "Comparar " + nS + (nR ? " + " + nR : "")) + "</button></div></div>";
+  var nS = B.modo === "peso" ? 0 : B.series.length, nR = B.modo === "peso" || B.modo === "cruzar" ? 0 : B.refs.length, minimo = B.modo === "cruzar" ? 2 : 1;
+  html += '</div><div class="cmp-pie">' + (otraMoneda && B.modo !== "peso" && B.modo !== "cruzar" ? hudBtn("cmpMoneda", (B.moneda === "propia" ? "En su moneda" : "En euros") + " ▾") : "") +
+    '<button type="button" class="hud-btn cmp-ir" data-hud="cmpAplicar"' + (B.modo !== "peso" && nS < minimo ? " disabled" : "") + ">" + (B.modo === "peso" ? "Ver el peso" : B.modo === "cruzar" ? (nS < 2 ? "Elige 2 o 3" : "Cruzar " + nS) : "Comparar " + nS + (nR ? " + " + nR : "")) + "</button></div></div>";
   return html;
 }
 function hudCmpClick(cmd, arg) {
   var C = HUD.cmp, B = HUD.cmpB;
+  if (!C && cmd.indexOf("cmp") === 0) return false;
+  if (C && cruzClick(cmd, arg)) return true;
+  if (cmd === "cmpVer" && (arg === "cruzar" || arg === "anios" || C.modo === "anios")) {
+    if (C.modo === arg) return true;
+    var sv = C.series; if (arg === "cruzar" && sv.length < 2) sv = cruzSeriesGuardadas().length >= 2 ? cruzSeriesGuardadas() : sv;
+    abrirComparar({ modo: arg, series: arg === "cruzar" ? sv.slice(0, CRUZ_MAX) : C.series, elegir: arg === "cruzar" && sv.length < 2 }); if (arg === "cruzar" && sv.length >= 2) cruzGuardar({ series: sv.slice(0, CRUZ_MAX).map(hudKey) }); hudFoco('[data-hud="cmpVer:' + arg + '"]'); return true;
+  }
   if (cmd === "cmpVer") { if (C.modo === arg) return true; C.modo = arg; C.resalta = null; HUD.sel = null; HUD.med = null; if (arg !== "valor") C.refs = C.refs.filter(function (r) { return r !== "solo"; }); if (arg !== "peso" && !C.series.length) { HUD.cmpB = JSON.parse(JSON.stringify(C)); HUD.hoja = "comparar"; } hudCmpDatos(); hudPintar(); hudFoco('[data-hud="cmpVer:' + arg + '"]'); return true; }
   if (cmd === "cmpElegir") { HUD.cmpB = JSON.parse(JSON.stringify(C)); HUD.hoja = HUD.hoja === "comparar" ? null : "comparar"; hudPintar(); hudFoco(HUD.hoja ? '[data-hud^="cmpModo"]' : '[data-hud="cmpElegir"]'); return true; }
   if (cmd === "cmpDimElegir") { HUD.hoja = HUD.hoja === "dim" ? null : "dim"; hudPintar(); return true; }
@@ -1273,20 +1296,22 @@ function hudCmpClick(cmd, arg) {
   if (cmd === "aniosElegir") { HUD.hoja = HUD.hoja === "anios" ? null : "anios"; hudPintar(); return true; }
   if (cmd === "anioTog") { var i = C.anios.indexOf(arg); if (i >= 0) { if (C.anios.length > 2) C.anios.splice(i, 1); } else if (C.anios.length < 5) C.anios.push(arg); HUD.sel = null; HUD.med = null; hudCmpDatos(); hudPintar(); hudFoco('[data-hud="anioTog:' + arg + '"]'); return true; }
   if (cmd === "aniosModo") { C.aniosModo = arg; HUD.sel = null; HUD.med = null; hudCmpDatos(); hudPintar(); hudFoco('[data-hud="aniosModo:' + arg + '"]'); return true; }
+  if (cmd === "chuleta") return false;
   if (cmd === "resalta") { var n = +arg; C.resalta = C.resalta === n ? null : n; hudDibujar(); hudLectura(); hudFoco('[data-hud="resalta:' + n + '"]'); return true; }
   if (cmd === "plan") { cerrarHud(true); hojaPlan(); return true; }
   if (!B) return false;
-  if (cmd === "cmpModo") { B.modo = arg; if (arg !== "valor") B.refs = B.refs.filter(function (r) { return r !== "solo"; }); hudPintar(); hudFoco('[data-hud="cmpModo:' + arg + '"]'); return true; }
+  if (cmd === "cmpModo") { B.modo = arg; if (arg === "cruzar") { if (B.series.length < 2 && cruzSeriesGuardadas().length >= 2) B.series = cruzSeriesGuardadas(); B.series = B.series.slice(0, CRUZ_MAX); } if (arg !== "valor") B.refs = B.refs.filter(function (r) { return r !== "solo"; }); hudPintar(); hudFoco('[data-hud="cmpModo:' + arg + '"]'); return true; }
   if (cmd === "cmpBDim") { B.dim = arg; hudPintar(); hudFoco('[data-hud="cmpBDim:' + arg + '"]'); return true; }
   if (cmd === "cmpSerie") {
     var ks = B.series.map(hudKey), j = ks.indexOf(arg);
-    if (j >= 0) B.series.splice(j, 1); else if (B.series.length < 4) B.series.push(hudDeKey(arg)); else return true; /* la quinta no entra */
+    if (j >= 0) B.series.splice(j, 1); else if (B.series.length < (B.modo === "cruzar" ? CRUZ_MAX : 5)) B.series.push(hudDeKey(arg)); else return true; /* la que pasa del máximo no entra */
     hudPintar(); hudFoco('[data-hud="cmpSerie:' + arg + '"]'); return true;
   }
   if (cmd === "cmpRef") { var r = B.refs.indexOf(arg); if (r >= 0) B.refs.splice(r, 1); else if (B.refs.length < 2) B.refs.push(arg); hudPintar(); hudFoco('[data-hud="cmpRef:' + arg + '"]'); return true; }
   if (cmd === "cmpNivel") { B.nivel = arg; hudPintar(); hudFoco('[data-hud="cmpNivel:' + arg + '"]'); return true; }
   if (cmd === "cmpMoneda") { B.moneda = B.moneda === "propia" ? "base" : "propia"; hudPintar(); hudFoco('[data-hud="cmpMoneda"]'); return true; }
   if (cmd === "cmpAplicar") {
+    if (B.modo === "cruzar") cruzGuardar({ series: B.series.map(hudKey) });
     B.resalta = null; HUD.cmp = B; HUD.cmpB = null; HUD.hoja = null; HUD.sel = null; HUD.med = null;
     hudCmpDatos(); if (HUD.rango == null && !HUD.libre) HUD.rango = hudRangoDefecto(); HUD.win = hudVentanaRango(HUD.rango); hudPintar(); hudFoco('[data-hud="cmpElegir"], [data-hud="cmpDimElegir"]'); return true;
   }
@@ -1311,7 +1336,20 @@ document.addEventListener("click", function (e) {
 
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
-  var n = [["moneda", "Comisiones", "En la ficha de cada posición: lo que te cobran al comprar y al vender (con plantillas de partida), la custodia o cuota periódica y el coste del fondo. Al apuntar, la comisión sale propuesta; en Lo próximo te pregunto por la custodia cuando toca; y «Si vendieras hoy» ya la descuenta."],
+  if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
+  var n = [["editar", "Dibujar, con el lápiz", "En el gráfico a pantalla completa, el lápiz abre un abanico con las 8 herramientas. Mantenlo pulsado para usar la última. El dibujo elegido lleva su píldora de colores, texto y borrar."],
+    ["grafica", "Cruzar gráficos", "Comparar › Cruzar: 2 o 3 series en las mismas fechas. Enlazados, superpuestas o sus cifras, listas para copiar. Tus tendencias se miden sobre el rendimiento, para que se puedan comparar."],
+    ["capas", "Serie y capas, juntas", "En el cajón del borde derecho. Y la tabla sube deslizando hacia arriba."],
+    ["info", "Gestos y teclas del gráfico", "En Ajustes, o con la tecla «?»."],
+    ["ojo", "Ocultar las cifras al momento", "Mantén pulsada la cifra del patrimonio y salen como ****. Otra vez, y vuelven (con Face ID si tienes cerrojo)."],
+    ["reloj", "Tu calendario, sea cual sea", "El recordatorio de la foto y tus aportaciones de cada mes van a Google Calendar, a Outlook o a cualquier otro."],
+    ["diana", "Qué toca este mes", "En Inicio, tu objetivo en foco dice cuánto te falta este mes, con un botón para apuntarlo ya rellenado."],
+    ["etiqueta", "Texto más grande", "Ajustes › Tamaño del texto: tres tamaños, con cifras y botones."],
+    ["repetir", "Vuelve donde estabas", "Si reabres la app antes de 30 minutos, sigues en la misma pantalla y a la misma altura."],
+    ["info", "De dónde sale cada cifra", "Toca tu patrimonio y te digo de qué está hecho. Cada ficha empieza respondiendo «¿cómo va?». Y lo que has metido se llama siempre «Aportado»."],
+    ["rayo", "De cuándo son los precios", "En Patrimonio: «Precios de Yahoo de hace 5 min», con «Actualizar» para traer los de ahora."],
+    ["aviso", "Avisos que te llevan al sitio", "Si falta algo en un formulario, salto al campo y lo marco."],
+    ["moneda", "Comisiones", "En la ficha de cada posición: lo que te cobran al comprar y al vender (con plantillas de partida), la custodia o cuota periódica y el coste del fondo. Al apuntar, la comisión sale propuesta; en Lo próximo te pregunto por la custodia cuando toca; y «Si vendieras hoy» ya la descuenta."],
     ["repetir", "Cada mes, con un toque", "Pon el día a una aportación rápida, o enciende «Cada mes» al apuntarla. Ese día Inicio pregunta si la has hecho: sí, otra cantidad o este mes no."],
     ["rayo", "Participaciones propuestas", "Al apuntar una compra o una venta, la app calcula las participaciones con el precio de mercado. Salen marcadas como «propuesta»: míralas y corrige si tu bróker dice otra cosa."],
     ["fotoMes", "La foto, sin perder nada", "Si la cierras a medias, al volver sigue donde estaba. «Deshacer» devuelve la última cifra. Si todo lo lleva Yahoo, solo tienes que guardarla."],

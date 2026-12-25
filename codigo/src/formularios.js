@@ -147,9 +147,9 @@ function hojaPosicion(p, borrador) {
     },
     alEnviar: function (f, form) {
       var x = Object.assign(d, leerPos(form));
-      if (!x.name.trim()) { form.querySelector('[name="name"]').focus(); return avisar("Ponle un nombre"); }
-      if (!x.tipoId) { avisar("Elige un tipo, o crea uno"); return; }
-      var cu = revisarCompra(p, x, form); if (cu.error) return avisar(cu.error);
+      if (!x.name.trim()) return avisarCampo("name", "Ponle un nombre");
+      if (!x.tipoId) return avisarCampo("tipoId", "Elige un tipo, o crea uno");
+      var cu = revisarCompra(p, x, form); if (cu.error) return cu.campo ? avisarCampo(cu.campo, cu.error) : avisar(cu.error);
       cerrarHoja();
       cambiar(function () {
         x.name = x.name.trim();
@@ -241,7 +241,7 @@ function hojaComisiones(p, borrador) {
     },
     alEnviar: function (f, form) {
       var r = leer(form), com = limpiarCom(r.x);
-      if (r.x.cargo && !(com && com.cargo)) return avisar("Pon cuánto te cobran cada vez (fijo o %)");
+      if (r.x.cargo && !(com && com.cargo)) return avisarCampo("g_fijo", "Pon cuánto te cobran cada vez (fijo o %)");
       var lista = [p].concat(r.hermanas ? herm : []);
       cerrarHoja();
       cambiar(function () {
@@ -285,7 +285,7 @@ function camposCompra(d, p) {
   var mz = p ? mezclaDe(S, p) : null;
   if (mz) aviso = '<div class="nota aviso">' + icono("aviso", 16) + " Hay cifras mezcladas" + (ch && ch.conflicto ? ": con este precio pagaste " + eur(ch.conflicto.ficha, 2) + " y tus fotos dicen " + eur(ch.conflicto.fotos, 2) : "") +
     ". Pon aquí participaciones y precio medio como dice tu bróker hoy y será tu punto de partida: desde ahí todo irá con participaciones. Si no los tocas, todo se queda como está.</div>";
-  return '<div class="dos">' + campo(yahoo ? "Precio medio de compra" : "Precio de compra", inPrecio, yahoo ? (ch ? "Lo aportado ÷ tus participaciones. Cámbialo y cambia lo aportado" : "Lo que te costó cada una, de media") : "Lo que pagaste, en su moneda") +
+  return '<div class="dos">' + campo(yahoo ? "Precio medio de compra" : "Precio de compra", inPrecio, yahoo ? (ch ? "Lo aportado ÷ tus participaciones. Cámbialo y cambia lo aportado" : "Tu coste medio por participación") : "Lo que pagaste, en su moneda") +
     campo("Participaciones", inUds, yahoo && ch ? "Las de hoy, con tus movimientos" : "Acciones, participaciones…") + "</div>" + aviso;
 }
 /* Antes de guardar: validar que Yahoo pueda llevarla y preparar los cambios de aportado y participaciones. */
@@ -295,19 +295,19 @@ function revisarCompra(p, x, form) {
   if (x.cuenta !== "mano") delete x.cuenta;
   var porUds = yahoo || porUdsBorrador(x, p);
   /* Participaciones y precio medio van juntos: uno sin el otro sería mezclar. */
-  if (!yahoo && !tipoParado(x) && f.precio && !f.units && !(p && porParticipaciones(S, p))) return { error: "Con precio de compra, pon también tus participaciones (o deja los dos vacíos)" };
+  if (!yahoo && !tipoParado(x) && f.precio && !f.units && !(p && porParticipaciones(S, p))) return { campo: "units", error: "Con precio de compra, pon también tus participaciones (o deja los dos vacíos)" };
   if (!porUds) return {};
   var mon = x.currency || base();
   if (x.mercado.m && x.mercado.m !== mon) return { error: "Yahoo la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
   var ch = compraHoy(p);
   var uds = f.units ? parseUnidades(f.units) : null;
-  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
+  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { campo: "units", error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
   var precio = f.precio ? aCentFino(f.precio) : null;
   /* Tope contra erratas: un precio de compra muy lejos del de mercado se confirma con un segundo toque. */
   var vivo = precioVivo(x);
   if (precio > 0 && vivo && (!vivo.m || vivo.m === mon) && !x._okPrecio) {
     var q = precio / centFino(vivo.p);
-    if (q > 4 || q < 0.25) { x._okPrecio = true; return { error: "¿Seguro? Pones " + precioTxt(precio, mon) + " por participación y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa Guardar otra vez" }; }
+    if (q > 4 || q < 0.25) { x._okPrecio = true; return { campo: "precio", error: "¿Seguro? Pones " + precioTxt(precio, mon) + " por participación y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa Guardar otra vez" }; }
   }
   if (!ch) return {}; /* sin foto todavía: precio y participaciones de la ficha valen para la primera */
   if (!(ch.units > 0)) return {};
@@ -355,10 +355,10 @@ function hojaPartida(p, volver, serie) {
     alCambiar: function (ev) { cuenta(ev.target.form); },
     alEnviar: function (f, form) {
       var uu = f.units ? parseUnidades(f.units) : 0, pr = f.precio ? aCentFino(f.precio) : 0;
-      if (!(uu > 0)) return avisar("Pon tus participaciones de hoy");
-      if (!(pr > 0)) return avisar("Pon tu precio medio de compra");
+      if (!(uu > 0)) return avisarCampo("units", "Pon tus participaciones de hoy");
+      if (!(pr > 0)) return avisarCampo("precio", "Pon tu precio medio de compra");
       var vivo = precioVivo(p);
-      if (vivo && (!vivo.m || vivo.m === mon) && !okPrecio) { var q = pr / centFino(vivo.p); if (q > 4 || q < 0.25) { okPrecio = true; return avisar("¿Seguro? Pones " + precioTxt(pr, mon) + " y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa otra vez"); } }
+      if (vivo && (!vivo.m || vivo.m === mon) && !okPrecio) { var q = pr / centFino(vivo.p); if (q > 4 || q < 0.25) { okPrecio = true; return avisarCampo("precio", "¿Seguro? Pones " + precioTxt(pr, mon) + " y hoy cotiza a " + precioTxt(centFino(vivo.p), mon) + ". Si es correcto, pulsa otra vez"); } }
       cerrarHoja();
       cambiar(function () { fijarPartida(S, p.id, uu, pr); }, "Punto de partida de " + p.name + ": " + numTexto(uu) + " × " + precioTxt(pr, mon));
       if (volver) setTimeout(volver, 300);
@@ -437,15 +437,14 @@ function hojaVerPos(id) {
   }
   var cuerpo = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">' + identidadPos(p) + '<div><div class="tiny">' +
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
-    (e ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
+    (e ? (esParado(S, p) ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" : "") + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
     '<button type="button" class="icobtn ficha-mas" data-h="mas" aria-label="Más opciones">' + icono("puntos", 18) + "</button></div>";
+  cuerpo = (e ? comoVaHTML(p.id) : "") + cuerpo; /* 2.18 · lo primero, «¿cómo va?» */
   cuerpo += bloqueCuenta();
   if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí. Úsala como referencia en Comparar.</div>';
   var resAp = textoApartados(p.id);
   if (resAp) cuerpo += '<p class="tiny" style="margin:-6px 2px 12px">' + esc(resAp.texto) + "</p>" + (resAp.exceso ? '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(resAp.exceso) + "</div>" : "");
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
-  if (e && !esParado(S, p)) cuerpo += '<div class="figs">' + fig("Aportado", eur(e.inv), "lo que pusiste", "aportado", true) +
-    fig("Beneficio", '<span class="' + sgn(e.val - e.inv) + '">' + eurS(e.val - e.inv) + "</span>", e.inv ? pctSigno((e.val - e.inv) / e.inv * 100) : "", "beneficio", true) + "</div>";
   if (udsP && udsP.unidades > 0 && udsP.cambio) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
@@ -465,6 +464,7 @@ function hojaVerPos(id) {
       !p.active ? '<button type="button" class="btn" data-h="reabrir">Volver a tenerla</button>' : "") + "</div>";
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
+      if (a === "deposicion") return hojaDePosicion(p.id);
       if (a === "editar") return hojaPosicion(p);
       if (a === "comisiones") return hojaComisiones(p);
       if (a === "cuenta") {
@@ -528,7 +528,7 @@ function hojaTipo(t, alTerminar) {
       if (a === "borrar") return borrarConDestino("tipo", t);
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return avisar("Ponle un nombre");
+      if (!f.nombre.trim()) return avisarCampo("nombre", "Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), familiaId: f.familiaId || null, parado: !!f.parado, riesgo: Number(f.riesgo) || 3, regla: f.regla, icono: f.icono || "punto", forma: f.forma || "circulo", color: Number(f.color) || 0 });
       if (nuevo) { x.id = uid("t"); S.tipos.push(x); } else reemplazarPorId(S.tipos, t.id, x);
       sanear(S); guardar();
@@ -545,7 +545,7 @@ function hojaFamilia(fm, alTerminar) {
     foco: nuevo ? '[name="nombre"]' : null,
     alAccion: function (a) { if (a === "borrar") borrarConDestino("familia", fm); },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return avisar("Ponle un nombre");
+      if (!f.nombre.trim()) return avisarCampo("nombre", "Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), color: Number(f.color) || 0 });
       if (nuevo) { x.id = uid("f"); S.familias.push(x); } else reemplazarPorId(S.familias, fm.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("familias");
@@ -569,7 +569,7 @@ function hojaProveedor(pr, alTerminar) {
       }
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return avisar("Ponle un nombre");
+      if (!f.nombre.trim()) return avisarCampo("nombre", "Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), clase: f.clase, color: Number(f.color) || 0 });
       if (nuevo) { x.id = uid("pr"); S.proveedores.push(x); } else reemplazarPorId(S.proveedores, pr.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("proveedores");
@@ -588,7 +588,7 @@ function hojaFuente(fu, alTerminar) {
       if (a === "borrar") { cerrarHoja(); cambiar(function () { S.fuentes = S.fuentes.filter(function (x) { return x !== fu; }); S.ingresos.forEach(function (i) { if (i.sourceId === fu.id) i.sourceId = null; }); }, "Fuente borrada: " + fu.nombre); }
     },
     alEnviar: function (f) {
-      if (!f.nombre.trim()) return avisar("Ponle un nombre");
+      if (!f.nombre.trim()) return avisarCampo("nombre", "Ponle un nombre");
       var x = Object.assign(d, { nombre: f.nombre.trim(), icono: f.icono || "ingreso", ahorro: !!f.ahorro });
       if (nuevo) { x.id = uid("fi"); S.fuentes.push(x); } else reemplazarPorId(S.fuentes, fu.id, x);
       guardar(); if (alTerminar) return alTerminar(x); cerrarHoja(); pintar(); hojaLista("fuentes");
@@ -739,7 +739,7 @@ function hojaMovimiento(kind, m, pre) {
       var rate = cambioActual(S, mon);
       if (mon !== base() && !rate) return avisar("Falta el cambio de " + mon + ": ponlo en Ajustes → Monedas");
       var nat = aCent(f.amount);
-      if (!nat) { form.querySelector('[name="amount"]').focus(); return avisar(String(f.amount || "").trim() ? "No entiendo ese importe. Escríbelo así: 1.808,50" : "Escribe el importe"); }
+      if (!nat) { return avisarCampo("amount", String(f.amount || "").trim() ? "No entiendo ese importe. Escríbelo así: 1.808,50" : "Escribe el importe"); }
       var x = Object.assign(d, { kind: d.kind, posId: f.posId, counterId: etiquetas[d.kind] ? (f.counterId || null) : null, amount: aBase(nat, rate || 1),
         currency: mon, nat: mon !== base() ? nat : null, date: f.date || hoyISO(), units: f.units ? parseUnidades(f.units) : null, note: (f.note || "").trim(),
         gain: null });
@@ -752,7 +752,7 @@ function hojaMovimiento(kind, m, pre) {
       if (moveInv && f.unitsSrc) x.unitsSrc = parseUnidades(f.unitsSrc); else delete x.unitsSrc;
       /* 2.10.2 · Nunca mezclar: si la posición va por participaciones, el movimiento las lleva (los antiguos sin ellas se pueden retocar). */
       var fp = faltanParticipaciones(S, x);
-      if (fp && !(m && !(m.units > 0) && !(m.unitsSrc > 0))) { var dt = form.querySelector("details.mas-campos"); if (dt) dt.open = true; return avisar("En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
+      if (fp && !(m && !(m.units > 0) && !(m.unitsSrc > 0))) { return avisarCampo(moveInv && fp.lado === "salen" ? "unitsSrc" : "units", "En " + fp.pos.name + " todo va con participaciones: pon cuántas " + fp.lado); }
       var uG2 = moveInv ? (x.unitsSrc || 0) : (x.units || 0);
       if (conGanancia || (moveInv && esTr)) x.gain = !f.gain ? gananciaPropuesta(S, gid, x.amount, uG2, x.date, m && m.id) - (esTr ? 0 : fd) : aCent(f.gain);
       if (d.kind === "move") { if (traspasable) { x.traspaso = esTr; recordarTraspaso(srcMov, esTr); } else delete x.traspaso; }
@@ -762,8 +762,8 @@ function hojaMovimiento(kind, m, pre) {
         x.taxManual = x.tributa && !!manual;
         x.tax = !x.tributa ? 0 : manual ? aCent(manual) : impuestoEstimado(S, gid, x.amount, x.gain, x.date, m && m.id).importe;
       } else { delete x.tributa; delete x.tax; delete x.taxManual; }
-      if (!(x.amount > 0)) { avisar("El importe tiene que ser mayor que 0"); return; }
-      if (x.counterId && esPractica(S, x.counterId) !== esPractica(S, x.posId)) return avisar("No se puede mover dinero entre una posición de práctica y una real");
+      if (!(x.amount > 0)) return avisarCampo("amount", "El importe tiene que ser mayor que 0");
+      if (x.counterId && esPractica(S, x.counterId) !== esPractica(S, x.posId)) return avisarCampo("counterId", "No se puede mover dinero entre una posición de práctica y una real");
       if (f.objetivoId) x.objetivoId = f.objetivoId; else delete x.objetivoId;
       if (f.objetivoSale) x.objetivoSale = f.objetivoSale; else delete x.objetivoSale;
       delete x.objDelta; delete x.objSaleDelta;
@@ -846,18 +846,20 @@ function hojaPlantilla(pl) {
     campo("¿De dónde sale?", selectorPos("counterId", d.counterId, null, "Dinero nuevo de fuera")) + campo("Importe", importe("amount", d.amount)) +
     campo("Comisión de cada vez (opcional)", importe("fee", d.fee || null), "Muchos planes de inversión no cobran nada") +
     campo("¿Cada mes? Di qué día", '<input name="dia" type="text" inputmode="numeric" maxlength="2" placeholder="5" value="' + esc(d.dia || "") + '">', "Ese día te preguntaré si la has hecho. Vacío: solo se apunta cuando tú quieras.") +
+    (pl && pl.dia ? '<button type="button" class="textlink" data-h="cal" style="margin:-4px 2px 10px">Avísame en mi calendario ›</button>' : "") +
     botonera(nuevo ? "Crear" : "Guardar", nuevo ? null : '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "</button>"), {
     volver: true,
     alAccion: function (a) {
       if (a === "__volver") return hojaPlantillas();
+      if (a === "cal") return hojaCalendarioAportacion(pl);
       if (a === "borrar") { S.plantillas = S.plantillas.filter(function (x) { return x !== pl; }); guardar(); pintar(); hojaPlantillas(); }
     },
     alEnviar: function (f) {
       var x = Object.assign(d, { nombre: f.nombre.trim(), posId: f.posId, counterId: f.counterId || null, amount: Math.max(0, aCent(f.amount)) });
       if (f.fee && aCent(f.fee) > 0) x.fee = aCent(f.fee); else delete x.fee;
-      if (!x.amount) return avisar("Pon un importe");
+      if (!x.amount) return avisarCampo("amount", "Pon un importe");
       var dd = f.dia ? parseInt(f.dia, 10) : null;
-      if (f.dia && !(dd >= 1 && dd <= 31)) return avisar("El día del mes va del 1 al 31");
+      if (f.dia && !(dd >= 1 && dd <= 31)) return avisarCampo("dia", "El día del mes va del 1 al 31");
       if (dd !== (pl && pl.dia || null)) { if (dd) { x.dia = dd; x.desde = hoyISO(); } else { delete x.dia; delete x.desde; } }
       if (nuevo) { x.id = uid("pl"); S.plantillas.push(x); } else reemplazarPorId(S.plantillas, pl.id, x);
       guardar(); pintar(); hojaPlantillas();
@@ -897,12 +899,12 @@ function hojaIngreso(i, borrador, despues) {
       var mon = f.currency || base(), rate = cambioActual(S, mon);
       if (!rate) return avisar("Falta el cambio de " + mon);
       var nat = aCent(f.net), ah = esFuenteAhorro(S, f.sourceId), retP = f.ret ? parseNum(f.ret) : 0, bruto = f.gross ? aCent(f.gross) : null;
-      if (retP < 0 || retP >= 100) return avisar("La retención va de 0 a 99 %");
-      if (bruto != null && bruto < 0) return avisar("El bruto tiene que ser mayor que 0");
+      if (retP < 0 || retP >= 100) return avisarCampo("ret", "La retención va de 0 a 99 %");
+      if (bruto != null && bruto < 0) return avisarCampo("gross", "El bruto tiene que ser mayor que 0");
       if (!nat && ah && bruto) nat = Math.round(bruto * (1 - retP / 100));
-      if (!nat) { form.querySelector(ah ? '[name="gross"]' : '[name="net"]').focus(); return avisar(ah ? "Escribe el bruto o lo que te llegó" : "Escribe cuánto te llegó"); }
-      if (nat < 0) return avisar("El importe tiene que ser mayor que 0");
-      if (bruto != null && bruto > 0 && nat > bruto) return avisar("Lo que te llegó no puede ser más que el bruto");
+      if (!nat) { return avisarCampo(ah ? "gross" : "net", ah ? "Escribe el bruto o lo que te llegó" : "Escribe cuánto te llegó"); }
+      if (nat < 0) return avisarCampo("net", "El importe tiene que ser mayor que 0");
+      if (bruto != null && bruto > 0 && nat > bruto) return avisarCampo("net", "Lo que te llegó no puede ser más que el bruto");
       var x = Object.assign(d, { sourceId: f.sourceId || null, net: aBase(nat, rate), natNet: mon !== base() ? nat : null, currency: mon, date: f.date || hoyISO(),
         gross: f.gross ? Math.max(0, aBase(aCent(f.gross), rate)) : null, ret: f.ret ? parseNum(f.ret) : null, note: (f.note || "").trim() });
       if (ah && f.posId) x.posId = f.posId; else delete x.posId;

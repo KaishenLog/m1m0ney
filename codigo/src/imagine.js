@@ -31,7 +31,7 @@ VISTAS.imagine = function () {
     '<input name="idea" placeholder="Apunta una idea…" enterkeyhint="done" maxlength="120"><button type="submit" class="btn mini prim">Guardar</button></form>';
   if (!S.ideas.length) {
     html += '<div class="fantasmas bajos"><div class="fantasma" style="left:4%;top:0;width:44%;height:150px;transform:rotate(-1.5deg)"><span>🚐</span><i></i></div><div class="fantasma" style="right:4%;top:24px;width:44%;height:120px;transform:rotate(2deg)"><span>🍷</span><i></i></div></div>' +
-      '<div class="vacio-txt"><h3>Tu cuaderno de ideas</h3><p>Esa furgo camper, la vinoteca, el año sabático. Escríbelas arriba tal cual te vengan. Cuando una madure, conviértela en objetivo.</p></div>';
+      '<div class="vacio-txt"><h3>Tu cuaderno de ideas</h3><p>Esa furgo camper, la vinoteca, el año sabático. Cuando una madure, conviértela en objetivo.</p>' + ejemploVacio("un mes en Japón") + '<button type="button" class="btn prim" data-a="primeraIdea">' + icono("mas", 18) + "Apuntar una idea</button></div>";
     return { cielo: cielo, html: html, despues: montarCaptura };
   }
   var olv = ideaOlvidada();
@@ -210,3 +210,5 @@ Object.assign(ACC_EXTRA, {
     if (p[0] === "objetivo") convertirIdea(d);
   }
 });
+
+ACC_EXTRA.primeraIdea = function () { var f = $("#captura"); if (!f) return; f.scrollIntoView({ block: "center" }); f.idea.focus(); };

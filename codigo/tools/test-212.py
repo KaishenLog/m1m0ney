@@ -23,7 +23,7 @@ async def nueva(b, puente=CONF, prep=None):
     # 2.15 · estas pruebas meten cifras «raras» a propósito: el guardián se confirma solo
     await c.add_init_script("new MutationObserver(function(){var b=document.querySelector('#hoja.on .guardian ~ .botonera [data-h=si]');if(b&&!b.dataset.x){b.dataset.x=1;window.__guardian=(window.__guardian||0)+1;setTimeout(function(){b.click()},60);}}).observe(document,{subtree:true,childList:true,attributes:true});")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.17.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107

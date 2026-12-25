@@ -90,8 +90,8 @@ function hojaPuente(volver) {
     },
     alEnviar: function (f, form) {
       var x = leer(form);
-      if (x.url && !urlPuenteValida(x.url)) { avisar("La dirección tiene que terminar en .workers.dev"); return; }
-      if (c.on && !x.url) { avisar("Pon la dirección de tu puente"); return; }
+      if (x.url && !urlPuenteValida(x.url)) return avisarCampo("url", "La dirección tiene que terminar en .workers.dev");
+      if (c.on && !x.url) return avisarCampo("url", "Pon la dirección de tu puente");
       cerrarHoja();
       cambiar(function () { S.settings.puente = { on: !!c.on && !!x.url, url: x.url, clave: x.clave }; }, c.on && x.url ? "Precios de mercado encendidos" : "Guardado");
       if (volver) setTimeout(volver, 300);

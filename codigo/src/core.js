@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.17.0";
+var APP_VERSION = "2.20.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -1780,7 +1780,7 @@ function serie(S, o) {
     /* Índice sin aportaciones: r = (V − F) / V_anterior − 1. F = dinero neto que entró en la fuente entre las dos fotos. */
     if (I == null || !(prevV > 0)) I = V > 0 ? 1 : null;
     else {
-      var F = plana ? 0 : flujosFuente(S, ids, prevC, c, propia ? pos1 : null).reduce(function (a, x) { return a + x.imp; }, 0);
+      var F = plana ? 0 : pos1 ? flujosFuente(S, ids, prevC, c, propia ? pos1 : null).reduce(function (a, x) { return a + x.imp; }, 0) : aportadoFuente(S, f, ids, prevC, c);
       var r = plana ? (prevV ? rendimientosPos(S, f.id, prevC.date, c.date) / prevV : 0) : (V - F) / prevV - 1;
       I = I * (1 + r);
     }
@@ -1794,6 +1794,27 @@ function serie(S, o) {
     puntos.push(pt); prevV = V; prevC = c;
   });
   return { puntos: puntos, plana: plana, precioDisponible: !!(pos1 && puntos.some(function (x) { return x && x.unidades > 0; })) };
+}
+/* 2.20 · Dinero tuyo que entró en un grupo (total, familia, tipo, proveedor) entre dos fotos. En lo invertido, tus movimientos;
+   en el dinero parado, todo lo que cambia su saldo menos los intereses y dividendos cobrados: la nómina que ahorras no es
+   rendimiento. Antes no se contaba, y el rendimiento de un grupo con cuentas salía inflado. */
+function aportadoFuente(S, f, ids, prevC, c) {
+  var inv = {}, parado = {}, hayParado = false, t = 0;
+  Object.keys(ids).forEach(function (id) { if (esParado(S, porId(S.posiciones, id))) { parado[id] = 1; hayParado = true; } else inv[id] = 1; });
+  var fl = flujosFuente(S, inv, prevC, c); fl.forEach(function (x) { t += x.imp; });
+  Object.keys(inv).forEach(function (id) { /* inversión que aparece en una foto sin haberse apuntado su compra */
+    var e = c.v[id]; if (!e || prevC.v[id]) return;
+    if (!S.movimientos.some(function (m) { return (m.posId === id || m.counterId === id) && esPosterior(m, prevC) && !esPosterior(m, c); })) t += e.inv || 0;
+  });
+  if (!hayParado) return t;
+  var val = function (corte, id) { var e = corte.v[id]; return e ? e.val || 0 : 0; };
+  Object.keys(parado).forEach(function (id) { t += val(c, id) - val(prevC, id); });
+  (S.ingresos || []).forEach(function (i) {
+    if (!esFuenteAhorro(S, i.sourceId) || i.date <= prevC.date || i.date > c.date || esPractica(S, i.posId)) return;
+    if (f.tipo === "total" || (i.posId && ids[i.posId])) t -= i.net || 0;
+  });
+  S.movimientos.forEach(function (m) { if (m.cargo && m.kind === "out" && parado[m.posId] && esPosterior(m, prevC) && !esPosterior(m, c)) t += m.amount; }); /* una comisión sí resta */
+  return t;
 }
 /* Dinero neto que entró en un conjunto de posiciones (ids) entre dos fotos: entradas y compras suman, ventas y salidas
    restan; los movimientos entre posiciones del mismo conjunto se anulan. posPropia: usa la moneda de esa posición. */
@@ -2210,4 +2231,133 @@ function peorTramo(serie) {
 
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { datosSale: datosSale, metaPrincipal: metaPrincipal, llegadaA: llegadaA, caminoSerie: caminoSerie, peorTramo: peorTramo });
+}
+
+/* ---------- 2.18 · Entender las cifras: solo lee ---------- */
+/* De dónde sale lo de una posición: cuánto vale (y con qué precio), lo aportado y la diferencia. */
+function datosPosicion(S, id) {
+  var p = porId(S.posiciones, id), e = estadoAlDia(S), v = e && e.v[id]; if (!p || !v) return null;
+  var base0 = e.base || e, antes = base0.v[id], ul = ultimaActualizacion(S, id), a = cuentaYahoo(S, p) ? autoDe(S, p, ultimoCorte(S), hoyISO()) : null;
+  var movs = e.provisional ? movimientosPendientes(S).filter(function (m) { return m.date <= hoyISO() && (m.posId === id || m.counterId === id); }) : [];
+  return { pos: p, val: v.val, inv: v.inv, ben: v.val - v.inv, pct: v.inv > 0 ? (v.val - v.inv) / v.inv * 100 : null, parado: esParado(S, p), foto: base0.date, actualizada: ul,
+    invFoto: antes ? antes.inv : 0, movs: movs, deltaInv: v.inv - (antes ? antes.inv : 0), auto: a && !a.falta ? a : null, units: v.units || null };
+}
+function haceCuanto(iso, ahora) {
+  var m = Math.max(0, Math.round(((ahora || Date.now()) - Date.parse(iso)) / 60000));
+  if (m < 1) return "ahora mismo"; if (m < 60) return "hace " + m + " min";
+  var h = Math.round(m / 60); if (h < 24) return "hace " + h + " h";
+  var d = Math.round(h / 24); return "hace " + d + (d === 1 ? " día" : " días");
+}
+/* La última vez que contestó Yahoo para las que lleva (la más antigua de todas: la que manda). */
+function preciosTraidos(S) {
+  var at = null, n = 0, sin = 0;
+  S.posiciones.forEach(function (p) { if (!p.active || p.candidata || !cuentaYahoo(S, p)) return; n++; var x = precioVivo(p); if (!x || !x.at) { sin++; return; } if (!at || x.at < at) at = x.at; });
+  return n ? { at: at, n: n, sin: sin } : null;
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { datosPosicion: datosPosicion, haceCuanto: haceCuanto, preciosTraidos: preciosTraidos });
+}
+
+/* ---------- 2.19 · Comodidad: calendario y lo que toca este mes ---------- */
+/* Próxima fecha de un aviso mensual { dia, hora } desde hoy. Del 29 al 31 pasa al 28 para no saltarse meses. */
+function proximaMensual(ev, hoy) {
+  var d = fechaDe(hoy || hoyISO()), dia = Math.min(ev.dia, 28);
+  if (d.getDate() >= dia) { d.setDate(1); d.setMonth(d.getMonth() + 1); } d.setDate(dia);
+  return hoyISO(d);
+}
+function icsMensual(ev, sello, hoy) {
+  var t = function (x) { return String(x).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); };
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//M1M0NEY//ES", "CALSCALE:GREGORIAN", "BEGIN:VEVENT", "UID:m1m0ney-" + ev.uid + "@m1m0ney", "DTSTAMP:" + sello,
+    "DTSTART:" + proximaMensual(ev, hoy).replace(/-/g, "") + "T" + ev.hora.replace(":", "") + "00", "DURATION:PT10M", "RRULE:FREQ=MONTHLY;BYMONTHDAY=" + Math.min(ev.dia, 28),
+    "SUMMARY:" + t(ev.titulo), "DESCRIPTION:" + t(ev.desc), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + t(ev.titulo), "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+function enlaceCalendario(cual, ev, zona, hoy) {
+  var f = proximaMensual(ev, hoy), h = ev.hora.split(":"), fin = ("0" + h[0]).slice(-2) + ":" + ("0" + (Number(h[1]) + 10)).slice(-2), e = encodeURIComponent;
+  if (cual === "google") return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + e(ev.titulo) + "&details=" + e(ev.desc) + "&dates=" + f.replace(/-/g, "") + "T" + ev.hora.replace(":", "") + "00/" + f.replace(/-/g, "") + "T" + fin.replace(":", "") + "00&ctz=" + e(zona) + "&recur=" + e("RRULE:FREQ=MONTHLY;BYMONTHDAY=" + Math.min(ev.dia, 28));
+  return "https://outlook.live.com/calendar/0/deeplink/compose?path=/calendar/action/compose&rru=addevent&subject=" + e(ev.titulo) + "&body=" + e(ev.desc) + "&startdt=" + f + "T" + ev.hora + ":00&enddt=" + f + "T" + fin + ":00";
+}
+/* Lo que pide un objetivo de dinero este mes: { pide, metido, falta } en céntimos, o null si no tiene ritmo que cumplir.
+   Con fecha: lo que faltaba el día 1 repartido entre los meses que quedan. «Cada mes»: su propia cifra. */
+function tocaEsteMes(S, o, hoy) {
+  hoy = hoy || hoyISO();
+  if (!o || o.clase === "vida" || o.pausa || (o.logrado && !o.repite)) return null;
+  var dia1 = hoy.slice(0, 8) + "01", p = progresoObjetivo(S, o);
+  if (o.repite === "mes") return o.meta > 0 ? { pide: o.meta, metido: p.actual, falta: Math.max(0, o.meta - p.actual) } : null;
+  if (o.repite || !p.limite || p.limite <= hoy || !(p.falta > 0) || usoObjetivo(o) === "manual") return null;
+  var metido = Math.max(0, flujoObjetivo(S, o, dia1, hoy)), uc = ultimoCorte(S);
+  var yaContado = uc && uc.date >= dia1 ? Math.max(0, flujoObjetivo(S, o, dia1, uc.date)) : 0; /* la foto de este mes ya trae lo metido */
+  var pide = Math.round((p.falta + yaContado) / Math.max(1, mesesEntre(dia1, p.limite)));
+  return { pide: pide, metido: metido, falta: Math.max(0, pide - metido) };
+}
+/* De dónde a dónde apuntar para un objetivo: la última pareja que usaste para él o, si no hay, lo que más vale de lo suyo. */
+function destinoObjetivo(S, o) {
+  var e = estadoAlDia(S), suyas = S.posiciones.filter(function (p) { return p.active && !p.candidata && !p.practica && enFuente(S, o, p) && !(o.repite && esParado(S, p)); });
+  if (!suyas.length) return null;
+  var es = function (id) { return suyas.some(function (p) { return p.id === id; }); }, viva = function (id) { var p = porId(S.posiciones, id); return p && p.active; };
+  var ult = S.movimientos.filter(function (m) { return (m.kind === "buy" || m.kind === "in") && es(m.posId) && (!m.counterId || viva(m.counterId)); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.createdAt || "") < (b.createdAt || "") ? 1 : -1; })[0];
+  if (ult) return { hacia: ult.posId, desde: ult.counterId || null };
+  var val = function (p) { return e && e.v[p.id] ? e.v[p.id].val : 0; };
+  var h = suyas.slice().sort(function (a, b) { return val(b) - val(a); })[0];
+  var d = S.posiciones.filter(function (p) { return p.active && !p.practica && p.id !== h.id && esParado(S, p); }).sort(function (a, b) { return val(b) - val(a); })[0];
+  return { hacia: h.id, desde: d && !esParado(S, h) ? d.id : null };
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { proximaMensual: proximaMensual, icsMensual: icsMensual, enlaceCalendario: enlaceCalendario, tocaEsteMes: tocaEsteMes, destinoObjetivo: destinoObjetivo });
+}
+
+/* ---------- 2.20 · Cruzar gráficos: 2 o 3 series en el mismo periodo. Solo lee. ----------
+   El rendimiento es el de Comparar › Rendimiento (serie() con su índice sin aportaciones). */
+function cruzarSerie(S, f, desde, hasta) {
+  var pts = serie(S, { fuente: f, desde: desde, hasta: hasta }).puntos, v = pts.filter(Boolean);
+  var r = { puntos: pts, vivos: v, inicio: null, fin: null, cambio: null, cambioPct: null, rend: null, mejor: null, peor: null, caida: null };
+  if (!v.length) return r;
+  var a = v[0], b = v[v.length - 1];
+  r.inicio = a.vale; r.fin = b.vale;
+  if (v.length < 2) return r;
+  r.cambio = b.vale - a.vale; r.cambioPct = a.vale > 0 ? (b.vale / a.vale - 1) * 100 : null; r.rend = b.rend;
+  for (var k = 1; k < pts.length; k++) {
+    var p = pts[k - 1], q = pts[k];
+    if (!p || !q || !(p.vale > 0) || p.indice == null || q.indice == null || !(p.indice > 0)) continue; /* recién abierta o a cero: ese mes no cuenta */
+    var m = { pct: (q.indice / p.indice - 1) * 100, fecha: q.fecha };
+    if (!r.mejor || m.pct > r.mejor.pct) r.mejor = m; if (!r.peor || m.pct < r.peor.pct) r.peor = m;
+  }
+  r.caida = caidaMaxima(v);
+  return r;
+}
+/* Tendencias que Joan dibujó en una serie (en valor o en precio), de la más antigua a la más reciente. */
+function tendenciasDe(S, clave) {
+  var out = [];
+  ["valor", "precio"].forEach(function (modo) { ((S.dibujos || {})[clave + "|" + modo] || []).forEach(function (o) { if (o.tipo === "tendencia" && o.b && o.a.t !== o.b.t) out.push({ id: o.id, modo: modo, t0: Math.min(o.a.t, o.b.t), t1: Math.max(o.a.t, o.b.t), o: o, n: out.length }); }); });
+  return out.sort(function (a, b) { var x = momentoDib(a.id), y = momentoDib(b.id); return x - y || a.n - b.n; });
+}
+/* El id de cada dibujo empieza por la hora en que se hizo (uid): sirve para saber cuál es el más reciente. */
+function momentoDib(id) { var m = String(id).match(/^d_?-?([a-z0-9]{7,9})/); var t = m ? parseInt(m[1].slice(0, 8), 36) : 0; return t > 1.4e12 && t < 4e12 ? t : 0; }
+/* Índice de la serie en una fecha: el de la foto o, entre dos fotos, en línea recta. null fuera de la serie. */
+function indiceEn(vivos, t) {
+  var prev = null, T = function (p) { return Date.parse(p.fecha); };
+  for (var i = 0; i < vivos.length; i++) {
+    var p = vivos[i]; if (p.indice == null) { prev = null; continue; }
+    if (T(p) === t) return p.indice;
+    if (T(p) > t) return prev ? prev.indice + (p.indice - prev.indice) * (t - T(prev)) / (T(p) - T(prev)) : null;
+    prev = p;
+  }
+  return null;
+}
+/* Ritmo de una tendencia sobre el rendimiento: { total, anual, t0, t1, recortada } en %, o null si no toca el periodo. */
+function medirTendencia(vivos, t0, t1) {
+  var con = vivos.filter(function (p) { return p.indice != null; }); if (con.length < 2) return null;
+  var ini = Date.parse(con[0].fecha), fin = Date.parse(con[con.length - 1].fecha), a = Math.max(t0, ini), b = Math.min(t1, fin);
+  if (!(b - a >= 864e5)) return null;
+  var ia = indiceEn(vivos, a), ib = indiceEn(vivos, b); if (!(ia > 0) || ib == null) return null;
+  var x = ib / ia, dias = (b - a) / 864e5;
+  return { total: (x - 1) * 100, anual: x > 0 ? (Math.pow(x, 365.25 / dias) - 1) * 100 : -100, t0: a, t1: b, recortada: a - t0 > 864e5 || t1 - b > 864e5 };
+}
+/* Primera foto del periodo en la que ya existen todas las series: de ahí salen todas en «Superpuestas». */
+function inicioComun(series) {
+  var d = null;
+  series.forEach(function (s) { var p = s.vivos.filter(function (x) { return x.vale > 0; })[0]; if (!p) d = "9999-12-31"; else if (!d || p.fecha > d) d = p.fecha; });
+  return d === "9999-12-31" ? null : d;
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { cruzarSerie: cruzarSerie, tendenciasDe: tendenciasDe, indiceEn: indiceEn, medirTendencia: medirTendencia, inicioComun: inicioComun });
 }

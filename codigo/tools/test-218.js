@@ -1,0 +1,11 @@
+const C = require("../src/core.js"), demo = require("/home/claude/demo/demo.json");
+let b = 0, m = 0; const ok = (n, c, d) => { c ? b++ : (m++, console.log("✗ " + n, JSON.stringify(d))); };
+const S = JSON.parse(JSON.stringify(demo)), e = C.estadoAlDia(S);
+S.posiciones.filter(p => e.v[p.id]).forEach(p => { const d = C.datosPosicion(S, p.id);
+  ok("vale y aportado de " + p.name, d.val === e.v[p.id].val && d.inv === e.v[p.id].inv && d.ben === d.val - d.inv, d);
+  ok("foto + después = aportado de " + p.name, d.invFoto + d.deltaInv === d.inv, d); });
+ok("sin valor no hay cifra", C.datosPosicion(S, "no") === null);
+const t = Date.parse("2026-12-25T10:00:00Z");
+[["2026-12-25T10:00:00Z", "ahora mismo"], ["2026-12-25T09:55:00Z", "hace 5 min"], ["2026-12-25T07:00:00Z", "hace 3 h"], ["2026-12-24T10:00:00Z", "hace 1 día"], ["2026-12-20T10:00:00Z", "hace 5 días"], ["2026-12-25T10:05:00Z", "ahora mismo"]].forEach(x => ok("hace " + x[0], C.haceCuanto(x[0], t) === x[1], C.haceCuanto(x[0], t)));
+ok("sin Yahoo no hay línea de precios", C.preciosTraidos(S) === null);
+console.log(b + " bien, " + m + " mal"); process.exit(m ? 1 : 0);

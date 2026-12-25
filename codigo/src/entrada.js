@@ -11,7 +11,7 @@ var CINE_FIN = 4800;
 function motivoCinematica() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || (S && S.settings.reducirMovimiento)) return null;
   if (!S || !S.settings.entradaVista) return "primera";
-  if (S.settings.entradaVista !== APP_VERSION) return "version";
+  if (versionGrande(S.settings.entradaVista) !== versionGrande(APP_VERSION)) return "version"; /* 2.19 · en las pequeñas, solo un punto en Ajustes › Novedades */
   var hoy = hoyISO();
   try { if (localStorage.getItem("m1m0ney2.logroDia") === hoy && localStorage.getItem("m1m0ney2.cineLogro") !== hoy) return "logro"; } catch (e) {}
   /* 2.4 · 3.6 [A10]: completa solo la primera vez del día (cambio de fecha local desde la última apertura). */
@@ -328,6 +328,7 @@ function entradaCine(motivo, alTerminar, opciones) {
     if (hecho) return; hecho = true; clearTimeout(t); golpes.forEach(clearTimeout);
     /* Saltada: el sonido se corta ya. Si termina sola, la resolución final sigue sonando (2 s más) bajo el mismo vigilante. */
     if (parar && Date.now() - inicio < CINE_FIN - 100) parar(0.15);
+    if (!S.settings.entradaVista) S.settings.novedadesVista = APP_VERSION; /* primera vez: no hay nada «nuevo» que contar */
     S.settings.entradaVista = APP_VERSION;
     if (motivo === "logro") try { localStorage.setItem("m1m0ney2.cineLogro", hoyISO()); } catch (e) {}
     try { localStorage.setItem("m1m0ney2.ultimaApertura", hoyISO()); } catch (e) {}

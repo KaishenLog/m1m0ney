@@ -3,12 +3,15 @@
 import asyncio, json, os
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.17.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.20.0"
 FECHA = os.environ.get("FECHA", "2026-12-08T10:00:00")
 SHOT = "/home/claude/rev/f29/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:220] if det != "" else ""))
 
+async def herr(pg, h):
+    if not await pg.evaluate("!!document.querySelector('.dib-abanico')"): await pg.click('[data-hud="dibujar"]'); await pg.wait_for_timeout(350)
+    await pg.wait_for_timeout(350); await pg.click('.dib-abanico [data-hud="dibH:%s"]' % h); await pg.wait_for_timeout(150)
 async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
@@ -25,13 +28,14 @@ async def main():
         r = await J("[!!document.querySelector('[data-hud=dibujar]'), !!document.querySelector('.dib-dock')]")
         ok("1 · el gráfico a pantalla completa tiene «Dibujar» y la barra no sale hasta tocarlo", r[0] and not r[1], r)
         await pg.click('[data-hud="dibujar"]'); await pg.wait_for_timeout(400)
-        r = await J("[[...document.querySelectorAll('.dib-dock .dib-h small')].map(x=>x.textContent), document.querySelector('[data-hud=dibujar]').getAttribute('aria-pressed'), Math.min(...[...document.querySelectorAll('.dib-h')].map(b=>b.getBoundingClientRect().height))]")
-        ok("2 · barra de herramientas: mover, tendencia, rayo, nivel, fecha, zona, medir, nota, imán, deshacer y todo; botones de 54 px", r[0][:8] == ["Mover", "Tendencia", "Rayo", "Nivel", "Fecha", "Zona", "Medir", "Nota"] and r[1] == "true" and r[2] >= 50, r)
+        r = await J("[[...document.querySelectorAll('.dib-abanico .dib-h small')].map(x=>x.textContent), document.querySelector('[data-hud=dibujar]').getAttribute('aria-pressed'), Math.min(...[...document.querySelectorAll('.dib-h')].map(b=>b.offsetHeight)), [...document.querySelectorAll('.dib-dock .dib-p span')].map(x=>x.textContent)]")
+        ok("2 · el lápiz abre el abanico con las 8 herramientas (54 px) y el panel lleva Deshacer, Imán, Borrar todo y Listo", r[0][:8] == ["Mover", "Tendencia", "Rayo", "Nivel", "Fecha", "Zona", "Medir", "Nota"] and r[1] == "true" and r[2] >= 52 and r[3] == ["Deshacer", "Imán", "Borrar todo", "Listo"], r)
         g = await J("(()=>{const r=document.querySelector('.hud-graf').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
         X = lambda f: g[0] + g[2] * f; Y = lambda f: g[1] + g[3] * f
         # Tendencia: arrastrar de un punto a otro
-        await pg.click('[data-hud="dibH:tendencia"]')
-        await pg.mouse.move(X(.2), Y(.7)); await pg.mouse.down(); await pg.mouse.move(X(.5), Y(.4), steps=6); await pg.mouse.move(X(.8), Y(.3), steps=6); await pg.mouse.up(); await pg.wait_for_timeout(300)
+        await herr(pg, 'tendencia')
+        f = await J("(()=>{const v=HUD.G.vis.filter(k=>HUD.d.ts[k]>=HUD.win.t0),r=document.querySelector('.hud-graf').getBoundingClientRect();return [v[4],v[v.length-4]].map(k=>[r.left+HUD.G.x(HUD.d.ts[k])+6,r.top+HUD.G.y(hudA(k))+8])})()")
+        await pg.mouse.move(*f[0]); await pg.mouse.down(); await pg.mouse.move(X(.5), Y(.4), steps=6); await pg.mouse.move(*f[1], steps=6); await pg.mouse.up(); await pg.wait_for_timeout(300)
         l = await J("S.dibujos[dibClave()]")
         ok("3 · arrastrar con «Tendencia» dibuja una línea guardada en fecha y valor (no en píxeles)", l and len(l) == 1 and l[0]["tipo"] == "tendencia" and l[0]["a"]["t"] < l[0]["b"]["t"] and l[0]["b"]["v"] > l[0]["a"]["v"], l)
         r = await J("[HUD.dib.herr, !!document.querySelector('.dib-sel'), document.querySelector('.hud-dib .dib-o.sel') && document.querySelector('.hud-dib .dib-o.sel').textContent]")
@@ -39,28 +43,28 @@ async def main():
         await pg.screenshot(path=SHOT + "1-tendencia.png")
         # Imán: el punto inicial se pega a una foto si cae cerca
         r = await J("(()=>{const o=S.dibujos[dibClave()][0];return [HUD.d.val.some(k=>HUD.d.ts[k]===o.a.t), HUD.d.val.some(k=>HUD.d.ts[k]===o.b.t)]})()")
-        ok("5 · con el imán, los extremos caen en fechas de tus fotos", r[0] or r[1], r)
+        ok("5 · con el imán, los extremos caen en fechas de tus fotos", r[0] and r[1], r)
         # Nivel (horizontal) con un toque
-        await pg.click('[data-hud="dibH:horizontal"]'); await pg.mouse.click(X(.5), Y(.55)); await pg.wait_for_timeout(300)
+        await herr(pg, 'horizontal'); await pg.mouse.click(X(.5), Y(.55)); await pg.wait_for_timeout(300)
         l = await J("S.dibujos[dibClave()]")
         r = await J("[...document.querySelectorAll('.hud-dib .dib-chip text')].map(t=>t.textContent)")
         ok("6 · «Nivel» con un toque: línea horizontal con su valor en el eje", len(l) == 2 and l[1]["tipo"] == "horizontal" and "b" not in l[1] and any("k" in t or "€" in t for t in r), [l[1], r])
         # Medir: dos toques (toca, toca)
-        await pg.click('[data-hud="dibH:medida"]'); await pg.mouse.click(X(.3), Y(.6)); await pg.wait_for_timeout(200)
+        await herr(pg, 'medida'); await pg.mouse.click(X(.3), Y(.6)); await pg.wait_for_timeout(200)
         pend = await J("!!HUD.dib.pend"); await pg.mouse.click(X(.7), Y(.35)); await pg.wait_for_timeout(300)
         l = await J("S.dibujos[dibClave()]")
         txt = await J("[...document.querySelectorAll('.hud-dib .dib-o.sel .dib-chip text')].map(t=>t.textContent).join(' ')")
         ok("7 · «Medir» con dos toques: dice cuánto cambió en €, en % y en el tiempo", pend and l[-1]["tipo"] == "medida" and "%" in txt and "€" in txt, txt)
         await pg.screenshot(path=SHOT + "2-medir.png")
         # Nota con texto
-        await pg.click('[data-hud="dibH:nota"]'); await pg.mouse.click(X(.45), Y(.25)); await pg.wait_for_timeout(300)
+        await herr(pg, 'nota'); await pg.mouse.click(X(.45), Y(.25)); await pg.wait_for_timeout(300)
         await pg.fill("#dibTxt", "Compré tras la caída"); await pg.click(".dib-texto .dib-ok"); await pg.wait_for_timeout(300)
         l = await J("S.dibujos[dibClave()]")
         ok("8 · «Nota» pide el texto y lo enseña en el gráfico", l[-1]["tipo"] == "nota" and l[-1]["txt"] == "Compré tras la caída" and await J("[...document.querySelectorAll('.hud-dib text')].some(t=>t.textContent.includes('Compré tras'))"), l[-1])
         # Elegir, cambiar de color, mover y deshacer
         await J("HUD.dib.sel=null; dibRefrescar(); 0")
         o0 = await J("JSON.stringify(S.dibujos[dibClave()][0])")
-        mid = await J("(()=>{const o=S.dibujos[dibClave()][0],a=dibPx(o.a),b=dibPx(o.b),r=document.querySelector('.hud-graf').getBoundingClientRect();return [r.left+a.x+(b.x-a.x)*.12, r.top+a.y+(b.y-a.y)*.12]})()")
+        mid = await J("(()=>{const o=S.dibujos[dibClave()][0],a=dibPx(o.a),b=dibPx(o.b),r=document.querySelector('.hud-graf').getBoundingClientRect();return [r.left+a.x+(b.x-a.x)*.88, r.top+a.y+(b.y-a.y)*.88]})()")
         await pg.mouse.click(mid[0], mid[1]); await pg.wait_for_timeout(250)
         r = await J("[HUD.dib.sel===S.dibujos[dibClave()][0].id, !!document.querySelector('.dib-sel')]")
         ok("9 · tocar una línea la elige", r[0] and r[1], r)
@@ -84,7 +88,7 @@ async def main():
         await pg.keyboard.press("Control+z"); n2 = await J("S.dibujos[dibClave()].length")
         ok("14 · atajos: H nivel, Esc suelta (sin cerrar el gráfico), Supr borra y Ctrl+Z deshace", h1 == "horizontal" and h2 == ["cursor", True] and n1 == n0 - 1 and n2 == n0, [h1, h2, n0, n1, n2])
         # Pellizcar (dos dedos) con una herramienta no dibuja nada
-        await pg.click('[data-hud="dibH:tendencia"]'); n0 = await J("S.dibujos[dibClave()].length")
+        await herr(pg, 'tendencia'); n0 = await J("S.dibujos[dibClave()].length")
         cdp = await c.new_cdp_session(pg)
         async def toque(tipo, pts): await cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(pts)]})
         await toque("touchStart", [(X(.4), Y(.5))]); await pg.wait_for_timeout(30)
@@ -103,8 +107,8 @@ async def main():
         # Girado: barra en el lateral
         await J("_hudGiro=90; abrirHud({fuente:{tipo:'total'}}); 0"); await pg.wait_for_timeout(700)
         await J("document.querySelector('[data-hud=dibujar]').click()"); await pg.wait_for_timeout(400)
-        r = await J("[!!document.querySelector('.hud-lado .dib-dock'), document.querySelectorAll('.hud-dib .dib-o').length]")
-        ok("17 · girado: la barra va en el lateral y los dibujos siguen ahí", r[0] and r[1] >= 3, r)
+        r = await J("[!!document.querySelector('.hud-lado [data-hud=dibujar]') && document.querySelectorAll('.dib-abanico .dib-h').length===8 && !!document.querySelector('.hud-lect .dib-dock'), document.querySelectorAll('.hud-dib .dib-o').length]")
+        ok("17 · girado: el lápiz va en el lateral, con su abanico, y los dibujos siguen ahí", r[0] and r[1] >= 3, r)
         await pg.screenshot(path=SHOT + "3-girado.png")
         await J("cerrarHud(true); _hudGiro=0; 0")
         # Persisten al recargar y viajan en la copia

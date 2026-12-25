@@ -387,11 +387,11 @@ function hojaPatio(error, borrador) {
     fila("tope", null, "Todos iguales desde", null, t.tope, "€", "Altura máxima: a partir de cuántos euros miden lo mismo", "Automática") +
     '<p class="tiny" style="margin:2px 2px 0">Vacía: la altura máxima la marca tu inversión más grande.</p>' +
     "</section>" +
-    '<section class="pt-sec"><div class="pt-sec-t">' + icono("estrella", 18) + "<span><strong>Si gana</strong><small>Hojas, frutos y flores según lo que gana sobre lo que pusiste</small></span></div>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("estrella", 18) + "<span><strong>Si gana</strong><small>Hojas, frutos y flores según lo que gana sobre lo aportado</small></span></div>" +
     NB.slice(0, 4).map(function (n, i) { return fila("ben", i, n, i ? t.ben[i - 1] : "0", t.ben[i], "%", n + ": hasta qué porcentaje de ganancia"); }).join("") +
     ultima(NB[4], "ben_3", "más de " + t.ben[3] + " %") +
     "</section>" +
-    '<section class="pt-sec"><div class="pt-sec-t">' + icono("aviso", 18) + "<span><strong>Si pierde</strong><small>Amarillea y se seca según lo que pierde sobre lo que pusiste</small></span></div>" +
+    '<section class="pt-sec"><div class="pt-sec-t">' + icono("aviso", 18) + "<span><strong>Si pierde</strong><small>Amarillea y se seca según lo que pierde sobre lo aportado</small></span></div>" +
     NP.slice(0, 4).map(function (n, i) { return fila("per", i, n, i ? t.per[i - 1] : "0", t.per[i], "%", n + ": hasta qué porcentaje de pérdida"); }).join("") +
     ultima(NP[4], "per_3", "más de " + t.per[3] + " %") +
     "</section>" +

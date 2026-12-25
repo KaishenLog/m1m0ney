@@ -21,7 +21,7 @@ CONF = {"on": True, "url": PUENTE, "clave": ""}
 async def nueva(b, puente=CONF, prep=None):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.17.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.20.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107
@@ -92,7 +92,7 @@ async def main():
         ok("13 · cambiar el precio medio a 70 € cambia lo aportado a 493,3107 × 70 = 34.531,75 € (patrimonio igual)", e3["inv"] == 3453175 and e3["tv"] == e["tv"], e3)
         await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
         await pg.fill('#hoja input[name="precio"]', "1"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
-        t = await J("[(document.getElementById('aviso')||{}).innerText||'', !document.getElementById('hoja').hidden, estadoAlDia(S).v['p-msci'].inv]")
+        t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), !document.getElementById('hoja').hidden, estadoAlDia(S).v['p-msci'].inv]")
         ok("14 · tope contra erratas: un precio de 1 € cuando cotiza a 80 € pide confirmación y no guarda", "¿Seguro?" in t[0] and t[1] and t[2] == 3453175, t)
         await J("cerrarHoja(); 0"); await pg.wait_for_timeout(400)
         await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
@@ -125,7 +125,7 @@ async def main():
         r = await J("hojaMovimiento('buy', null, {posId:'p-msci', counterId:'p-nom', amount:10000}); 0"); await pg.wait_for_timeout(500)
         n0 = await J("S.movimientos.length")
         await pg.fill('#hoja input[name="amount"]', "100"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
-        t = await J("[(document.getElementById('aviso')||{}).innerText||'', S.movimientos.length]")
+        t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), S.movimientos.length]")
         ok("21b · una compra en una posición por participaciones sin decir cuántas no se guarda", "todo va con participaciones" in t[0] and t[1] == n0, t)
         await pg.fill('#hoja input[name="units"]', "1,25"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(700)
         r = await J("(()=>{const m=S.movimientos[S.movimientos.length-1];return [S.movimientos.length, m.units, mezclaDe(S,S.posiciones.find(p=>p.id==='p-msci'))]})()")
@@ -137,7 +137,7 @@ async def main():
         ok("21e · en la foto ya no está «Escribir el total» en las que van por participaciones", "Escribir el total" not in t and "Corregir" in t, t[:160])
         await J("cerrarFlujo(); hojaPosicion(S.posiciones.find(p=>p.id==='p-sp')); 0"); await pg.wait_for_timeout(500)
         await pg.fill('#hoja input[name="precio"]', "12"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
-        t = await J("[(document.getElementById('aviso')||{}).innerText||'', S.posiciones.find(p=>p.id==='p-sp').precio||null]")
+        t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), S.posiciones.find(p=>p.id==='p-sp').precio||null]")
         ok("21f · en una posición en importes, un precio de compra sin participaciones no se guarda", "pon también tus participaciones" in t[0] and t[1] is None, t)
         await J("cerrarHoja(); 0")
         todos += errs; await c.close()
@@ -150,7 +150,7 @@ async def main():
         await pg.fill('#hoja input[name="q"]', "NEW.F"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(600)
         await pg.click('#hoja [data-h="elegir:0"]'); await pg.wait_for_timeout(500)
         await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
-        t = await J("[(document.getElementById('aviso')||{}).innerText||'', S.posiciones.some(p=>p.name==='Fondo nuevo')]")
+        t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), S.posiciones.some(p=>p.name==='Fondo nuevo')]")
         ok("21 · sin participaciones no deja que la lleve Yahoo (lo dice y no guarda)", "pon tus participaciones" in t[0] and not t[1], t)
         await pg.fill('#hoja input[name="units"]', "10"); await pg.fill('#hoja input[name="precio"]', "50"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(600)
         pid = await J("(S.posiciones.find(p=>p.name==='Fondo nuevo')||{}).id")
