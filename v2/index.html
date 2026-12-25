@@ -460,7 +460,7 @@ main { padding-bottom: calc(26px + var(--safe-b) + 64px + 40px); }
 /* Estados vacíos con fantasmas punteados */
 .fantasmas { position: relative; height: 330px; margin-top: 8px; }
 .fantasmas.bajos { height: 170px; }
-.fantasma { position: absolute; height: 150px; border-radius: 24px; border: 1.5px dashed rgba(255,255,255,.32); background: rgba(255,255,255,.04); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; gap: 7px; animation: flota 6s ease-in-out infinite alternate; }
+.fantasma { position: absolute; height: 150px; border-radius: 24px; border: 1.5px dashed rgba(255,255,255,.32); background: rgba(255,255,255,.04); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; gap: 7px; animation: flota 6s ease-in-out 4 alternate; }
 .fantasma:nth-child(2) { animation-delay: -2s; } .fantasma:nth-child(3) { animation-delay: -4s; }
 .fantasma span { position: absolute; top: 14px; left: 14px; font-size: 28px; opacity: .8; }
 .fantasma i { display: block; height: 7px; width: 70%; border-radius: 4px; background: rgba(255,255,255,.14); } .fantasma i.c { width: 40%; }
@@ -754,7 +754,7 @@ main { padding-bottom: calc(18px + var(--safe-b) + 64px + 36px); }
 #tirar.listo .txt { opacity: 1; transform: none; }
 #tirar.abre { opacity: 0; transform: translate(-50%, 40px) scale(1.6); transition: transform .45s var(--suave), opacity .4s; }
 .pista-tirar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -6px 0 14px; font-size: 12.5px; color: var(--ink-2); }
-.pista-tirar .ic { transform: rotate(-90deg); animation: pista 1.8s var(--suave) infinite; }
+.pista-tirar .ic { transform: rotate(-90deg); animation: pista 1.8s var(--suave) 4; }
 @keyframes pista { 0%, 100% { transform: rotate(-90deg) translateX(0); } 50% { transform: rotate(-90deg) translateX(-5px); } }
 @media (prefers-reduced-motion: reduce) { .pista-tirar .ic { animation: none; } }
 .reparto { grid-template-columns: 132px minmax(0, 1fr); gap: 12px; }
@@ -1329,7 +1329,7 @@ html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, 
 .hud-guia-h { stroke: rgba(201,167,255,.35); stroke-width: 1; stroke-dasharray: 2 3; }
 .r-punto { fill: rgba(201,167,255,.18); stroke: var(--hud-cian); stroke-width: 1.5; }
 .r-centro { fill: #fff; }
-.r-anillo { fill: none; stroke: var(--hud-cian); stroke-width: 1; stroke-dasharray: 3 4; opacity: .85; transform-box: fill-box; transform-origin: center; animation: hudGira 8s linear infinite; }
+.r-anillo { fill: none; stroke: var(--hud-cian); stroke-width: 1; stroke-dasharray: 3 4; opacity: .85; transform-box: fill-box; transform-origin: center; animation: hudGira 8s linear 2; }
 .r-marcas { stroke: var(--hud-cian); stroke-width: 1.2; }
 .hud-cruce .r-punto { fill: rgba(255,214,140,.2); stroke: var(--hud-objetivo); } .hud-cruce .r-anillo, .hud-cruce .r-marcas { stroke: var(--hud-objetivo); }
 @keyframes hudGira { to { transform: rotate(360deg); } }
@@ -1602,7 +1602,7 @@ html[data-movimiento="reducido"] #patio * { animation: none !important; }
 .campo-rueda span { font: 600 9.5px var(--f-texto, system-ui); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.82); }
 .campo-rueda:active svg { transform: scale(.92); }
 .campo-rueda:focus-visible { outline: 2px solid #5dffa0; outline-offset: 4px; border-radius: 50%; }
-.campo-rueda .rc-planta { transform-origin: 28px 39px; animation: rc-mece 5s ease-in-out infinite; }
+.campo-rueda .rc-planta { transform-origin: 28px 39px; animation: rc-mece 5s ease-in-out 3; }
 @keyframes rc-mece { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 @media (prefers-reduced-motion: reduce) { .campo-rueda .rc-planta { animation: none; } }
 html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
@@ -1859,6 +1859,90 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .renta-t { margin: 16px 0 8px; font-size: .8125rem; text-transform: uppercase; letter-spacing: .12em; color: var(--tinta-2); }
 .renta-v { margin-bottom: 10px; } table.renta { width: 100%; }
 
+/* ---------- 2.17 · Copiloto 2 y 3 ---------- */
+.cop-fila { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+.cop-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 66px; padding: 10px 6px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); color: var(--ink); font-size: 12.5px; text-align: center; transition: transform var(--t-rapido) var(--suave); }
+.cop-btn:active { transform: scale(.96); }
+.cop-btn .ic { color: var(--accent); }
+.conclusion { font-size: 14.5px; line-height: 1.45; margin: 0 2px 12px; color: var(--ink); }
+.sl-ir { display: block; margin-top: 6px; }
+
+.sl-cab { margin: 0 2px; color: var(--ink-2); font-size: 14px; }
+.sl-total { font-size: 34px; margin: 2px 0 16px; }
+#hoja .sl-total { color: var(--ink); text-shadow: none; }
+.sl-filas { display: flex; flex-direction: column; gap: 8px; }
+.sl-fila { display: block; width: 100%; text-align: left; padding: 11px 13px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); color: var(--ink); transition: background var(--t-rapido), transform var(--t-rapido) var(--suave); }
+.sl-fila:active { transform: scale(.98); }
+.sl-fila[aria-expanded="true"] { background: var(--surface-3); }
+.sl-txt { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 13.5px; }
+.sl-txt b { font-size: 15px; white-space: nowrap; }
+.sl-tag { display: block; font-size: 11.5px; margin-top: 2px; }
+.sl-pista { display: block; position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); margin-top: 7px; overflow: hidden; }
+.sl-fila[aria-expanded="true"] .sl-pista { background: var(--surface); }
+.sl-pista i { position: absolute; top: 0; bottom: 0; border-radius: 4px; transform-origin: left; }
+.sl-vale .sl-pista i { background: var(--accent); }
+.sl-com .sl-pista i, .sl-hac .sl-pista i { background: var(--warn); }
+.sl-tuyo .sl-pista i { background: var(--good); }
+.sl-tuyo { border-color: var(--good); }
+.sl-abre { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--suave); }
+.sl-abre > span { display: block; overflow: hidden; min-height: 0; }
+.sl-fila[aria-expanded="true"] .sl-abre { grid-template-rows: 1fr; }
+.sl-porque { display: block; padding-top: 9px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.sl-nuevo .sl-fila { animation: casEntra .55s var(--suave) both; animation-delay: calc(var(--k) * 110ms); }
+.sl-nuevo .sl-pista i { animation: crece .7s var(--suave) both; animation-delay: calc(var(--k) * 110ms + 120ms); }
+.sl-nose { border: 1px dashed var(--line-2); border-radius: var(--r-l); padding: 11px 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink-2); }
+.sl-nose .k { color: var(--warn); }
+.sl-nose p { margin: 4px 0 0; }
+@keyframes crece { from { transform: scaleX(0); } }
+
+.cm-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cm-cab b { font-size: 26px; } .cm-cab span { color: var(--ink-2); font-size: 12.5px; }
+.cm-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 10px; }
+.cm-tres div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cm-tres b { font-size: 13.5px; }
+#cmSvg { display: block; touch-action: pan-y; overflow: visible; cursor: crosshair; }
+.cm-meta { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.cm-puesto { fill: var(--ink-3); opacity: .18; }
+.cm-vale { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.cm-neto { fill: none; stroke: var(--good); stroke-width: 1.8; stroke-linejoin: round; }
+.cm-proy { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+.cm-anima .cm-traza { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traza 2.2s var(--suave) forwards; }
+.cm-cursor line { stroke: var(--ink-3); stroke-width: 1; } .cm-cursor circle { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.cm-ejes { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); margin: 4px 0 10px; }
+.cm-chips { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 10px; }
+.cm-otra { margin-left: auto; }
+
+.pr-preguntas { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+.pr-preguntas .chip { white-space: normal; text-align: left; min-height: 36px; }
+.pr-resp { border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); padding: 14px 16px; }
+.pr-ent { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.pr-grande { font-size: 30px; margin: 6px 0 12px; }
+.pr-barra { margin-bottom: 10px; }
+.pr-barra > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pr-pista { display: block; height: 7px; border-radius: 4px; background: var(--surface-3); margin-top: 4px; overflow: hidden; }
+.pr-pista i { display: block; height: 100%; border-radius: 4px; transform-origin: left; background: var(--ink-3); }
+.pr-vale .pr-pista i { background: var(--accent); }
+.pr-hac .pr-pista i, .pr-com .pr-pista i, .pr-pt-comision .pr-pista i { background: var(--warn); }
+.pr-tuyo .pr-pista i, .pr-meta .pr-pista i { background: var(--good); }
+.pr-pt-tuyo .pr-pista i { background: var(--tuyo, var(--accent)); }
+.pr-pt-mercado .pr-pista i { background: var(--mercado, var(--good)); }
+.pr-nueva { animation: casEntra .45s var(--suave) both; }
+.pr-nueva .pr-pista i { animation: crece .8s var(--suave) both; animation-delay: calc(var(--k) * 110ms + 150ms); }
+.pr-nota { margin: 12px 2px 0; }
+
+.fm-hechas { border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); padding: 7px 12px; margin: 0 0 10px; font-size: 13px; }
+.fm-hechas summary { display: flex; align-items: center; gap: 9px; min-height: 28px; cursor: pointer; list-style: none; }
+.fm-hechas summary::-webkit-details-marker { display: none; }
+.fm-hechas-ok { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--good); color: #062012; font-weight: 700; font-size: 12px; flex: none; }
+.fm-hechas-lista { max-height: 130px; overflow: auto; padding-top: 6px; }
+.fm-hechas-lista > div { display: flex; justify-content: space-between; gap: 10px; min-height: 24px; }
+.fm-hechas-lista p { margin: 4px 0 0; }
+
+[data-movimiento="reducido"] .sl-nuevo .sl-fila, [data-movimiento="reducido"] .sl-nuevo .sl-pista i, [data-movimiento="reducido"] .pr-nueva, [data-movimiento="reducido"] .pr-nueva .pr-pista i { animation: none; }
+[data-movimiento="reducido"] .cm-anima .cm-traza { animation: none; stroke-dashoffset: 0; }
+[data-movimiento="reducido"] .sl-abre { transition: none; }
+@media (prefers-reduced-motion: reduce) { .sl-nuevo .sl-fila, .sl-nuevo .sl-pista i, .pr-nueva, .pr-nueva .pr-pista i { animation: none; } .cm-anima .cm-traza { animation: none; stroke-dashoffset: 0; } .sl-abre { transition: none; } }
+
 </style>
 </head>
 <body>
@@ -1886,7 +1970,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.15.0";
+var APP_VERSION = "2.17.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -4047,6 +4131,50 @@ if (typeof module !== "undefined") {
   Object.assign(module.exports, { simularVenta: simularVenta, simularCaida: simularCaida, maquinaTiempo: maquinaTiempo, mesesDeVida: mesesDeVida, borradorRenta: borradorRenta, csvRenta: csvRenta });
 }
 
+/* ---------- 2.17 · Copiloto 2 y 3: de dónde sale, tu camino y pregúntale. Solo lee; no guarda nada. ---------- */
+/* Lo que sería tuyo si hoy lo vendieras todo, pieza a pieza: vale − comisiones − Hacienda (por regla). */
+function datosSale(S) {
+  var e = estadoAlDia(S); if (!e) return null;
+  var filas = filasVisibles(S, e), t = totales(S, e), lat = impuestoLatente(S, e), com = comisionSalida(S, e);
+  var coms = filasCorte(S, e).filter(function (r) { return !esParado(S, r.pos) && r.val > 0; }).map(function (r) { return { nombre: r.pos.name, cent: comisionPropuesta(r.pos, "venta", r.val) || 0 }; }).filter(function (x) { return x.cent; });
+  var reglas = Object.keys(lat.porRegla).map(function (k) {
+    var g = lat.porRegla[k];
+    var pos = filas.filter(function (r) { var rg = reglaDe(S, r.pos); return rg && rg.id === k && !esParado(S, r.pos); }).map(function (r) { return { id: r.pos.id, nombre: r.pos.name, ben: r.ben, val: r.val }; }).sort(function (a, b) { return Math.abs(b.ben) - Math.abs(a.ben); });
+    return { id: k, nombre: g.regla.nombre, clase: g.regla.clase, pct: g.regla.pct || 0, impuesto: g.impuesto, ganancia: g.ganancia, valor: g.valor, pos: pos };
+  }).filter(function (x) { return x.impuesto > 0; }).sort(function (a, b) { return b.impuesto - a.impuesto; });
+  return { date: e.date, val: t.val, comision: com, coms: coms, reglas: reglas, hacienda: lat.total, neto: t.val - lat.total - com, n: filas.length };
+}
+/* La meta de dinero que la app sigue: la de todo el patrimonio si la hay; si no, la de fecha más cercana. */
+function metaPrincipal(S) {
+  var l = (S.objetivos || []).filter(function (o) { return o.clase !== "vida" && !o.repite && !o.logrado && !o.pausa && o.meta > 0; })
+    .map(function (o) { return { o: o, p: progresoObjetivo(S, o) }; }).filter(function (x) { return x.p.falta > 0; });
+  var clave = function (x) { return [((x.o.fuente || {}).tipo || "total") === "total" && x.o.cuenta !== "aportado" ? 0 : 1, x.p.limite || "9999", -x.p.pct]; };
+  l.sort(function (a, b) { var p = clave(a), q = clave(b); return p[0] - q[0] || (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0) || p[2] - q[2]; });
+  return l[0] || null;
+}
+/* Meses y fecha para cubrir lo que falta a un ritmo mensual (sin contar lo que haga el mercado). */
+function llegadaA(falta, ritmo, hoy) {
+  if (!(ritmo > 0)) return null;
+  var meses = Math.ceil(falta / ritmo);
+  return meses > 1200 ? null : { meses: meses, fecha: sumarMeses(hoy || hoyISO(), meses) };
+}
+/* Tu camino: un punto por foto (hasta 36) y el de hoy. val = vale; puesto = aportado; neto = tuyo tras comisiones y Hacienda. */
+function caminoSerie(S) {
+  var l = cortesOrdenados(S).slice(-36), e = estadoAlDia(S);
+  if (e && l.length) { if (e.date === l[l.length - 1].date) l[l.length - 1] = e; else if (e.date > l[l.length - 1].date) l.push(e); }
+  return l.map(function (c) { var t = totales(S, c); return { d: c.date, val: t.val, puesto: t.inv, neto: t.val - impuestoLatente(S, c).total - comisionSalida(S, c) }; });
+}
+/* El tramo en que el mercado más quitó (diferencia de «del mercado» entre dos puntos seguidos). */
+function peorTramo(serie) {
+  var peor = null;
+  for (var i = 1; i < serie.length; i++) { var d = (serie[i].val - serie[i].puesto) - (serie[i - 1].val - serie[i - 1].puesto); if (d < 0 && (!peor || d < peor.cent)) peor = { i: i, cent: d }; }
+  return peor;
+}
+
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { datosSale: datosSale, metaPrincipal: metaPrincipal, llegadaA: llegadaA, caminoSerie: caminoSerie, peorTramo: peorTramo });
+}
+
 /* =========================================================================
    M1M0NEY 2 · copia y mudanza en CSV legibles
    Un ZIP con un CSV por tabla (formato Excel español: «;» y coma decimal,
@@ -5374,7 +5502,7 @@ function evolucion(alto, rango) {
     '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".26"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
     '<path d="' + area + '" fill="url(#' + gid + ')"/>' +
     '<path d="' + linea("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>' +
-    '<path class="traza-linea" pathLength="1" d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+    '<path' + (esNuevo("evo:" + (rango || "todo") + ":" + H, pts[0].d + "|" + pts[pts.length - 1].d + "|" + pts[pts.length - 1].v) ? ' class="traza-linea" pathLength="1"' : "") + ' d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
     '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— vale · ··· pusiste</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function cambioRango(rango) {
@@ -5385,7 +5513,7 @@ function cambioRango(rango) {
 function bloqueEvolucion(alto, clave) {
   var r = ui[clave] || "1A", ev = evolucion(alto, r); if (!ev) return "";
   var c = cambioRango(r);
-  return bloque("Evolución", '<div class="panel pad"><button type="button" class="ev-cab" data-a="desglose:rango:' + clave + '" aria-label="Ver de dónde sale el cambio"><b class="num ' + sgn(c.total) + '">' + eurS(c.total) + '</b><small>' + eurS(c.tuyo) + " tuyos · " + eurS(c.mercado) + " del mercado</small></button>" +
+  return bloque("Evolución", '<div class="panel pad"><p class="conclusion">' + fraseEvolucion(c) + '</p><button type="button" class="ev-cab" data-a="desglose:rango:' + clave + '" aria-label="Ver de dónde sale el cambio"><b class="num ' + sgn(c.total) + '">' + eurS(c.total) + '</b><small>' + eurS(c.tuyo) + " tuyos · " + eurS(c.mercado) + " del mercado</small></button>" +
     '<div class="chips mini">' + RANGOS_EV.map(function (x) { return '<button class="chip ' + (r === x[0] ? "on" : "") + '" data-a="rango:' + clave + ":" + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" + ev + "</div>", hudBoton("total", "la evolución del patrimonio"));
 }
 
@@ -5425,6 +5553,7 @@ VISTAS.inicio = function () {
     if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
     if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
   }
+  html += filaCopiloto();
   html += loQueNoSe(uc);
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
@@ -5564,16 +5693,17 @@ function subResumen() {
   var t = totales(S, uc), k = ui.hacienda ? impuestoLatente(S, uc).total : 0, kc = ui.hacienda ? comisionSalida(S, uc) : 0;
   /* Tuyo y del mercado: barra apilada (lo que pusiste, continuo; lo del mercado, rayado a 135°) */
   var ben = t.val - t.inv, base0 = Math.max(t.val, t.inv) || 1, wT = Math.min(t.inv, t.val) / base0 * 100, wM = Math.max(0, ben) / base0 * 100;
-  var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
+  var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><p class="conclusion">' + fraseTuyoMercado(t) + '</p><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
     '<div class="tm-ley"><button type="button" data-a="desglose:aportado"><i class="pt-tuyo"></i><span>Pusiste</span><b class="num">' + eur(t.inv) + '</b></button><button type="button" data-a="desglose:beneficio"><i class="pt-mercado"></i><span>Del mercado</span><b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></button></div>" +
-    (k || kc ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, ' + [k ? "Hacienda se llevaría ≈ " + eur(k) : "", kc ? "las comisiones de venta ≈ " + eur(kc) : ""].filter(Boolean).join(" y ") + ".</p>" : "") + "</div>");
+    (k || kc ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, ' + [k ? "Hacienda se llevaría ≈ " + eur(k) : "", kc ? "las comisiones de venta ≈ " + eur(kc) : ""].filter(Boolean).join(" y ") + ".</p>" : "") +
+    '<button type="button" class="textlink sl-ir" data-a="sale">De dónde sale lo tuyo ›</button></div>');
   var tir = tirAnual(S);
   html += '<div class="figs">' + fig("Rentabilidad anual", tir == null ? "—" : '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", tir == null ? "necesito 2 meses de fotos" : "lo que rinde cada año", tir == null ? "tir" : "tir", tir == null) +
     fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
   var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
@@ -5781,6 +5911,7 @@ function subIngresos() {
 var DESGLOSES = { patrimonio: 1, aportado: 1, beneficio: 1, rentabilidad: 1, hacienda: 1, cambio: 1, rango: 1, tir: 1 };
 function hojaDesglose(clave, extra) {
   var uc = estadoAlDia(S); if (!uc) return;
+  if (clave === "hacienda") return hojaSale();
   var t = totales(S, uc), filas = filasVisibles(S, uc), titulo = "", cuerpo = "", pie = "";
   var tabla = function (rows, tot) {
     return '<div class="panel"><table class="tabla">' + rows.map(function (r) { return "<tr><td>" + r[0] + '</td><td class="num">' + r[1] + "</td></tr>"; }).join("") +
@@ -5806,12 +5937,6 @@ function hojaDesglose(clave, extra) {
     titulo = "Ganancia sobre lo puesto";
     cuerpo = tabla([["Beneficio", eurS(t.ben)], ["Aportado", eur(t.inv)]], ["Beneficio ÷ aportado", pctSigno(t.rate)]);
     pie = "Desde que empezaste, sin tener en cuenta cuándo entró cada euro. La rentabilidad anual (en Laboratorio › Rendimiento) sí lo tiene en cuenta.";
-  } else if (clave === "hacienda") {
-    var lat = impuestoLatente(S, uc);
-    titulo = "Si vendieras hoy";
-    var kv = comisionSalida(S, uc);
-    cuerpo = tabla([["Patrimonio", eur(t.val)]].concat(Object.keys(lat.porRegla).map(function (k) { var g = lat.porRegla[k]; return ["− " + esc(g.regla.nombre) + ' <small class="tiny">sobre ' + eurS(g.ganancia) + "</small>", eur(g.impuesto)]; })).concat(kv ? [["− Comisiones de venta", eur(kv)]] : []), ["Te quedaría", eur(t.val - lat.total - kv)]);
-    pie = "Estimación: suma lo que ya vendiste este año, resta pérdidas pendientes y aplica los tramos al total. No conoce tus otras rentas.";
   } else if (clave === "cambio" || clave === "rango") {
     var cs = clave === "rango" ? cortesEnRango(ui[extra] || "1A") : cortesOrdenados(S).slice(-2);
     if (cs.length < 2) return;
@@ -12707,7 +12832,7 @@ function labReparto(uc) {
     }).join("") + "</div>"
     : '<table class="tabla lab-tabla"><tr><th>' + esc(LAB_DIMS.filter(function (d) { return d[0] === dim; })[0][1]) + '</th><th class="num">Vale</th><th class="num">Peso</th></tr>' +
       filas.map(function (g) { return '<tr><td><i class="lab-punto" style="background:' + colorGrupo(g.grupo) + '"></i>' + esc(g.grupo.nombre) + '</td><td class="num">' + eur(g.val) + '</td><td class="num">' + pct(g.peso) + "</td></tr>"; }).join("") + "</table>";
-  html += bloque("Hoy", '<div class="panel pad">' + anillo(grupos, t.val, false, dim, obj) + tabla +
+  html += bloque("Hoy", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, t.val, false, dim, obj) + tabla +
     (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + "</div>");
   /* Cómo volver a tu reparto solo con aportaciones */
   if (obj) html += bloque("Volver a tu reparto", labCorregir(uc, obj));
@@ -13195,14 +13320,8 @@ function cifraAlAbrir(cp) { return quieto() || incognito() ? cp.val : _cp.mostra
 /* «Lo que no sé»: cifras viejas que la app está dando por buenas. */
 function loQueNoSe(uc) {
   if (!uc) return "";
-  var viejas = [];
-  filasVisibles(S, uc).forEach(function (r) {
-    if (cuentaYahoo(S, r.pos) || (r.pos.cada && r.pos.cada !== "mes")) return;
-    var u = ultimaActualizacion(S, r.pos.id);
-    if (u && diasEntre(u, hoyISO()) > Math.max(40, S.settings.avisoDias || 35)) viejas.push({ p: r.pos, u: u, v: r.val });
-  });
+  var viejas = viejasLista(uc);
   if (!viejas.length) return "";
-  viejas.sort(function (a, b) { return b.v - a.v; });
   var x = viejas[0];
   return '<button type="button" class="cp-nose" data-a="verPos:' + x.p.id + '"><span class="k">Lo que no sé</span><span>' + esc(x.p.name) + " es del " + fechaCorta(x.u) + (viejas.length > 1 ? " (y " + (viejas.length - 1) + " más)" : "") + ". Uso esa cifra hasta que me des otra.</span></button>";
 }
@@ -13490,6 +13609,288 @@ ACC_EXTRA.borradorRenta = function (y) {
   var hoyY = fechaDe(hoyISO()).getFullYear(); if (+y === hoyY - 1 && S.settings.rentaVista !== y) { S.settings.rentaVista = y; guardar(); pintar(); }
   hojaBorrador(y);
 };
+
+/* =========================================================================
+   2.17 · Copiloto 2 y 3: «De dónde sale», «Tu camino» y «Pregúntale»
+   Todo se calcula dentro del móvil. Solo se anima lo que no habías visto.
+   ========================================================================= */
+
+var KEY_VISTOS = "m1m0ney2.vistos"; /* qué cifras ya se enseñaron con movimiento: solo en este móvil */
+function vistoAntes(clave) { try { return (JSON.parse(localStorage.getItem(KEY_VISTOS) || "{}") || {})[clave]; } catch (e) { return undefined; } }
+function anotarVisto(clave, valor) { try { var x = JSON.parse(localStorage.getItem(KEY_VISTOS) || "{}") || {}; x[clave] = valor; localStorage.setItem(KEY_VISTOS, JSON.stringify(x)); } catch (e) {} }
+/* true si esto es nuevo (hay que animarlo). Lo deja anotado. */
+function esNuevo(clave, firma) { var f = S.createdAt + "|" + firma; if (vistoAntes(clave) === f) return false; anotarVisto(clave, f); return !quieto(); }
+
+function filaCopiloto() {
+  if (!estadoAlDia(S)) return "";
+  var b = function (a, ic, t) { return '<button type="button" class="cop-btn" data-a="' + a + '">' + icono(ic, 20) + "<span>" + t + "</span></button>"; };
+  return '<div class="cop-fila" role="group" aria-label="Copiloto">' + b("sale", "moneda", "De dónde sale") + b("camino", "grafica", "Tu camino") + b("preguntale", "rayo", "Pregúntale") + "</div>";
+}
+
+/* ---------- De dónde sale ---------- */
+function filasSale(d) {
+  var lista = function (l, f) { return l.slice(0, 4).map(f).join(" · ") + (l.length > 4 ? " · y " + (l.length - 4) + " más" : ""); };
+  var filas = [{ id: "vale", nombre: "Vale hoy", cent: d.val, de: 0, a: d.val, clase: "sl-vale", porque: "La suma de tus " + d.n + (d.n === 1 ? " posición" : " posiciones") + " a día " + fechaCorta(d.date) + ": las que lleva Yahoo con su último precio, el resto con tu última cifra." }];
+  var acum = d.val;
+  var quita = function (id, nombre, cent, clase, porque) { filas.push({ id: id, nombre: nombre, cent: -cent, de: acum - cent, a: acum, clase: clase, porque: porque }); acum -= cent; };
+  if (d.comision) quita("com", "Comisiones de venta", d.comision, "sl-com", "Las que has puesto en cada ficha: " + lista(d.coms, function (x) { return x.nombre + " " + eur(x.cent, 2); }) + ".");
+  d.reglas.forEach(function (g) {
+    var pierden = g.pos.filter(function (p) { return p.ben < 0; }), porque;
+    if (g.clase === "fijo") porque = String(g.pct).replace(".", ",") + " % sobre lo que rescates (" + eur(g.valor) + "): la regla de su ficha.";
+    else porque = "Tramos del ahorro sobre " + eur(g.ganancia) + " de ganancia" + (pierden.length ? ", ya restando lo que pierden " + lista(pierden, function (p) { return p.nombre; }) : "") + ". Cuenta también lo que ya vendiste este año y tus pérdidas pendientes.";
+    if (g.pos.length) porque += " En esta regla: " + lista(g.pos, function (p) { return p.nombre; }) + ".";
+    quita("hac-" + g.id, "Hacienda · " + g.nombre, g.impuesto, "sl-hac", porque);
+  });
+  filas.push({ id: "tuyo", nombre: "Tuyo", cent: d.neto, de: 0, a: d.neto, clase: "sl-tuyo", porque: "Lo que vale menos " + (d.comision ? "comisiones y " : "") + "Hacienda. Es la cifra que te quedaría en la mano." });
+  return filas;
+}
+function viejasLista(uc) {
+  var viejas = [];
+  filasVisibles(S, uc).forEach(function (r) {
+    if (cuentaYahoo(S, r.pos) || (r.pos.cada && r.pos.cada !== "mes")) return;
+    var u = ultimaActualizacion(S, r.pos.id);
+    if (u && diasEntre(u, hoyISO()) > Math.max(40, S.settings.avisoDias || 35)) viejas.push({ p: r.pos, u: u, v: r.val });
+  });
+  return viejas.sort(function (a, b) { return b.v - a.v; });
+}
+function hojaSale() {
+  var d = datosSale(S); if (!d) return;
+  var filas = filasSale(d), tope = Math.max(d.val, 1), antes = vistoAntes("saleCifra"), firma = d.val + "|" + d.neto + "|" + d.hacienda + "|" + d.comision;
+  var nuevo = esNuevo("sale", firma), previo = antes && antes.o === S.createdAt ? antes.v : null;
+  anotarVisto("saleCifra", { o: S.createdAt, v: d.neto });
+  var visita = typeof _cp !== "undefined" && _cp && _cp.base && _cp.base.val != null ? d.val - _cp.base.val : 0;
+  var cuerpo = '<p class="sl-cab">Si hoy lo vendieras todo, serían tuyos</p><div class="cifra-grande sl-total" id="slTotal">' + cifraPartida(d.neto) + "</div>" +
+    '<div class="sl-filas' + (nuevo ? " sl-nuevo" : "") + '">' + filas.map(function (f, k) {
+      var izq = Math.max(0, f.de) / tope * 100, ancho = Math.max(0.8, (f.a - f.de) / tope * 100);
+      var etiqueta = f.id === "vale" && visita ? '<span class="sl-tag ' + sgn(visita) + '">' + eurS(visita, 2) + " desde tu última visita</span>" : "";
+      return '<button type="button" class="sl-fila ' + f.clase + '" style="--k:' + k + '" data-h="sl:' + f.id + '" aria-expanded="false">' +
+        '<span class="sl-txt"><span>' + esc(f.nombre) + '</span><b class="num">' + (f.id === "vale" || f.id === "tuyo" ? eur(f.cent, 2) : "−" + eur(-f.cent, 2)) + "</b></span>" + etiqueta +
+        '<span class="sl-pista"><i style="left:' + Math.min(izq, 99.2).toFixed(2) + "%;width:" + Math.min(ancho, 100 - Math.min(izq, 99.2)).toFixed(2) + '%"></i></span>' +
+        '<span class="sl-abre"><span><span class="sl-porque">' + esc(f.porque) + "</span></span></span></button>";
+    }).join("") + "</div>";
+  var viejas = viejasLista(estadoAlDia(S));
+  cuerpo += '<div class="sl-nose"><span class="k">Lo que no sé</span>' +
+    viejas.slice(0, 2).map(function (x) { return "<p>" + esc(x.p.name) + " es del " + fechaCorta(x.u) + ". Uso esa cifra hasta que me des otra.</p>"; }).join("") +
+    "<p>Es una estimación: no conozco tu declaración completa.</p></div>";
+  abrirHoja("De dónde sale", cuerpo, {
+    alAccion: function (a, b) {
+      if (a.indexOf("sl:") !== 0 || !b) return;
+      var abre = b.getAttribute("aria-expanded") !== "true";
+      $("#hoja").querySelectorAll(".sl-fila").forEach(function (x) { x.setAttribute("aria-expanded", "false"); });
+      b.setAttribute("aria-expanded", String(abre));
+    }
+  });
+  if (nuevo && previo != null && previo !== d.neto && !incognito()) {
+    var el = $("#slTotal"); el.innerHTML = cifraPartida(previo);
+    setTimeout(function () { if (document.body.contains(el)) rodarCifra(el, previo, d.neto); }, 120 + filas.length * 110);
+  }
+}
+
+/* ---------- Tu camino ---------- */
+var CM_W = 340, CM_H = 230;
+function datosCamino() {
+  var serie = caminoSerie(S); if (serie.length < 2) return null;
+  var m = metaPrincipal(S), meta = null;
+  if (m && ((m.o.fuente || {}).tipo || "total") === "total" && m.o.cuenta !== "aportado") {
+    var lleg = llegadaA(m.p.falta, m.p.media || 0);
+    meta = { titulo: m.o.titulo, valor: m.p.meta, media: m.p.media || 0, llegada: lleg };
+  }
+  return { serie: serie, meta: meta };
+}
+function dibujoCamino(d, ver) {
+  var s = d.serie, meta = d.meta, fin = Date.parse(s[s.length - 1].d), ini = Date.parse(s[0].d);
+  var verMeta = !!meta && ver.meta !== false;
+  /* La proyección ocupa como mucho un tercio del ancho: si la meta queda más lejos, la línea apunta hacia ella. */
+  var finProy = verMeta && meta.llegada ? Math.min(Date.parse(meta.llegada.fecha), fin + (fin - ini) * 0.5) : fin;
+  if (finProy < fin) finProy = fin;
+  var vals = s.map(function (p) { return p.val; });
+  if (ver.puesto !== false) vals = vals.concat(s.map(function (p) { return p.puesto; }));
+  if (ver.neto !== false) vals = vals.concat(s.map(function (p) { return p.neto; }));
+  if (verMeta) vals.push(meta.valor);
+  var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+  if (max === min) { max += 100; min -= 100; }
+  var mar = (max - min) * 0.08; max += mar; min = Math.max(0, min - mar);
+  var X = function (t) { return 4 + (t - ini) / ((finProy - ini) || 1) * (CM_W - 8); }, Y = function (v) { return 8 + (1 - (v - min) / (max - min)) * (CM_H - 16); };
+  var camino = function (campo) { return s.map(function (p, i) { return (i ? "L" : "M") + X(Date.parse(p.d)).toFixed(1) + " " + Y(p[campo]).toFixed(1); }).join(""); };
+  var svg = "";
+  if (verMeta) svg += '<line class="cm-meta" x1="0" x2="' + CM_W + '" y1="' + Y(meta.valor).toFixed(1) + '" y2="' + Y(meta.valor).toFixed(1) + '"/>';
+  if (ver.puesto !== false) svg += '<path class="cm-puesto" d="' + camino("puesto") + "L" + X(fin).toFixed(1) + " " + CM_H + "L" + X(ini).toFixed(1) + " " + CM_H + 'Z"/>';
+  svg += '<path class="cm-vale cm-traza" pathLength="1" d="' + camino("val") + '"/>';
+  if (ver.neto !== false) svg += '<path class="cm-neto cm-traza" pathLength="1" d="' + camino("neto") + '"/>';
+  if (verMeta && meta.llegada && finProy > fin) {
+    var ult = s[s.length - 1].val, total = Date.parse(meta.llegada.fecha) - fin, frac = total > 0 ? (finProy - fin) / total : 1;
+    svg += '<path class="cm-proy" d="M' + X(fin).toFixed(1) + " " + Y(ult).toFixed(1) + "L" + X(finProy).toFixed(1) + " " + Y(ult + (meta.valor - ult) * frac).toFixed(1) + '"/>';
+  }
+  svg += '<g class="cm-cursor"><line x1="0" x2="0" y1="0" y2="' + CM_H + '"/><circle r="5" cx="0" cy="0"/></g>';
+  return { svg: svg, puntos: s.map(function (p) { return { x: X(Date.parse(p.d)), y: Y(p.val) }; }), finProy: finProy };
+}
+function fraseCamino(d) {
+  var s = d.serie, a = s[0], b = s[s.length - 1], cambio = b.val - a.val, puesto = b.puesto - a.puesto, merc = cambio - puesto;
+  var por = cambio >= 0 ? (puesto <= 0 ? "gracias al mercado" : merc > puesto ? "y el mercado ha puesto más que tú" : "sobre todo por lo que has puesto")
+    : (merc < 0 && merc <= puesto ? "sobre todo por el mercado" : "sobre todo por dinero que ha salido");
+  return "Desde " + mesAnio(a.d) + (cambio >= 0 ? " has subido " : " has bajado ") + eur(Math.abs(cambio)) + ", " + por + ".";
+}
+function hojaCamino() {
+  var d = datosCamino();
+  if (!d) return abrirHoja("Tu camino", '<p class="quiet">Con dos fotos del mes verás aquí el recorrido: lo que pusiste, lo que hizo el mercado y lo que sería tuyo.</p>', {});
+  ui.cm = ui.cm || {};
+  var s = d.serie, ult = s.length - 1, peor = peorTramo(s), firma = s[ult].d + "|" + s[ult].val + "|" + s.length;
+  var nuevo = esNuevo("camino", firma);
+  var pie = "";
+  if (d.meta) pie = d.meta.llegada ? "Meta «" + d.meta.titulo + "»: a tu ritmo (" + eur(d.meta.media) + " al mes, sin contar mercado) llegas en " + mesAnio(d.meta.llegada.fecha) + "." : "Meta «" + d.meta.titulo + "»: con lo que has puesto estos meses no puedo calcular cuándo llegas.";
+  var chip = function (k, t) { return '<button type="button" class="chip cm-chip cm-chip-' + k + (ui.cm[k] === false ? "" : " on") + '" data-h="cm:' + k + '" aria-pressed="' + (ui.cm[k] !== false) + '">' + t + "</button>"; };
+  var cuerpo = '<p class="conclusion">' + esc(fraseCamino(d)) + "</p>" +
+    '<div class="cm-cab"><b class="num" id="cmVale"></b><span id="cmMes"></span></div>' +
+    '<div class="cm-tres"><div><span class="k">Pusiste</span><b class="num" id="cmPuesto"></b></div><div><span class="k">Del mercado</span><b class="num" id="cmMerc"></b></div><div><span class="k">Tuyo tras Hacienda</span><b class="num" id="cmNeto"></b></div></div>' +
+    '<svg id="cmSvg" viewBox="0 0 ' + CM_W + " " + CM_H + '" width="100%" role="img" aria-label="Tu patrimonio desde ' + esc(mesAnio(s[0].d)) + ". Desliza el dedo para leer cada foto.\"></svg>" +
+    '<div class="cm-ejes"><span>' + mesAnio(s[0].d) + '</span><span id="cmFin"></span></div>' +
+    '<div class="chips cm-chips">' + chip("puesto", "Pusiste") + chip("neto", "Tuyo") + (d.meta ? chip("meta", "Meta") : "") + '<button type="button" class="textlink cm-otra" data-h="cm:otra">↻ Ver otra vez</button></div>' +
+    (peor ? '<p class="tiny">El peor tramo fue hasta ' + mesAnio(s[peor.i].d) + ": el mercado te quitó " + eur(-peor.cent) + ".</p>" : "") +
+    (pie ? '<p class="tiny">' + esc(pie) + "</p>" : "");
+  var dib;
+  var leer = function (i) {
+    var p = s[i]; $("#cmVale").textContent = eur(p.val, 2); $("#cmMes").textContent = i === ult ? "hoy" : fechaCorta(p.d);
+    $("#cmPuesto").textContent = eur(p.puesto); var m = p.val - p.puesto; var em = $("#cmMerc"); em.textContent = eurS(m); em.className = "num " + sgn(m);
+    $("#cmNeto").textContent = eur(p.neto);
+    var c = $("#cmSvg").querySelector(".cm-cursor"); c.setAttribute("transform", "translate(" + dib.puntos[i].x.toFixed(1) + ",0)"); c.querySelector("circle").setAttribute("cy", dib.puntos[i].y.toFixed(1));
+  };
+  var pintarG = function (animar) {
+    dib = dibujoCamino(d, ui.cm); var svg = $("#cmSvg"); svg.innerHTML = dib.svg;
+    svg.classList.toggle("cm-anima", !!animar);
+    $("#cmFin").textContent = dib.finProy > Date.parse(s[ult].d) ? mesAnio(hoyISO(new Date(dib.finProy))) : "hoy";
+    leer(ult);
+  };
+  abrirHoja("Tu camino", cuerpo, {
+    alAccion: function (a) {
+      if (a.indexOf("cm:") !== 0) return;
+      var k = a.slice(3);
+      if (k === "otra") return pintarG(!quieto());
+      ui.cm[k] = ui.cm[k] === false;
+      var b = $("#hoja").querySelector(".cm-chip-" + k); b.classList.toggle("on", ui.cm[k] !== false); b.setAttribute("aria-pressed", String(ui.cm[k] !== false));
+      pintarG(false);
+    }
+  });
+  pintarG(nuevo);
+  var svg = $("#cmSvg");
+  var mover = function (e) {
+    var r = svg.getBoundingClientRect(); if (!r.width) return;
+    var x = (e.clientX - r.left) / r.width * CM_W, i = 0;
+    dib.puntos.forEach(function (p, k) { if (Math.abs(p.x - x) < Math.abs(dib.puntos[i].x - x)) i = k; });
+    leer(i);
+  };
+  svg.addEventListener("pointerdown", mover); svg.addEventListener("pointermove", function (e) { if (e.pointerType !== "mouse" || e.buttons) mover(e); });
+}
+
+/* ---------- Pregúntale ---------- */
+function preguntasHay() {
+  var l = [], d = datosSale(S); if (!d) return l;
+  l.push({ id: "mio", q: "¿Cuánto es mío?", r: function () {
+    var barras = [["Vale hoy", eur(d.val), d.val, "pr-vale"]];
+    if (d.hacienda) barras.push(["Hacienda", "−" + eur(d.hacienda), d.hacienda, "pr-hac"]);
+    if (d.comision) barras.push(["Comisiones de venta", "−" + eur(d.comision, 2), d.comision, "pr-com"]);
+    barras.push(["Tuyo", eur(d.neto), d.neto, "pr-tuyo"]);
+    return { entradilla: "Si lo vendieras todo hoy, después de " + (d.comision ? "comisiones y " : "") + "Hacienda:", grande: eur(d.neto, 2), barras: barras, pie: "Cifra estimada con la regla de cada ficha.", ir: ["sale", "Ver de dónde sale"] };
+  } });
+  var dia1 = hoyISO().slice(0, 8) + "01", cs = cortesOrdenados(S), ref = cs.filter(function (c) { return c.date < dia1; }).pop() || (cs.length > 1 ? cs[0] : null);
+  /* Si la foto de referencia es la última y desde entonces no ha pasado nada, se compara con la anterior: así hay algo que contar. */
+  if (ref && cs.indexOf(ref) === cs.length - 1 && cs.length > 1 && !partesCambio(cambiosDesde(S, huellaFoto(S, ref))).length) ref = cs[cs.length - 2];
+  if (ref) l.push({ id: "cambio", q: "¿Qué ha cambiado desde la foto de " + MESES[fechaDe(ref.date).getMonth()] + "?", r: function () {
+    var r = cambiosDesde(S, huellaFoto(S, ref)), partes = partesCambio(r);
+    var barras = partes.map(function (p) { return [p.nombre, eurS(p.cent, 2), Math.abs(p.cent), "pr-" + claseParte(p)]; });
+    var pie = "";
+    if (r.total > 0 && r.mercado > 0 && r.mercado <= r.total) pie = "El mercado hizo " + Math.round(r.mercado / r.total * 10) + " de cada 10 euros de la subida.";
+    else if (r.mercado < 0) pie = "El mercado te quitó " + eur(-r.mercado) + " en este tramo.";
+    else if (!partes.length) pie = "Desde esa foto no ha cambiado nada.";
+    return { entradilla: "Desde la foto del " + fecha(ref.date) + " tu patrimonio " + (r.total >= 0 ? "sube:" : "baja:"), grande: eurS(r.total, 2), barras: barras, pie: pie };
+  } });
+  var m = metaPrincipal(S);
+  if (m) {
+    var media = m.p.media || 0, lleg = llegadaA(m.p.falta, media), nombre = m.o.titulo;
+    l.push({ id: "meta", q: "¿Cuándo llego a «" + nombre + "»?", r: function () {
+      return { entradilla: "Meta: " + eur(m.p.meta) + " (" + fuenteTexto(m.o) + (lleg ? "). Poniendo " + eur(media) + " al mes, llegas en:" : ")."),
+        grande: lleg ? mesAnio(lleg.fecha) : "Aún no lo sé", barras: [["Ya tienes", eur(m.p.actual), m.p.actual, "pr-meta"], ["Te falta", eur(m.p.falta), m.p.falta, "pr-falta"]],
+        pie: lleg ? "Es tu media de los últimos 6 meses. No cuento lo que haga el mercado: puede adelantarlo o retrasarlo." : "En los últimos 6 meses no ha entrado dinero hacia esta meta, así que no puedo calcular una fecha." };
+    } });
+    var mas = llegadaA(m.p.falta, media + 10000);
+    if (mas) l.push({ id: "mas", q: "¿Y con 100 € más al mes?", r: function () {
+      var barras = lleg ? [["Con " + eur(media) + " al mes", lleg.meses + (lleg.meses === 1 ? " mes" : " meses"), lleg.meses, "pr-falta"]] : [];
+      barras.push(["Con " + eur(media + 10000) + " al mes", mas.meses + (mas.meses === 1 ? " mes" : " meses"), mas.meses, "pr-meta"]);
+      var ahorro = lleg ? lleg.meses - mas.meses : 0;
+      return { entradilla: "Poniendo " + eur(media + 10000) + " al mes para «" + nombre + "», llegas en:", grande: mesAnio(mas.fecha), barras: barras,
+        pie: (ahorro > 0 ? ahorro + (ahorro === 1 ? " mes" : " meses") + " antes. " : "") + "Es una simulación: no cambia nada de lo tuyo." };
+    } });
+  }
+  l.push({ id: "vida", q: "¿Cuánto aguanto sin ingresos?", r: function () {
+    var v = mesesDeVida(S);
+    if (!v || v.meses == null) return { entradilla: "Para esto necesito un número tuyo: cuánto gastas al mes.", grande: "Sin dato", barras: [], pie: "", ir: ["vida", "Decir mi gasto mensual"] };
+    return { entradilla: "Vendiéndolo todo y gastando " + eur(v.gasto) + " al mes:", grande: v.meses + (v.meses === 1 ? " mes" : " meses"),
+      barras: [["Solo con el dinero parado", v.mesesParado + (v.mesesParado === 1 ? " mes" : " meses"), v.mesesParado, "pr-meta"], ["Vendiendo también lo invertido", v.meses + (v.meses === 1 ? " mes" : " meses"), v.meses, "pr-tuyo"]],
+      pie: v.pension ? "No cuento el plan de pensiones." : "Ya restadas comisiones y Hacienda, de forma estimada.", ir: ["vida", "Cambiar mi gasto"] };
+  } });
+  return l;
+}
+function respuestaHTML(q, animar) {
+  var r = q.r(), max = Math.max.apply(null, r.barras.map(function (b) { return Math.abs(b[2]); }).concat([1]));
+  return '<div class="pr-resp' + (animar ? " pr-nueva" : "") + '"><p class="pr-ent">' + esc(r.entradilla) + '</p><div class="pr-grande num">' + esc(r.grande) + "</div>" +
+    r.barras.map(function (b, k) {
+      return '<div class="pr-barra ' + b[3] + '" style="--k:' + k + '"><div><span>' + esc(b[0]) + '</span><b class="num">' + esc(b[1]) + '</b></div><span class="pr-pista"><i style="width:' + Math.max(1.5, Math.abs(b[2]) / max * 100).toFixed(1) + '%"></i></span></div>';
+    }).join("") + (r.pie ? '<p class="tiny">' + esc(r.pie) + "</p>" : "") +
+    (r.ir ? '<button type="button" class="textlink" data-a="' + r.ir[0] + '">' + r.ir[1] + " ›</button>" : "") + "</div>";
+}
+function hojaPreguntale() {
+  var l = preguntasHay(); if (!l.length) return;
+  var sel = l.filter(function (x) { return x.id === ui.pregunta; })[0] || l[0], vistas = {};
+  var animar = esNuevo("pregunta:" + sel.id, JSON.stringify(sel.r())); vistas[sel.id] = 1;
+  var cuerpo = '<div class="pr-preguntas">' + l.map(function (q) { return '<button type="button" class="chip' + (q.id === sel.id ? " on" : "") + '" data-h="pr:' + q.id + '" aria-pressed="' + (q.id === sel.id) + '">' + esc(q.q) + "</button>"; }).join("") + "</div>" +
+    '<div id="prResp" aria-live="polite">' + respuestaHTML(sel, animar) + "</div>" +
+    '<p class="tiny pr-nota">Respondo con tus cifras, dentro del móvil. No opino sobre qué comprar o vender.</p>';
+  abrirHoja("Pregúntale", cuerpo, {
+    alAccion: function (a) {
+      if (a.indexOf("pr:") !== 0) return;
+      var q = l.filter(function (x) { return x.id === a.slice(3); })[0]; if (!q || q.id === sel.id) return;
+      sel = q; ui.pregunta = q.id;
+      $("#hoja").querySelectorAll(".pr-preguntas .chip").forEach(function (c) { var on = c.dataset.h === a; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); });
+      var an = esNuevo("pregunta:" + q.id, JSON.stringify(q.r())) && !vistas[q.id]; vistas[q.id] = 1;
+      $("#prResp").innerHTML = respuestaHTML(q, an);
+    }
+  });
+}
+
+/* ---------- La foto ya preparada ---------- */
+function preparadaHTML(autos, quedan) {
+  if (!autos.length) return "";
+  var t = "Ya tienes " + autos.length + (autos.length === 1 ? " hecha" : " hechas") + (quedan ? " · te " + (quedan === 1 ? "queda 1" : "quedan " + quedan) : "");
+  return '<details class="fm-hechas"><summary><span class="fm-hechas-ok" aria-hidden="true">✓</span><span>' + t + '</span></summary><div class="fm-hechas-lista">' +
+    autos.map(function (x) { return '<div><span>' + esc(x.r.pos.name) + '</span><span class="num">' + dinero(x.a.nat, x.r.pos.currency || base(), 2) + "</span></div>"; }).join("") +
+    '<p class="tiny">Participaciones × último precio de Yahoo.</p></div></details>';
+}
+
+/* Acciones: se suman a ACC en flujos.js junto con ACC_EXTRA. */
+ACC_EXTRA.sale = function () { hojaSale(); };
+ACC_EXTRA.camino = function () { hojaCamino(); };
+ACC_EXTRA.preguntale = function () { hojaPreguntale(); };
+
+/* ---------- Cada gráfico con su conclusión encima (sin repetir las cifras que ya enseña) ---------- */
+function fraseEvolucion(c) {
+  if (!c) return "";
+  if (!c.total) return "En este tramo te quedas igual.";
+  var sube = c.total > 0;
+  if (sube) return c.mercado <= 0 ? "Subes por lo que has puesto" + (c.mercado < 0 ? ", que compensa lo que quitó el mercado." : ".") : c.mercado > c.tuyo ? "Subes, y el mercado pone más que tú." : "Subes, sobre todo por lo que has puesto.";
+  return c.mercado < 0 && c.mercado <= c.tuyo ? "Bajas, sobre todo por el mercado." : c.tuyo < 0 ? "Bajas, sobre todo por el dinero que ha salido." : "Bajas, sobre todo por la divisa.";
+}
+function frasePeso(grupos) {
+  var l = grupos.filter(function (g) { return g.val > 0; }).sort(function (a, b) { return b.val - a.val; });
+  if (!l.length) return "";
+  if (l.length === 1) return "Todo está en " + l[0].grupo.nombre + ".";
+  return (l[0].peso >= 50 ? "Más de la mitad está en " : "Lo que más pesa es ") + l[0].grupo.nombre + ".";
+}
+function fraseTuyoMercado(t) {
+  var ben = t.val - t.inv;
+  if (t.val <= 0) return "";
+  if (ben < 0) return "Hoy tienes menos de lo que pusiste.";
+  var diez = Math.round(ben / t.val * 10);
+  return diez < 1 ? "Casi todo lo que tienes lo has puesto tú." : "De cada 10 euros que tienes, " + (diez === 1 ? "1 lo ha" : diez + " los ha") + " puesto el mercado.";
+}
 
 /* =========================================================================
    M1M0NEY 2 · flujos a pantalla completa, fotos, copias y arranque
@@ -13872,7 +14273,9 @@ function flujoCorte(soloIds) {
     var abajo = '<div class="fm-acciones"><button type="button" class="fm-atras" data-f="atras" aria-label="Anterior"' + (primero ? " disabled" : "") + ">" + icono("atras", 20) + "</button>" +
       (!aport && !fUds ? '<button type="button" class="btn" data-f="saltar">Saltar</button>' : '<span></span>') +
       '<button type="button" class="btn prim" data-f="sig" id="fmPrim">' + textoPrincipal(r) + "</button></div>";
+    var primeraPos = -1; F.pasos.some(function (x, k) { if (x.t === "pos") { primeraPos = k; return true; } return false; });
     return cab() + '<div class="fm-cuerpo"><div class="paso fm-pos' + (F.atras ? " atras" : "") + '">' +
+      (F.i === primeraPos && F.fase === "valor" ? preparadaHTML(F.autos, F.filas.length) : "") +
       (grupo ? '<div class="fm-grupo">' + esc(grupo) + "</div>" : "") +
       '<div class="fm-id">' + identidadPos(p).replace("width:40px;height:40px", "width:48px;height:48px").replace(/width="40" height="40"/, 'width="48" height="48"') +
       '<div><h3>' + esc(p.name) + '</h3><div class="donde">' + esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ") || (mon !== base() ? "en " + mon : "")) + "</div></div></div>" +

@@ -21,7 +21,7 @@ BUSCAR = {"IE00B4L5Y983": [{"s": "IWDA.L", "n": "iShares Core MSCI World", "x": 
 async def nueva(b, puente=None, caido=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.15.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.17.0"
     if puente: d["settings"]["puente"] = puente
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}")
     pedidas = []

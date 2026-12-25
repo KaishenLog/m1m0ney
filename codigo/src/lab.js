@@ -38,7 +38,7 @@ function labReparto(uc) {
     }).join("") + "</div>"
     : '<table class="tabla lab-tabla"><tr><th>' + esc(LAB_DIMS.filter(function (d) { return d[0] === dim; })[0][1]) + '</th><th class="num">Vale</th><th class="num">Peso</th></tr>' +
       filas.map(function (g) { return '<tr><td><i class="lab-punto" style="background:' + colorGrupo(g.grupo) + '"></i>' + esc(g.grupo.nombre) + '</td><td class="num">' + eur(g.val) + '</td><td class="num">' + pct(g.peso) + "</td></tr>"; }).join("") + "</table>";
-  html += bloque("Hoy", '<div class="panel pad">' + anillo(grupos, t.val, false, dim, obj) + tabla +
+  html += bloque("Hoy", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, t.val, false, dim, obj) + tabla +
     (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + "</div>");
   /* Cómo volver a tu reparto solo con aportaciones */
   if (obj) html += bloque("Volver a tu reparto", labCorregir(uc, obj));

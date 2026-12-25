@@ -668,7 +668,7 @@ function evolucion(alto, rango) {
     '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".26"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
     '<path d="' + area + '" fill="url(#' + gid + ')"/>' +
     '<path d="' + linea("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>' +
-    '<path class="traza-linea" pathLength="1" d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+    '<path' + (esNuevo("evo:" + (rango || "todo") + ":" + H, pts[0].d + "|" + pts[pts.length - 1].d + "|" + pts[pts.length - 1].v) ? ' class="traza-linea" pathLength="1"' : "") + ' d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
     '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— vale · ··· pusiste</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function cambioRango(rango) {
@@ -679,7 +679,7 @@ function cambioRango(rango) {
 function bloqueEvolucion(alto, clave) {
   var r = ui[clave] || "1A", ev = evolucion(alto, r); if (!ev) return "";
   var c = cambioRango(r);
-  return bloque("Evolución", '<div class="panel pad"><button type="button" class="ev-cab" data-a="desglose:rango:' + clave + '" aria-label="Ver de dónde sale el cambio"><b class="num ' + sgn(c.total) + '">' + eurS(c.total) + '</b><small>' + eurS(c.tuyo) + " tuyos · " + eurS(c.mercado) + " del mercado</small></button>" +
+  return bloque("Evolución", '<div class="panel pad"><p class="conclusion">' + fraseEvolucion(c) + '</p><button type="button" class="ev-cab" data-a="desglose:rango:' + clave + '" aria-label="Ver de dónde sale el cambio"><b class="num ' + sgn(c.total) + '">' + eurS(c.total) + '</b><small>' + eurS(c.tuyo) + " tuyos · " + eurS(c.mercado) + " del mercado</small></button>" +
     '<div class="chips mini">' + RANGOS_EV.map(function (x) { return '<button class="chip ' + (r === x[0] ? "on" : "") + '" data-a="rango:' + clave + ":" + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" + ev + "</div>", hudBoton("total", "la evolución del patrimonio"));
 }
 
@@ -719,6 +719,7 @@ VISTAS.inicio = function () {
     if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
     if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
   }
+  html += filaCopiloto();
   html += loQueNoSe(uc);
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
@@ -858,16 +859,17 @@ function subResumen() {
   var t = totales(S, uc), k = ui.hacienda ? impuestoLatente(S, uc).total : 0, kc = ui.hacienda ? comisionSalida(S, uc) : 0;
   /* Tuyo y del mercado: barra apilada (lo que pusiste, continuo; lo del mercado, rayado a 135°) */
   var ben = t.val - t.inv, base0 = Math.max(t.val, t.inv) || 1, wT = Math.min(t.inv, t.val) / base0 * 100, wM = Math.max(0, ben) / base0 * 100;
-  var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
+  var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><p class="conclusion">' + fraseTuyoMercado(t) + '</p><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
     '<div class="tm-ley"><button type="button" data-a="desglose:aportado"><i class="pt-tuyo"></i><span>Pusiste</span><b class="num">' + eur(t.inv) + '</b></button><button type="button" data-a="desglose:beneficio"><i class="pt-mercado"></i><span>Del mercado</span><b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></button></div>" +
-    (k || kc ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, ' + [k ? "Hacienda se llevaría ≈ " + eur(k) : "", kc ? "las comisiones de venta ≈ " + eur(kc) : ""].filter(Boolean).join(" y ") + ".</p>" : "") + "</div>");
+    (k || kc ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, ' + [k ? "Hacienda se llevaría ≈ " + eur(k) : "", kc ? "las comisiones de venta ≈ " + eur(kc) : ""].filter(Boolean).join(" y ") + ".</p>" : "") +
+    '<button type="button" class="textlink sl-ir" data-a="sale">De dónde sale lo tuyo ›</button></div>');
   var tir = tirAnual(S);
   html += '<div class="figs">' + fig("Rentabilidad anual", tir == null ? "—" : '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", tir == null ? "necesito 2 meses de fotos" : "lo que rinde cada año", tir == null ? "tir" : "tir", tir == null) +
     fig("Ganancia sobre lo puesto", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
   var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad">' + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
@@ -1075,6 +1077,7 @@ function subIngresos() {
 var DESGLOSES = { patrimonio: 1, aportado: 1, beneficio: 1, rentabilidad: 1, hacienda: 1, cambio: 1, rango: 1, tir: 1 };
 function hojaDesglose(clave, extra) {
   var uc = estadoAlDia(S); if (!uc) return;
+  if (clave === "hacienda") return hojaSale();
   var t = totales(S, uc), filas = filasVisibles(S, uc), titulo = "", cuerpo = "", pie = "";
   var tabla = function (rows, tot) {
     return '<div class="panel"><table class="tabla">' + rows.map(function (r) { return "<tr><td>" + r[0] + '</td><td class="num">' + r[1] + "</td></tr>"; }).join("") +
@@ -1100,12 +1103,6 @@ function hojaDesglose(clave, extra) {
     titulo = "Ganancia sobre lo puesto";
     cuerpo = tabla([["Beneficio", eurS(t.ben)], ["Aportado", eur(t.inv)]], ["Beneficio ÷ aportado", pctSigno(t.rate)]);
     pie = "Desde que empezaste, sin tener en cuenta cuándo entró cada euro. La rentabilidad anual (en Laboratorio › Rendimiento) sí lo tiene en cuenta.";
-  } else if (clave === "hacienda") {
-    var lat = impuestoLatente(S, uc);
-    titulo = "Si vendieras hoy";
-    var kv = comisionSalida(S, uc);
-    cuerpo = tabla([["Patrimonio", eur(t.val)]].concat(Object.keys(lat.porRegla).map(function (k) { var g = lat.porRegla[k]; return ["− " + esc(g.regla.nombre) + ' <small class="tiny">sobre ' + eurS(g.ganancia) + "</small>", eur(g.impuesto)]; })).concat(kv ? [["− Comisiones de venta", eur(kv)]] : []), ["Te quedaría", eur(t.val - lat.total - kv)]);
-    pie = "Estimación: suma lo que ya vendiste este año, resta pérdidas pendientes y aplica los tramos al total. No conoce tus otras rentas.";
   } else if (clave === "cambio" || clave === "rango") {
     var cs = clave === "rango" ? cortesEnRango(ui[extra] || "1A") : cortesOrdenados(S).slice(-2);
     if (cs.length < 2) return;

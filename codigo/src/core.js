@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.15.0";
+var APP_VERSION = "2.17.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2166,4 +2166,48 @@ function csvRenta(S, b) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { simularVenta: simularVenta, simularCaida: simularCaida, maquinaTiempo: maquinaTiempo, mesesDeVida: mesesDeVida, borradorRenta: borradorRenta, csvRenta: csvRenta });
+}
+
+/* ---------- 2.17 · Copiloto 2 y 3: de dónde sale, tu camino y pregúntale. Solo lee; no guarda nada. ---------- */
+/* Lo que sería tuyo si hoy lo vendieras todo, pieza a pieza: vale − comisiones − Hacienda (por regla). */
+function datosSale(S) {
+  var e = estadoAlDia(S); if (!e) return null;
+  var filas = filasVisibles(S, e), t = totales(S, e), lat = impuestoLatente(S, e), com = comisionSalida(S, e);
+  var coms = filasCorte(S, e).filter(function (r) { return !esParado(S, r.pos) && r.val > 0; }).map(function (r) { return { nombre: r.pos.name, cent: comisionPropuesta(r.pos, "venta", r.val) || 0 }; }).filter(function (x) { return x.cent; });
+  var reglas = Object.keys(lat.porRegla).map(function (k) {
+    var g = lat.porRegla[k];
+    var pos = filas.filter(function (r) { var rg = reglaDe(S, r.pos); return rg && rg.id === k && !esParado(S, r.pos); }).map(function (r) { return { id: r.pos.id, nombre: r.pos.name, ben: r.ben, val: r.val }; }).sort(function (a, b) { return Math.abs(b.ben) - Math.abs(a.ben); });
+    return { id: k, nombre: g.regla.nombre, clase: g.regla.clase, pct: g.regla.pct || 0, impuesto: g.impuesto, ganancia: g.ganancia, valor: g.valor, pos: pos };
+  }).filter(function (x) { return x.impuesto > 0; }).sort(function (a, b) { return b.impuesto - a.impuesto; });
+  return { date: e.date, val: t.val, comision: com, coms: coms, reglas: reglas, hacienda: lat.total, neto: t.val - lat.total - com, n: filas.length };
+}
+/* La meta de dinero que la app sigue: la de todo el patrimonio si la hay; si no, la de fecha más cercana. */
+function metaPrincipal(S) {
+  var l = (S.objetivos || []).filter(function (o) { return o.clase !== "vida" && !o.repite && !o.logrado && !o.pausa && o.meta > 0; })
+    .map(function (o) { return { o: o, p: progresoObjetivo(S, o) }; }).filter(function (x) { return x.p.falta > 0; });
+  var clave = function (x) { return [((x.o.fuente || {}).tipo || "total") === "total" && x.o.cuenta !== "aportado" ? 0 : 1, x.p.limite || "9999", -x.p.pct]; };
+  l.sort(function (a, b) { var p = clave(a), q = clave(b); return p[0] - q[0] || (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0) || p[2] - q[2]; });
+  return l[0] || null;
+}
+/* Meses y fecha para cubrir lo que falta a un ritmo mensual (sin contar lo que haga el mercado). */
+function llegadaA(falta, ritmo, hoy) {
+  if (!(ritmo > 0)) return null;
+  var meses = Math.ceil(falta / ritmo);
+  return meses > 1200 ? null : { meses: meses, fecha: sumarMeses(hoy || hoyISO(), meses) };
+}
+/* Tu camino: un punto por foto (hasta 36) y el de hoy. val = vale; puesto = aportado; neto = tuyo tras comisiones y Hacienda. */
+function caminoSerie(S) {
+  var l = cortesOrdenados(S).slice(-36), e = estadoAlDia(S);
+  if (e && l.length) { if (e.date === l[l.length - 1].date) l[l.length - 1] = e; else if (e.date > l[l.length - 1].date) l.push(e); }
+  return l.map(function (c) { var t = totales(S, c); return { d: c.date, val: t.val, puesto: t.inv, neto: t.val - impuestoLatente(S, c).total - comisionSalida(S, c) }; });
+}
+/* El tramo en que el mercado más quitó (diferencia de «del mercado» entre dos puntos seguidos). */
+function peorTramo(serie) {
+  var peor = null;
+  for (var i = 1; i < serie.length; i++) { var d = (serie[i].val - serie[i].puesto) - (serie[i - 1].val - serie[i - 1].puesto); if (d < 0 && (!peor || d < peor.cent)) peor = { i: i, cent: d }; }
+  return peor;
+}
+
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { datosSale: datosSale, metaPrincipal: metaPrincipal, llegadaA: llegadaA, caminoSerie: caminoSerie, peorTramo: peorTramo });
 }

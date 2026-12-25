@@ -379,7 +379,9 @@ function flujoCorte(soloIds) {
     var abajo = '<div class="fm-acciones"><button type="button" class="fm-atras" data-f="atras" aria-label="Anterior"' + (primero ? " disabled" : "") + ">" + icono("atras", 20) + "</button>" +
       (!aport && !fUds ? '<button type="button" class="btn" data-f="saltar">Saltar</button>' : '<span></span>') +
       '<button type="button" class="btn prim" data-f="sig" id="fmPrim">' + textoPrincipal(r) + "</button></div>";
+    var primeraPos = -1; F.pasos.some(function (x, k) { if (x.t === "pos") { primeraPos = k; return true; } return false; });
     return cab() + '<div class="fm-cuerpo"><div class="paso fm-pos' + (F.atras ? " atras" : "") + '">' +
+      (F.i === primeraPos && F.fase === "valor" ? preparadaHTML(F.autos, F.filas.length) : "") +
       (grupo ? '<div class="fm-grupo">' + esc(grupo) + "</div>" : "") +
       '<div class="fm-id">' + identidadPos(p).replace("width:40px;height:40px", "width:48px;height:48px").replace(/width="40" height="40"/, 'width="48" height="48"') +
       '<div><h3>' + esc(p.name) + '</h3><div class="donde">' + esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ") || (mon !== base() ? "en " + mon : "")) + "</div></div></div>" +

@@ -1,0 +1,28 @@
+/* 2.17 · De dónde sale, tu camino y pregúntale: las cuentas. */
+const C = require("../src/core.js");
+const demo = require("/home/claude/demo/demo.json");
+let bien = 0, mal = 0;
+const ok = (n, c, d) => { if (c) { bien++; } else { mal++; console.log("✗ " + n + (d !== undefined ? " · " + JSON.stringify(d).slice(0, 300) : "")); } };
+const S = C.migrar ? C.migrar(JSON.parse(JSON.stringify(demo))) : JSON.parse(JSON.stringify(demo));
+const d = C.datosSale(S), e = C.estadoAlDia(S), t = C.totales(S, e);
+ok("vale es el patrimonio de hoy", d.val === t.val, [d.val, t.val]);
+ok("tuyo = vale − comisiones − Hacienda", d.neto === d.val - d.comision - d.hacienda, d);
+ok("las reglas suman la Hacienda total", d.reglas.reduce((a, g) => a + g.impuesto, 0) === d.hacienda, [d.reglas.map(g => g.impuesto), d.hacienda]);
+ok("las comisiones por posición suman la total", d.coms.reduce((a, x) => a + x.cent, 0) === d.comision);
+ok("sin datos no hay desglose", C.datosSale(C.estadoVacio()) === null);
+const antes = JSON.stringify([S.posiciones, S.cortes, S.movimientos, S.objetivos]);
+const s = C.caminoSerie(S);
+ok("el camino acaba en el patrimonio de hoy", s[s.length - 1].val === t.val, [s[s.length - 1], t.val]);
+ok("y su «tuyo» es el mismo que De dónde sale", s[s.length - 1].neto === d.neto, [s[s.length - 1].neto, d.neto]);
+ok("un punto por foto", s.length >= C.cortesOrdenados(S).length && s.length <= 37, s.length);
+ok("ordenado por fecha", s.every((p, i) => !i || p.d > s[i - 1].d));
+const m = C.metaPrincipal(S);
+ok("hay una meta principal", m && m.p.falta > 0, m && m.o.titulo);
+const l = C.llegadaA(120000, 50000, "2026-12-25");
+ok("llegada: 3 meses", l.meses === 3 && l.fecha === "2027-03-01", l);
+ok("sin ritmo no hay fecha", C.llegadaA(100, 0) === null);
+ok("a paso de hormiga tampoco", C.llegadaA(1e12, 1) === null);
+ok("peor tramo", C.peorTramo([{ val: 100, puesto: 100 }, { val: 90, puesto: 100 }, { val: 200, puesto: 190 }, { val: 150, puesto: 190 }]).cent === -50);
+ok("sin bajadas no hay peor tramo", C.peorTramo([{ val: 100, puesto: 100 }, { val: 110, puesto: 100 }]) === null);
+ok("nada de esto cambia tus datos", antes === JSON.stringify([S.posiciones, S.cortes, S.movimientos, S.objetivos]));
+console.log(bien + " bien, " + mal + " mal"); process.exit(mal ? 1 : 0);

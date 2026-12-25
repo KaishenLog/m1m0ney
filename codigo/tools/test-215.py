@@ -8,7 +8,7 @@ SHOT = "/home/claude/rev/f215/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:300] if det != "" else ""))
 def datos():
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.15.0"; d["settings"]["recordatorio"] = None
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.17.0"; d["settings"]["recordatorio"] = None
     for k, pl in enumerate(d["plantillas"]): pl["dia"] = [5, 12, 28][k]
     return d
 async def abre(b, fecha="2026-11-30T10:00:00", movimiento="no-preference"):

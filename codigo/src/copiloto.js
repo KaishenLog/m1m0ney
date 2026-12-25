@@ -91,14 +91,8 @@ function cifraAlAbrir(cp) { return quieto() || incognito() ? cp.val : _cp.mostra
 /* «Lo que no sé»: cifras viejas que la app está dando por buenas. */
 function loQueNoSe(uc) {
   if (!uc) return "";
-  var viejas = [];
-  filasVisibles(S, uc).forEach(function (r) {
-    if (cuentaYahoo(S, r.pos) || (r.pos.cada && r.pos.cada !== "mes")) return;
-    var u = ultimaActualizacion(S, r.pos.id);
-    if (u && diasEntre(u, hoyISO()) > Math.max(40, S.settings.avisoDias || 35)) viejas.push({ p: r.pos, u: u, v: r.val });
-  });
+  var viejas = viejasLista(uc);
   if (!viejas.length) return "";
-  viejas.sort(function (a, b) { return b.v - a.v; });
   var x = viejas[0];
   return '<button type="button" class="cp-nose" data-a="verPos:' + x.p.id + '"><span class="k">Lo que no sé</span><span>' + esc(x.p.name) + " es del " + fechaCorta(x.u) + (viejas.length > 1 ? " (y " + (viejas.length - 1) + " más)" : "") + ". Uso esa cifra hasta que me des otra.</span></button>";
 }
