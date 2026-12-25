@@ -1953,11 +1953,13 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 .como-va { display: block; width: 100%; text-align: left; padding: 13px 15px; margin: 0 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); font-size: calc(16px * var(--tx, 1)); line-height: 1.5; color: var(--ink); transition: transform var(--t-rapido) var(--suave); }
 .como-va:active { transform: scale(.98); }
 .como-va small { display: block; margin-top: 5px; font-size: calc(12.5px * var(--tx, 1)); color: var(--acento, var(--accent)); }
-.precios-linea { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; font-size: calc(12.5px * var(--tx, 1)); color: rgba(255,255,255,.86); text-shadow: 0 1px 3px rgba(0,0,0,.55); }
-.precios-linea b { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.precios-linea.pidiendo .ic { animation: latePre .8s ease-in-out 12 alternate; }
-.precios-linea.pidiendo b { visibility: hidden; }
-@keyframes latePre { from { opacity: .3; } to { opacity: 1; } }
+.precios-linea { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
+.precios-linea small { font-size: calc(12.5px * var(--tx, 1)); color: rgba(255,255,255,.86); text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.precios-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font: 500 calc(.875rem * var(--tx, 1)) var(--f-texto); color: #fff; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: transform .3s cubic-bezier(.2,.9,.3,1.2), opacity .3s; }
+.precios-btn:active { transform: scale(.96); }
+.precios-linea.pidiendo .precios-btn { opacity: .75; }
+.precios-linea.pidiendo .ic { animation: girarPre 1s linear infinite; }
+@keyframes girarPre { to { transform: rotate(360deg); } }
 [data-movimiento="reducido"] .campo-falta, [data-movimiento="reducido"] .precios-linea.pidiendo .ic { animation: none; }
 @media (prefers-reduced-motion: reduce) { .campo-falta, .precios-linea.pidiendo .ic { animation: none; } }
 
@@ -2082,7 +2084,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/webp;base64,UklGRlooAQBXRUJQ
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.20.0";
+var APP_VERSION = "2.20.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -5806,7 +5808,7 @@ VISTAS.inicio = function () {
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes' + (hayNovedades() ? ", hay novedades" : "") + '">' + icono("rueda", 22) + (hayNovedades() ? '<i class="punto-nuevo"></i>' : "") + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" + estado +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(visto) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + "</div>" + miniTendencia();
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + (uc ? lineaPrecios() : "") + "</div>" + miniTendencia();
 
   var html = cp ? tarjetaNuevo(cp) : "";
   if (tareas.length) {
@@ -10156,7 +10158,7 @@ ACC_EXTRA.novedades = function () {
     ["etiqueta", "Texto más grande", "Ajustes › Tamaño del texto: tres tamaños, con cifras y botones."],
     ["repetir", "Vuelve donde estabas", "Si reabres la app antes de 30 minutos, sigues en la misma pantalla y a la misma altura."],
     ["info", "De dónde sale cada cifra", "Toca tu patrimonio y te digo de qué está hecho. Cada ficha empieza respondiendo «¿cómo va?». Y lo que has metido se llama siempre «Aportado»."],
-    ["rayo", "De cuándo son los precios", "En Patrimonio: «Precios de Yahoo de hace 5 min», con «Actualizar» para traer los de ahora."],
+    ["repetir", "Actualizar precios", "Un botón en Inicio y en Patrimonio: trae los precios de ahora de lo que lleva Yahoo y te dice cuánto cambia. Al lado, de cuándo son los que ves."],
     ["aviso", "Avisos que te llevan al sitio", "Si falta algo en un formulario, salto al campo y lo marco."],
     ["moneda", "Comisiones", "En la ficha de cada posición: lo que te cobran al comprar y al vender (con plantillas de partida), la custodia o cuota periódica y el coste del fondo. Al apuntar, la comisión sale propuesta; en Lo próximo te pregunto por la custodia cuando toca; y «Si vendieras hoy» ya la descuenta."],
     ["repetir", "Cada mes, con un toque", "Pon el día a una aportación rápida, o enciende «Cada mes» al apuntarla. Ese día Inicio pregunta si la has hecho: sí, otra cantidad o este mes no."],
@@ -13862,20 +13864,23 @@ function hojaDePosicion(id) {
 /* ---------- 11 · De cuándo es cada precio, y traer los de hoy ---------- */
 function lineaPrecios() {
   var x = puenteConf() ? preciosTraidos(S) : null; if (!x) return "";
-  return '<button type="button" class="precios-linea" data-a="traerPrecios" aria-label="Traer los precios de ahora">' + icono("rayo", 14) + '<span id="preciosTxt">' +
-    (x.at ? "Precios de Yahoo de " + haceCuanto(x.at) : "Aún sin precios de Yahoo") + (x.sin && x.at ? " · " + x.sin + " sin precio" : "") + "</span><b>Actualizar</b></button>";
+  /* 2.20.1 · un botón de verdad, en Inicio y en Patrimonio */
+  return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios">' + icono("repetir", 16) + '<span>Actualizar precios</span></button><small role="status">' +
+    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Aún sin precios") + "</small></div>";
 }
 var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {
   if (_trayendo) return; _trayendo = true;
-  var t = $("#preciosTxt"), b = t && t.parentNode; if (t) t.textContent = "Pidiendo los precios…"; if (b) b.classList.add("pidiendo");
-  var a0 = (preciosTraidos(S) || {}).at, v0 = totales(S, estadoAlDia(S)).val;
+  document.querySelectorAll(".precios-linea").forEach(function (b) { b.classList.add("pidiendo"); b.querySelector("small").textContent = "Pidiendo los precios…"; });
+  var t0 = new Date().toISOString(), v0 = totales(S, estadoAlDia(S)).val;
   refrescarPreciosVivos(true).then(function () {
     _trayendo = false;
-    var a1 = (preciosTraidos(S) || {}).at, dif = totales(S, estadoAlDia(S)).val - v0;
+    /* Se cuenta cuáles han llegado: si falla una sola, las demás sí están al día. */
+    var l = S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); });
+    var no = l.filter(function (p) { var x = precioVivo(p); return !x || !(x.at >= t0); }), dif = totales(S, estadoAlDia(S)).val - v0;
     if ($("#flujo").hidden && $("#hoja").hidden) pintar();
-    if (a1 === a0) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
-    avisar(dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios");
+    if (no.length === l.length) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
+    avisar((dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios") + (no.length ? ". Sin respuesta: " + (no.length === 1 ? no[0].name : no.length + " posiciones") : ""));
   });
 };
 

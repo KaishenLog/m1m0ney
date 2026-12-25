@@ -706,7 +706,7 @@ VISTAS.inicio = function () {
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes' + (hayNovedades() ? ", hay novedades" : "") + '">' + icono("rueda", 22) + (hayNovedades() ? '<i class="punto-nuevo"></i>' : "") + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" + estado +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraPartida(visto) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + "</div>" + miniTendencia();
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? chipCambio(cp) : "") + cambio + (uc ? lineaPrecios() : "") + "</div>" + miniTendencia();
 
   var html = cp ? tarjetaNuevo(cp) : "";
   if (tareas.length) {

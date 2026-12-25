@@ -66,19 +66,22 @@ function hojaDePosicion(id) {
 /* ---------- 11 · De cuándo es cada precio, y traer los de hoy ---------- */
 function lineaPrecios() {
   var x = puenteConf() ? preciosTraidos(S) : null; if (!x) return "";
-  return '<button type="button" class="precios-linea" data-a="traerPrecios" aria-label="Traer los precios de ahora">' + icono("rayo", 14) + '<span id="preciosTxt">' +
-    (x.at ? "Precios de Yahoo de " + haceCuanto(x.at) : "Aún sin precios de Yahoo") + (x.sin && x.at ? " · " + x.sin + " sin precio" : "") + "</span><b>Actualizar</b></button>";
+  /* 2.20.1 · un botón de verdad, en Inicio y en Patrimonio */
+  return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios">' + icono("repetir", 16) + '<span>Actualizar precios</span></button><small role="status">' +
+    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Aún sin precios") + "</small></div>";
 }
 var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {
   if (_trayendo) return; _trayendo = true;
-  var t = $("#preciosTxt"), b = t && t.parentNode; if (t) t.textContent = "Pidiendo los precios…"; if (b) b.classList.add("pidiendo");
-  var a0 = (preciosTraidos(S) || {}).at, v0 = totales(S, estadoAlDia(S)).val;
+  document.querySelectorAll(".precios-linea").forEach(function (b) { b.classList.add("pidiendo"); b.querySelector("small").textContent = "Pidiendo los precios…"; });
+  var t0 = new Date().toISOString(), v0 = totales(S, estadoAlDia(S)).val;
   refrescarPreciosVivos(true).then(function () {
     _trayendo = false;
-    var a1 = (preciosTraidos(S) || {}).at, dif = totales(S, estadoAlDia(S)).val - v0;
+    /* Se cuenta cuáles han llegado: si falla una sola, las demás sí están al día. */
+    var l = S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); });
+    var no = l.filter(function (p) { var x = precioVivo(p); return !x || !(x.at >= t0); }), dif = totales(S, estadoAlDia(S)).val - v0;
     if ($("#flujo").hidden && $("#hoja").hidden) pintar();
-    if (a1 === a0) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
-    avisar(dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios");
+    if (no.length === l.length) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
+    avisar((dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios") + (no.length ? ". Sin respuesta: " + (no.length === 1 ? no[0].name : no.length + " posiciones") : ""));
   });
 };

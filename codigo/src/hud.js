@@ -1347,7 +1347,7 @@ ACC_EXTRA.novedades = function () {
     ["etiqueta", "Texto más grande", "Ajustes › Tamaño del texto: tres tamaños, con cifras y botones."],
     ["repetir", "Vuelve donde estabas", "Si reabres la app antes de 30 minutos, sigues en la misma pantalla y a la misma altura."],
     ["info", "De dónde sale cada cifra", "Toca tu patrimonio y te digo de qué está hecho. Cada ficha empieza respondiendo «¿cómo va?». Y lo que has metido se llama siempre «Aportado»."],
-    ["rayo", "De cuándo son los precios", "En Patrimonio: «Precios de Yahoo de hace 5 min», con «Actualizar» para traer los de ahora."],
+    ["repetir", "Actualizar precios", "Un botón en Inicio y en Patrimonio: trae los precios de ahora de lo que lleva Yahoo y te dice cuánto cambia. Al lado, de cuándo son los que ves."],
     ["aviso", "Avisos que te llevan al sitio", "Si falta algo en un formulario, salto al campo y lo marco."],
     ["moneda", "Comisiones", "En la ficha de cada posición: lo que te cobran al comprar y al vender (con plantillas de partida), la custodia o cuota periódica y el coste del fondo. Al apuntar, la comisión sale propuesta; en Lo próximo te pregunto por la custodia cuando toca; y «Si vendieras hoy» ya la descuenta."],
     ["repetir", "Cada mes, con un toque", "Pon el día a una aportación rápida, o enciende «Cada mes» al apuntarla. Ese día Inicio pregunta si la has hecho: sí, otra cantidad o este mes no."],
