@@ -26,8 +26,8 @@ function haceTiempo(iso) {
 }
 
 VISTAS.imagine = function () {
-  var cielo = '<div class="k">Imagine</div><div class="cielo-titulo">¿Qué podría hacer?</div><p class="frase" style="margin-top:6px">Aquí no hay fechas ni porcentajes. Solo ideas, hasta que una madure.</p>';
-  var html = '<form class="captura" id="captura" autocomplete="off"><button type="button" class="emo" data-a="emojiCaptura" aria-label="Cambiar emoji">' + esc(ui.emojiCaptura || "✨") + "</button>" +
+  var cielo = '<div class="k">Imagine</div><div class="cielo-titulo">¿Qué podría hacer?</div><p class="frase" style="margin-top:6px">Prueba cosas sin tocar nada y guarda tus ideas hasta que una madure.</p>';
+  var html = herramientasFuturo() + '<form class="captura" id="captura" autocomplete="off"><button type="button" class="emo" data-a="emojiCaptura" aria-label="Cambiar emoji">' + esc(ui.emojiCaptura || "✨") + "</button>" +
     '<input name="idea" placeholder="Apunta una idea…" enterkeyhint="done" maxlength="120"><button type="submit" class="btn mini prim">Guardar</button></form>';
   if (!S.ideas.length) {
     html += '<div class="fantasmas bajos"><div class="fantasma" style="left:4%;top:0;width:44%;height:150px;transform:rotate(-1.5deg)"><span>🚐</span><i></i></div><div class="fantasma" style="right:4%;top:24px;width:44%;height:120px;transform:rotate(2deg)"><span>🍷</span><i></i></div></div>' +

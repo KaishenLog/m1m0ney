@@ -322,9 +322,29 @@ function flujoCorte(soloIds) {
   function avisoTxt(r) {
     var v = tecleado(r); if (F.fase !== "valor" || !fueraDeUmbral(r, v)) return "";
     var t = ((tipoDe(S, r.pos) || {}).nombre || "posición").toLowerCase();
-    return '<div class="fm-aviso" role="status">' + icono("aviso", 18) + "<span>Es mucho para un mes en " + esc(t) + ". ¿Falta una cifra? Si es correcto, sigue sin más.</span></div>";
+    var s = sospechaTecleada(r);
+    return '<div class="fm-aviso" role="status">' + icono("aviso", 18) + "<span>" + (s ? esc(s.titulo) + " Míralo antes de seguir." : "Es mucho para un mes en " + esc(t) + ". ¿Falta una cifra? Si es correcto, sigue sin más.") + "</span></div>";
   }
   /* Participaciones [4.3]: la cuenta no se enseña hasta que hay cifra; con cifra, en dos líneas. */
+  /* 2.15 · Lo tecleado frente a lo esperado: un cero de más o la coma movida se preguntan antes de seguir. */
+  function sospechaTecleada(r) {
+    if (!F.buf) return null;
+    var mon = monDe(r), s = null, v;
+    if (F.fase === "valor") {
+      v = tecleado(r); var ref = r.anterior || r.inv > 0 ? r.natSugerido : null;
+      s = sospechaCifra(v, ref, 50000);
+      if (s) s.detalle = r.pos.name + (porUnidad(r) ? ": con ese precio valdría " : ": pones ") + dinero(v, mon, 2) + " y lo esperado era " + dinero(ref, mon, 2) + ".";
+    } else if (F.fase === "unidades" && r.unidades > 0) {
+      v = parseUnidades(F.buf); s = v > 0 ? sospechaCifra(v * 1e6, r.unidades * 1e6, 1) : null;
+      if (s) s.detalle = r.pos.name + ": pones " + numTexto(v) + " participaciones y tenías " + numTexto(r.unidades) + ".";
+    } else if (F.fase === "aportado") {
+      var en = F.entradas[r.pos.id], vale = en && en.nat != null ? aBase(en.nat, en.rate || 1) : null;
+      v = aCent(F.buf); s = sospechaCifra(v, vale, 50000);
+      if (s) s.detalle = "Como aportado pones " + dinero(v, base(), 2) + " y vale hoy " + dinero(vale, base(), 2) + ".";
+    }
+    if (s) s.clave = r.pos.id + "|" + F.fase + "|" + F.buf;
+    return s;
+  }
   function cuentaUds(r) {
     if (F.fase !== "valor" || !F.buf) return "";
     var mon = monDe(r), v = aCent(F.buf), lineas = [];
@@ -495,9 +515,50 @@ function flujoCorte(soloIds) {
       '<button class="btn prim ancho hap-exito" data-f="guardar">' + icono("check", 18) + "Guardar la foto</button>" +
       (F.filas.length ? '<button class="btn ancho" data-f="revisar" style="margin-top:10px">Revisar una a una</button>' : "") + "</div></div>";
   }
+  /* 2.15 · Resumen del mes: el objetivo que más se ha acercado (o, si ninguno, el que va más adelantado). */
+  function metaDelMes(metas) {
+    metas.forEach(function (m) { m.b = progresoObjetivo(S, m.o); m.d = m.b.actual - m.a.actual; });
+    metas.sort(function (a, b) { return (b.d > 0 ? b.d : 0) - (a.d > 0 ? a.d : 0) || b.b.pct - a.b.pct; });
+    return metas[0] || null;
+  }
+  function frasePartes(x) {
+    var total = x.tN.val - x.tA.val;
+    if (total >= 0) {
+      if (x.mercado > 0 && x.mercado > x.tuyo) return "Este mes el mercado ha puesto más que tú.";
+      if (x.mercado < 0) return "Lo que has puesto ha compensado lo que se ha llevado el mercado.";
+      return x.tuyo > 0 ? "La mayor parte la has puesto tú." : "Sin grandes cambios.";
+    }
+    if (x.mercado < 0 && x.mercado <= x.tuyo) return "La bajada viene sobre todo del mercado.";
+    return x.tuyo < 0 ? "La bajada es sobre todo dinero que ha salido." : "La bajada viene de la divisa.";
+  }
+  function resumenMes(x, rr) {
+    var total = x.tN.val - x.tA.val, pct = x.tA.val > 0 ? total / x.tA.val * 100 : null;
+    var filas = [["Tuyo", "tuyo", x.tuyo], ["Mercado", "mercado", x.mercado], ["Divisa", "divisa", x.divisa]].filter(function (f) { return f[1] !== "divisa" || f[2]; });
+    var mayor = Math.max.apply(null, filas.map(function (f) { return Math.abs(f[2]); }).concat([1]));
+    var h = '<div class="rs-tarjeta" style="--i:0"><div class="k">' + (total >= 0 ? "Cuánto has subido" : "Cuánto has bajado") + "</div>" +
+      '<div class="cifra-grande" id="cifraPost" data-de="' + x.tA.val + '" data-a="' + x.tN.val + '">' + cifraPartida(x.tN.val) + "</div>" +
+      '<p><b class="num ' + sgn(total) + '">' + eurS(total) + "</b>" + (pct != null ? ' <span class="num">(' + pctTxt(pct) + ")</span>" : "") + " desde la foto del " + fechaCorta(x.antes.date) + "</p></div>";
+    h += '<div class="rs-tarjeta" style="--i:1"><div class="k">Lo tuyo y el mercado</div>' + filas.map(function (f) {
+      return '<div class="rs-fila"><span><i class="pt-' + f[1] + '"></i>' + f[0] + '</span><span class="rs-pista"><i class="rs-' + f[1] + '" style="width:' + Math.max(f[2] ? 3 : 0, Math.round(Math.abs(f[2]) / mayor * 100)) + '%"></i></span><b class="num ' + sgn(f[2]) + '">' + eurS(f[2]) + "</b></div>";
+    }).join("") + '<p class="rs-frase">' + frasePartes(x) + "</p></div>";
+    var m = F.meta;
+    if (m && m.b.meta) {
+      var a = Math.round(m.a.pct), b = Math.round(m.b.pct), color = colorObj(m.o);
+      h += '<div class="rs-tarjeta" style="--i:2"><div class="k">Tu objetivo</div><div class="rs-meta-t">' + esc((m.o.emoji ? m.o.emoji + " " : "") + tituloVisible(m.o.titulo)) + "</div>" +
+        '<p>' + (m.d > 0 ? '<b class="num pos">' + eur(m.d) + "</b> más cerca" : m.d < 0 ? '<b class="num neg">' + eur(-m.d) + "</b> más lejos que con la foto anterior" : "Igual de cerca que antes") + "</p>" +
+        '<div class="rs-meta" role="img" aria-label="De ' + a + " a " + b + ' por ciento"><i style="--de:' + Math.min(m.a.pct, 100).toFixed(1) + "%;--a:" + Math.min(m.b.pct, 100).toFixed(1) + "%;background:" + color + '"></i></div>' +
+        '<p class="tiny"><span class="num">' + a + " % → " + b + " %</span>" + (m.b.falta > 0 ? " · faltan " + eur(m.b.falta) : " · ¡conseguido!") + "</p></div>";
+    }
+    return cab() + '<div class="fm-cuerpo arriba"><div class="paso fm-post rs">' +
+      '<h2 class="flujo-titulo">Resumen de ' + mesDeFoto(F.fecha) + "</h2>" + h +
+      (rr >= 2 ? '<div class="fm-racha">' + icono("racha", 20) + '<span><b class="num">' + rr + "</b> meses seguidos con tu foto</span></div>" : "") +
+      (x.maximo ? '<p><span class="etiqueta neutra">Máximo histórico</span></p>' : "") +
+      '<button class="btn prim ancho" data-f="seguir" style="margin-top:16px">Seguir</button></div></div>';
+  }
   /* Después de guardar: tres tiempos [M5] */
   function celebracion() {
     var x = F.res, rr = racha(S);
+    if (x.antes && !soloIds) return resumenMes(x, rr);
     return cab() + '<div class="fm-cuerpo"><div class="paso cierre fm-post">' +
       '<div class="fm-hecho">' + icono("check", 30) + "</div>" +
       '<h2 class="flujo-titulo">Foto de ' + mesDeFoto(F.fecha) + " guardada</h2>" +
@@ -691,7 +752,9 @@ function flujoCorte(soloIds) {
       if (!F.corte) calcular();
       var corte = F.corte;
       corte.createdAt = new Date().toISOString();
+      var metas = S.objetivos.filter(function (o) { return o.clase === "dinero" && !o.logrado && !o.pausa && !o.repite; }).map(function (o) { return { o: o, a: progresoObjetivo(S, o) }; });
       sonarMomento("foto"); borrarBorradorFoto(); cambiar(function () { S.cortes.push(corte); }, "Foto guardada"); vibrar("exito");
+      F.meta = metaDelMes(metas);
       F.logros = revisarLogros(S); if (F.logros.length) guardar();
       F.post = "celebra"; return pintarF();
     }
@@ -715,6 +778,8 @@ function flujoCorte(soloIds) {
     if (a === "uds") { F.fase = "unidades"; F.bufValor = F.buf; F.buf = numTexto(r.unidades).replace(/\./g, ""); return pintarF(); }
     if (a === "udsCancelar") { F.fase = "valor"; F.buf = F.bufValor || ""; return pintarF(); }
     if (a !== "sig") return;
+    var raro = sospechaTecleada(r);
+    if (raro && F.okCifra !== raro.clave) return hojaGuardian([raro], function () { F.okCifra = raro.clave; accion("sig"); });
     if (F.fase === "unidades") {
       var u = parseUnidades(F.buf || "0");
       if (u > 0) { r.unidades = u; r.unidadesCambio = 0; r.unidadesAntes = null; F.entradas[r.pos.id] = Object.assign(F.entradas[r.pos.id] || {}, { units: u }); }
@@ -1557,6 +1622,9 @@ function flujoMovimiento(kind, pre) {
     /* Nunca en negativo: si no hay bastante, se pregunta qué hacer. */
     var prob = comprobarSaldo(S, x);
     if (prob) return hojaSaldo(prob, x, guardarlo, !!pre.volver);
+    /* 2.15 · Guardián: después de los avisos que impiden guardar, el que solo pregunta. */
+    var raro = sospechasMovimiento(S, x), clave = JSON.stringify(raro);
+    if (raro.length && M.okCifra !== clave) return hojaGuardian(raro, function () { M.okCifra = clave; apuntar(); });
     guardarlo(x);
   }
   function cambio(e) { if (e.target.name === "cerrarPos") M.cerrar = e.target.checked; }
@@ -1736,6 +1804,7 @@ var ACC = {
   corte: function () { flujoCorte(); },
   copia: function () { guardarCopia(false); }, mudanza: function () { guardarCopia(true); }, recibir: recibirArchivo,
   monedas: function () { hojaMonedas(); }, perfiles: hojaPerfiles, parametros: hojaParametros, tema: hojaTema, fondo: function () { hojaFondo(); },
+  proximoMes: function () { hojaProximoMes(); },
   movimiento: function () { S.settings.reducirMovimiento = !S.settings.reducirMovimiento; guardar(); pintar(); },
   sonidoEntrada: function () { S.settings.sonidoEntrada = S.settings.sonidoEntrada === false; guardar(); pintar(); if (S.settings.sonidoEntrada) sonarMomento("foto"); },
   contraste: function () { S.settings.contraste = !S.settings.contraste; guardar(); pintar(); vibrar("ligero"); },

@@ -140,3 +140,61 @@ ACC_EXTRA.queCambio = function () { hojaCambio(); };
 
 /* Las animaciones se paran con la app en segundo plano. */
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { document.documentElement.classList.toggle("en-pausa", document.hidden); });
+
+/* ---------- 2.15 · Guardián de cifras ---------- */
+function guardianHTML(lista) {
+  return lista.map(function (s) { return '<div class="gd-fila">' + icono("aviso", 20) + "<span><b>" + esc(s.titulo) + "</b>" + (s.detalle ? "<small>" + esc(s.detalle) + "</small>" : "") + "</span></div>"; }).join("");
+}
+/* En los pasos a pantalla completa: una hoja por encima. «Corregir» vuelve a la cifra sin perder nada. */
+function hojaGuardian(lista, seguir) {
+  vibrar("ligero");
+  abrirHoja("¿Seguro?", '<div class="guardian" role="alert">' + guardianHTML(lista) + "</div>" +
+    '<div class="botonera"><button type="button" class="btn prim" data-h="__cerrar">Corregir</button><button type="button" class="btn" data-h="si">Sí, es correcto</button></div>', {
+    alAccion: function (a) { if (a === "si") { cerrarHoja(); seguir(); } }
+  });
+}
+/* En las hojas con formulario: el aviso aparece sobre el botón y todo lo escrito sigue ahí. Devuelve true si hay que esperar. */
+function frenarEnHoja(form, lista) {
+  var vieja = form.querySelector(".guardian"), boton = form.querySelector('[type="submit"]');
+  if (!lista.length) { if (vieja) vieja.remove(); return false; }
+  var clave = JSON.stringify(lista);
+  if (form.dataset.okCifra === clave) return Date.now() - Number(form.dataset.okDesde || 0) < 600; /* un doble toque no confirma */
+  form.dataset.okCifra = clave; form.dataset.okDesde = Date.now();
+  if (vieja) vieja.remove();
+  var caja = document.createElement("div"); caja.className = "guardian"; caja.setAttribute("role", "alert");
+  caja.innerHTML = guardianHTML(lista) + '<p class="tiny">Corrígelo arriba, o pulsa otra vez para guardarlo así.</p>';
+  var bot = form.querySelector(".botonera"); bot.parentNode.insertBefore(caja, bot);
+  if (boton) boton.textContent = "Sí, guardar así";
+  vibrar("ligero");
+  if (caja.scrollIntoView) caja.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+/* ---------- 2.15 · Tu próximo mes ---------- */
+function filaAgenda(e, attr) {
+  var d = fechaDe(e.fecha);
+  return '<button type="button" class="pm-fila pm-' + e.tipo + '" ' + attr + '="' + esc(e.accion) + '"><span class="pm-dia"><b class="num">' + d.getDate() + "</b><small>" + MESES_C[d.getMonth()] + '</small></span><span class="pm-punto"></span><span class="pm-txt"><strong>' + esc(tituloVisible(e.titulo)) + "</strong><small>" + esc(e.sub) + '</small></span><span class="pm-imp num">' + (e.importe ? eur(e.importe) : "") + "</span></button>";
+}
+function bloqueProximoMes() {
+  var l = agendaMes(S); if (!l.length) return "";
+  return bloque("Tu próximo mes", '<div class="panel pm">' + l.slice(0, 3).map(function (e) { return filaAgenda(e, "data-a"); }).join("") + "</div>",
+    '<button type="button" class="textlink" data-a="proximoMes">Ver el mes</button>');
+}
+function hojaProximoMes() {
+  var l = agendaMes(S), mete = l.reduce(function (a, e) { return a + (e.tipo === "aportacion" ? e.importe : 0); }, 0);
+  var nuevas = l.filter(function (e) { return !e.enCalendario; }).length;
+  abrirHoja("Tu próximo mes", (l.length ? '<p class="flujo-sub" style="margin-top:0">' + (mete ? "Vas a meter <b class=\"num\">" + eur(mete) + "</b> en aportaciones." : "Los próximos 31 días.") + "</p>" +
+    '<div class="pm pm-linea">' + l.map(function (e) { return filaAgenda(e, "data-h"); }).join("") + "</div>" : '<p class="quiet">No hay fechas a la vista.</p>') +
+    (nuevas ? '<button type="button" class="btn prim ancho" data-h="calendario" style="margin-top:14px">' + icono("reloj", 18) + "Añadir al calendario</button>" +
+      '<p class="tiny">Crea un archivo con ' + (nuevas === 1 ? "esta fecha" : "estas " + nuevas + " fechas") + " para el calendario de tu móvil. Si cambias algo aquí, el calendario no se entera: vuelve a añadirlo.</p>" : ""), {
+    alAccion: function (a) {
+      if (a === "calendario") {
+        var sello = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+        var archivo = new File([icsAgenda(S, agendaMes(S), sello)], "M1M0NEY proximo mes.ics", { type: "text/calendar" });
+        compartirODescargar(archivo.name, archivo, function () { avisar("Ábrelo para añadirlo a tu calendario"); });
+        return;
+      }
+      irTarea(a);
+    }
+  });
+}

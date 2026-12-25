@@ -1774,3 +1774,69 @@ html[data-movimiento="reducido"] .campo-rueda .rc-planta { animation: none; }
 [data-movimiento="reducido"] .cas-fila, [data-movimiento="reducido"] .od > span { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cas-fila, .od > span { animation: none; } .cp-fila { transition: none; } }
 .od, .od i { text-shadow: none; }
+
+/* 2.15 · Guardián de cifras */
+.guardian { border: 1px solid var(--aviso); border-radius: 16px; padding: 4px 14px; margin: 0 0 14px; background: var(--sup-1); animation: cp-entra .32s var(--suave) both; }
+.gd-fila { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; text-align: left; }
+.gd-fila + .gd-fila { border-top: 1px solid var(--filete); }
+.gd-fila > .ic { color: var(--aviso); flex: none; margin-top: 2px; }
+.gd-fila span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gd-fila small { color: var(--tinta-2); font-size: .875rem; line-height: 1.35; }
+.guardian > .tiny { margin: 0 0 10px; }
+@keyframes cp-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* 2.15 · Resumen del mes: tres tarjetas, una detrás de otra */
+.fm-post.rs { width: 100%; }
+.rs-tarjeta { text-align: left; padding: 14px 16px; border-radius: 20px; background: var(--sup-1); border: 1px solid var(--filete); margin-top: 12px; animation: cp-entra .42s var(--suave) both; animation-delay: calc(var(--i) * .45s); }
+.rs-tarjeta p { margin: 6px 0 0; }
+.fm-post .rs-tarjeta .cifra-grande { font-size: 38px; line-height: 44px; margin-top: 4px; }
+.rs-fila { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 10px; font-size: .9375rem; }
+.rs-fila > span:first-child { display: flex; align-items: center; gap: 6px; }
+.rs-pista { height: 8px; border-radius: 4px; background: var(--sup-2); overflow: hidden; }
+.rs-pista i { display: block; height: 100%; border-radius: 4px; transform-origin: left; animation: rs-crece .7s var(--suave) both; animation-delay: .7s; }
+.rs-tuyo { background: var(--tuyo); } .rs-mercado { background: var(--mercado); } .rs-divisa { background: var(--divisa); }
+.rs-fila b { font: 500 .9375rem var(--f-cifra, var(--font-mono)); }
+.rs-tarjeta .rs-frase { color: var(--tinta-2); margin-top: 10px; }
+.rs-meta-t { font-weight: 600; margin-top: 6px; }
+.rs-meta { height: 10px; border-radius: 5px; background: var(--sup-2); overflow: hidden; margin-top: 10px; }
+.rs-meta i { display: block; height: 100%; border-radius: 5px; width: var(--a); animation: rs-meta .9s var(--suave) both; animation-delay: 1.2s; }
+@keyframes rs-crece { from { transform: scaleX(0); } }
+@keyframes rs-meta { from { width: var(--de); } to { width: var(--a); } }
+@media (prefers-reduced-motion: reduce) { .rs-tarjeta, .rs-pista i, .rs-meta i, .guardian { animation: none; } }
+[data-movimiento="reducido"] .rs-tarjeta, [data-movimiento="reducido"] .rs-pista i, [data-movimiento="reducido"] .rs-meta i, [data-movimiento="reducido"] .guardian { animation: none !important; }
+
+/* 2.15 · Tu próximo mes */
+.panel.pm { padding: 4px 12px; }
+.pm-fila { display: grid; grid-template-columns: 34px 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 6px 0; background: none; border: 0; text-align: left; color: var(--tinta-1); position: relative; }
+.pm-dia { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.pm-dia b { font: 600 1.0625rem var(--f-cifra, var(--font-mono)); } .pm-dia small { color: var(--tinta-2); font-size: .6875rem; text-transform: uppercase; letter-spacing: .08em; }
+.pm-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--tuyo); position: relative; z-index: 1; }
+.pm-cargo .pm-punto { background: var(--aviso); border-radius: 2px; } .pm-foto .pm-punto { background: var(--acento); } .pm-meta .pm-punto { background: var(--mercado); border-radius: 2px; transform: rotate(45deg); }
+.pm-txt { display: flex; flex-direction: column; min-width: 0; } .pm-txt strong { font-weight: 600; font-size: .9375rem; } .pm-txt small { color: var(--tinta-2); font-size: .8125rem; }
+.pm-imp { font-size: .875rem; white-space: nowrap; }
+.pm-linea .pm-fila + .pm-fila::before { content: ""; position: absolute; left: 48.5px; top: -50%; height: 100%; width: 1px; background: var(--filete-2); }
+
+/* 2.16 · Probar sin tocar */
+.fut-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.fut { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 10px; min-height: 108px; border-radius: 18px; background: var(--sup-1); border: 1px solid var(--filete); color: var(--tinta-1); box-shadow: var(--brillo); }
+.fut .ic { color: var(--acento); margin-bottom: 2px; }
+.fut strong { font-size: .9375rem; line-height: 1.2; } .fut small { color: var(--tinta-2); font-size: .75rem; line-height: 1.3; }
+.ysi-et { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 16px; } .ysi-et b { font-size: 1.25rem; }
+#hoja input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--acento); margin: 2px 0 6px; }
+.ysi-res { margin-top: 8px; }
+.ysi-res .yr, .renta-v .yr { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--filete); font-size: .9375rem; }
+.yr > span { color: var(--tinta-2); } .yr b { font-weight: 500; text-align: right; white-space: nowrap; }
+.yr.fuerte > span { color: var(--tinta-1); font-weight: 600; } .yr.fuerte b { font-size: 1.1875rem; font-weight: 700; }
+.ysi-barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 14px 0 4px; background: var(--sup-2); }
+.ysi-barra i { display: block; height: 100%; transition: width var(--t-medio, .25s) var(--suave); }
+.ysi-barra .parado { background: var(--divisa); } .ysi-barra .inv { background: var(--tuyo); }
+.ysi-barra .pierde { background: repeating-linear-gradient(135deg, var(--negativo) 0 3px, transparent 3px 6px); }
+.maq-cifra { font-size: 40px; line-height: 46px; margin: 4px 0 6px; }
+.maq-graf path { fill: none; stroke-width: 2.2; } .maq-graf .media { stroke: var(--acento); stroke-width: 3; } .maq-graf .optimista { stroke: var(--positivo); stroke-dasharray: 5 4; } .maq-graf .prudente { stroke: var(--divisa); stroke-dasharray: 2 4; }
+.maq-esc > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: .9375rem; }
+.maq-esc span { display: flex; align-items: center; gap: 8px; } .maq-esc i { width: 14px; height: 3px; border-radius: 2px; background: var(--acento); } .maq-esc .optimista i { background: var(--positivo); } .maq-esc .prudente i { background: var(--divisa); }
+.maq-puesto { margin: 6px 0 8px; color: var(--tinta-2); font-size: .875rem; }
+.vida-num { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 6px 0 0; } .vida-num b { font-size: 84px; line-height: 92px; font-weight: 700; } .vida-num span { font-size: 1.25rem; color: var(--tinta-2); }
+.vida-frase { text-align: center; margin: 4px 8px 14px; }
+.renta-t { margin: 16px 0 8px; font-size: .8125rem; text-transform: uppercase; letter-spacing: .12em; color: var(--tinta-2); }
+.renta-v { margin-bottom: 10px; } table.renta { width: 100%; }

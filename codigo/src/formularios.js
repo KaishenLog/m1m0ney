@@ -780,6 +780,7 @@ function hojaMovimiento(kind, m, pre) {
       /* Nunca en negativo (también al editar: sin contar el propio movimiento). */
       var prob = comprobarSaldo(S, x, m && m.id);
       if (prob) return hojaSaldo(prob, x, guardarlo);
+      if (frenarEnHoja(form, sospechasMovimiento(S, m ? Object.assign({}, x, { id: m.id }) : x))) return; /* 2.15 · Guardián */
       guardarlo(x);
     }
   });
@@ -905,6 +906,7 @@ function hojaIngreso(i, borrador, despues) {
       var x = Object.assign(d, { sourceId: f.sourceId || null, net: aBase(nat, rate), natNet: mon !== base() ? nat : null, currency: mon, date: f.date || hoyISO(),
         gross: f.gross ? Math.max(0, aBase(aCent(f.gross), rate)) : null, ret: f.ret ? parseNum(f.ret) : null, note: (f.note || "").trim() });
       if (ah && f.posId) x.posId = f.posId; else delete x.posId;
+      if (frenarEnHoja(form, sospechasIngreso(S, x))) return;
       if (nuevo) { x.id = uid("i"); S.ingresos.push(x); } else S.ingresos[S.ingresos.findIndex(function (y) { return y.id === i.id; })] = x;
       guardar(); pintar();
       if (!nuevo || ah || despues) { cerrarHoja(); avisar(ah ? "Apuntado · cuenta en tu declaración de " + x.date.slice(0, 4) : nuevo ? "Ingreso apuntado" : "Guardado"); if (despues) despues(x); return; }
