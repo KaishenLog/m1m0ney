@@ -441,6 +441,8 @@ function hojaVerPos(id) {
     esc([t && t.nombre, prov && prov.nombre, p.currency !== base() ? p.currency : null].filter(Boolean).join(" · ")) + "</div>" +
     (e ? (esParado(S, p) ? '<div class="cifra" style="font-size:26px;font-weight:600">' + eur(e.val) + "</div>" : "") + (p.currency !== base() && e.nat != null ? '<div class="tiny num">' + dinero(e.nat, p.currency, 2) + " · cambio " + numTexto(e.rate) + "</div>" : "") : '<div class="quiet">Sin valor todavía</div>') + cabUds() + "</div>" +
     '<button type="button" class="icobtn ficha-mas" data-h="mas" aria-label="Más opciones">' + icono("puntos", 18) + "</button></div>";
+  var gana = e ? e.val - e.inv : 0;
+  if (e && e.val > 0 && !esParado(S, p)) cuerpo = '<div class="ficha-pieza">' + arena("pieza", { partes: gana >= 0 ? [[19, e.val - gana], [18, gana]] : [[19, e.val], [17, -gana]] }, { k: "pieza", principal: true, clase: "ar-pieza" }) + '<div><span><i style="background:' + ARENA_CSS[19] + '"></i>Aportado <b class="num">' + eur(e.inv) + '</b></span><span><i style="background:' + ARENA_CSS[gana < 0 ? 17 : 18] + '"></i>' + (gana < 0 ? "Has perdido" : "Ha ganado") + ' <b class="num">' + eur(Math.abs(gana)) + "</b></span></div></div>" + cuerpo;
   cuerpo = (e ? comoVaHTML(p.id) : "") + cuerpo; /* 2.18 · lo primero, «¿cómo va?» */
   cuerpo += bloqueCuenta();
   if (p.practica) cuerpo += '<div class="nota">' + '<span class="etiqueta practica">práctica</span> No cuenta en tu patrimonio, ni en Hacienda, ni en el reparto. Solo se sigue aquí. Úsala como referencia en Comparar.</div>';
@@ -495,7 +497,7 @@ function hojaVerPos(id) {
           alAccion: function (a2) {
             if (a2 === "__volver") return hojaVerPos(p.id);
             if (a2 === "editar") return hojaPosicion(p);
-            if (a2 === "deshacerUlt" && ultimo) { cerrarHoja(); cambiar(function () { aplicarMovObjetivo(S, ultimo, -1); S.movimientos = S.movimientos.filter(function (m) { return m.id !== ultimo.id; }); }, "Movimiento deshecho: " + MOV[ultimo.kind].corto.toLowerCase()); }
+            if (a2 === "deshacerUlt" && ultimo) { cerrarHoja(); arenaDe("deshacer"); cambiar(function () { aplicarMovObjetivo(S, ultimo, -1); S.movimientos = S.movimientos.filter(function (m) { return m.id !== ultimo.id; }); }, "Movimiento deshecho: " + MOV[ultimo.kind].corto.toLowerCase()); }
           }
         });
       }

@@ -1337,8 +1337,13 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["patrimonio", "La arena", "Miles de granos dibujan tu dinero, con el color de cada familia. La misma arena cambia de forma al pasar de una pantalla a otra. Se calma sola y se para a los 20 segundos."],
-    ["mas", "Dime, en el «+»", "Escribe o dicta «Metí 200 en MSCI ayer» y te lo dejo relleno para que lo repases. También contesta preguntas y guarda ideas. Todo dentro del móvil. La rueda de siempre sigue tirando hacia abajo."],
+  var n = [["puntos", "La mesa", "En Patrimonio › Resumen, «Desmontar en piezas» o separar dos dedos sobre el anillo. Junta, corta, quita o amplía tus piezas, míralas por Hacienda, moneda o sitio y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],
+    ["entro", "Repartir, Sacar y Futuro", "Echa tu nómina en cada destino y apúntalo todo de una vez. Tira de una pieza y mira cuánto te llega. Dibuja la línea que quieres y te digo cuánto poner al mes."],
+    ["mas", "Arrastra desde el «+»", "Sin soltar, ve a Foto, Entró, Salió o Moví; te enseño los dos apuntes que más repites y quedan rellenos. Sustituye a la rueda que salía tirando hacia abajo."],
+    ["grafica", "Gráficos de arena y línea", "La arena azul es lo que has puesto y la violeta, lo del mercado. Encima, una línea sólida que se lee bien. En «Tu camino», el peor tramo va marcado."],
+    ["fotoMes", "La foto corta", "Si solo faltan tres cifras o menos, salen todas en una pantalla."],
+    ["patrimonio", "La arena", "Miles de granos dibujan tu dinero, con el color de cada familia. La misma arena cambia de forma al pasar de una pantalla a otra. Se calma sola y se para a los 20 segundos."],
+    ["mas", "Dime, en el «+»", "Escribe o dicta «Metí 200 en MSCI ayer» y te lo dejo relleno para que lo repases. También contesta preguntas y guarda ideas. Todo dentro del móvil."],
     ["check", "Ponme al día", "Lo que te espera, una cosa por pantalla. El collar del «+» tiene un tramo por cada una y se cierra en verde cuando no queda nada."],
     ["objetivos", "Objetivos, en cuatro tarjetas", "Con dinero (un tarro que se llena), De vida (paso a paso, con un botón «Hecho»), Tu cielo y Tablero."],
     ["imagine", "Imagine, en cuatro tarjetas", "La balanza de «¿Y si…?», la máquina del tiempo, tus meses de vida y tus ideas."],

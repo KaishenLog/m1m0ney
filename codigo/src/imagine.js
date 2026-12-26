@@ -123,7 +123,7 @@ function hojaIdea(id, foco) {
       if (a === "foto+") return elegirFotos(function (ids) { guardarCampos(form); d.fotos = ids.concat(d.fotos || []).slice(0, 6); guardar(); pintar(); hojaIdea(id); });
       if (a.indexOf("fotox:") === 0) { guardarCampos(form); d.fotos = d.fotos.filter(function (f) { return f !== a.slice(6); }); guardar(); pintar(); return hojaIdea(id); }
       if (a.indexOf("fotoLugar:") === 0) { guardarCampos(form); d.fotos = ["lugar:" + a.slice(10) + "-" + FRANJA_FOTO[franja().id]].concat((d.fotos || []).filter(function (f) { return f.indexOf("lugar:") !== 0; })); guardar(); pintar(); return hojaIdea(id); }
-      if (a === "archivar") { guardarCampos(form); cerrarHoja(); return cambiar(function () { d.archivada = !d.archivada; }, d.archivada ? "Idea recuperada" : "Idea archivada"); }
+      if (a === "archivar") { guardarCampos(form); cerrarHoja(); if (!d.archivada) arenaDe("archivar"); return cambiar(function () { d.archivada = !d.archivada; }, d.archivada ? "Idea recuperada" : "Idea archivada"); }
       if (a === "borrar") { cerrarHoja(); return cambiar(function () { S.ideas = S.ideas.filter(function (x) { return x.id !== id; }); }, "Idea borrada"); }
       if (a === "verObj") { cerrarHoja(); ui.tab = "objetivos"; pintar(true); return setTimeout(function () { hojaDetalleObjetivo(d.objetivoId); }, 280); }
       if (a === "convertir") { guardarCampos(form); guardar(); return convertirIdea(d); }
@@ -206,7 +206,7 @@ Object.assign(ACC_EXTRA, {
   olvido: function (x) {
     var p = x.split(":"), d = porId(S.ideas, p[1]); if (!d) return;
     if (p[0] === "viva") cambiar(function () { d.tocada = hoyISO(); }, "Sigue viva");
-    if (p[0] === "archivar") cambiar(function () { d.archivada = true; }, "Idea archivada");
+    if (p[0] === "archivar") arenaDe("archivar"), cambiar(function () { d.archivada = true; }, "Idea archivada");
     if (p[0] === "objetivo") convertirIdea(d);
   }
 });

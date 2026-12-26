@@ -4,7 +4,7 @@ Servir /home/claude/site en :8765."""
 import asyncio, json, os
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.22.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.23.0"
 FECHA = os.environ.get("FECHA", "2026-12-08T10:00:00")
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:220] if det != "" else ""))
@@ -102,7 +102,7 @@ async def main():
         await J("document.querySelector('[data-a=\"calcMis:inv\"]').click()"); await pg.wait_for_timeout(400)
         r = await J("[ui.calc.capital, (()=>{const uc=estadoAlDia(S);return centTexto(filasVisibles(S,uc).filter(r=>!esParado(S,r.pos)).reduce((a,r)=>a+r.val,0)).replace(/,00$/,'')})()]")
         ok("16 · «Mis inversiones» pone tu capital invertido real como capital inicial", r[0] == r[1], r)
-        r = await J("[document.querySelectorAll('.calc-puesto').length, document.querySelectorAll('.calc-tabla tr').length-1]")
+        r = await J("[(_arenas[document.querySelector('.calc-arena .arena').dataset.ar]||{d:{c:[]}}).d.c.length, document.querySelectorAll('.calc-tabla tr').length-1]")
         ok("17 · gráfico año a año y tabla con 20 años", r[0] == 20 and r[1] == 20, r)
         # Rendimiento y Hacienda
         await J("document.querySelector('[data-a=\"lab:rendimiento\"]').click()"); await pg.wait_for_timeout(400)

@@ -46,11 +46,15 @@ function hojaSale() {
   var filas = filasSale(d), tope = Math.max(d.val, 1), antes = vistoAntes("saleCifra"), firma = d.val + "|" + d.neto + "|" + d.hacienda + "|" + d.comision;
   var nuevo = esNuevo("sale", firma), previo = antes && antes.o === S.createdAt ? antes.v : null;
   anotarVisto("saleCifra", { o: S.createdAt, v: d.neto });
-  var visita = typeof _cp !== "undefined" && _cp && _cp.base && _cp.base.val != null ? d.val - _cp.base.val : 0;
+  var base0 = typeof _cp !== "undefined" && _cp && _cp.base && _cp.base.val != null ? cambiosDesde(S, _cp.base) : null, visita = base0 ? d.val - base0.antes : 0;
+  /* C10 · Cuánto ha cambiado cada línea desde tu última visita */
+  var cambioLinea = function (f) { if (!base0) return 0; if (f.id === "vale") return visita; if (f.id === "tuyo") return base0.netoAhora - base0.netoAntes; return f.clase === "sl-hac" && d.reglas.length === 1 ? -(base0.hacAhora - base0.hacAntes) : 0; };
+  if (Math.abs(base0 ? base0.netoAhora - d.neto : 0) > 200) base0 = base0 && Object.assign({}, base0, { netoAntes: base0.netoAhora });
   var cuerpo = '<p class="sl-cab">Si hoy lo vendieras todo, serían tuyos</p><div class="cifra-grande sl-total" id="slTotal">' + cifraPartida(d.neto) + "</div>" +
+    arena("separa", { partes: [[16, d.neto], [17, d.hacienda || 0], [15, d.comision || 0]] }, { k: "sale", principal: true, clase: "ar-separa" }) +
     '<div class="sl-filas' + (nuevo ? " sl-nuevo" : "") + '">' + filas.map(function (f, k) {
       var izq = Math.max(0, f.de) / tope * 100, ancho = Math.max(0.8, (f.a - f.de) / tope * 100);
-      var etiqueta = f.id === "vale" && visita ? '<span class="sl-tag ' + sgn(visita) + '">' + eurS(visita, 2) + " desde tu última visita</span>" : "";
+      var cl = cambioLinea(f), etiqueta = cl ? '<span class="sl-tag ' + sgn(cl) + '">' + eurS(cl, 2) + " desde tu última visita</span>" : "";
       return '<button type="button" class="sl-fila ' + f.clase + '" style="--k:' + k + '" data-h="sl:' + f.id + '" aria-expanded="false">' +
         '<span class="sl-txt"><span>' + esc(f.nombre) + '</span><b class="num">' + (f.id === "vale" || f.id === "tuyo" ? eur(f.cent, 2) : "−" + eur(-f.cent, 2)) + "</b></span>" + etiqueta +
         '<span class="sl-pista"><i style="left:' + Math.min(izq, 99.2).toFixed(2) + "%;width:" + Math.min(ancho, 100 - Math.min(izq, 99.2)).toFixed(2) + '%"></i></span>' +
@@ -102,15 +106,24 @@ function dibujoCamino(d, ver) {
   var camino = function (campo) { return s.map(function (p, i) { return (i ? "L" : "M") + X(Date.parse(p.d)).toFixed(1) + " " + Y(p[campo]).toFixed(1); }).join(""); };
   var svg = "";
   if (verMeta) svg += '<line class="cm-meta" x1="0" x2="' + CM_W + '" y1="' + Y(meta.valor).toFixed(1) + '" y2="' + Y(meta.valor).toFixed(1) + '"/>';
-  if (ver.puesto !== false) svg += '<path class="cm-puesto" d="' + camino("puesto") + "L" + X(fin).toFixed(1) + " " + CM_H + "L" + X(ini).toFixed(1) + " " + CM_H + 'Z"/>';
-  svg += '<path class="cm-vale cm-traza" pathLength="1" d="' + camino("val") + '"/>';
+  if (ver.puesto !== false) svg += '<path class="cm-puesto lin-puso" d="' + camino("puesto") + '"/>';
+  var P = s.map(function (p) { return [X(Date.parse(p.d)), Y(p.val), Y(ver.puesto === false ? min : p.puesto)]; });
+  svg += trazoSolido(P, ver.nueva || 0, "cm-vale");
+  /* C8 · El peor tramo, marcado sobre la propia línea */
+  if (ver.peor) { var a1 = P[ver.peor.i - 1], b1 = P[ver.peor.i], medio = (a1[0] + b1[0]) / 2, izq = medio > CM_W * .62; svg += '<path class="cm-peor" d="M' + a1[0].toFixed(1) + " " + a1[1].toFixed(1) + "L" + b1[0].toFixed(1) + " " + b1[1].toFixed(1) + '"/><text class="cm-peor-t" x="' + (medio + (izq ? -7 : 7)).toFixed(1) + '" y="' + Math.max(12, Math.min(a1[1], b1[1]) - 32).toFixed(1) + '" text-anchor="' + (izq ? "end" : "start") + '">peor tramo</text>'; }
   if (ver.neto !== false) svg += '<path class="cm-neto cm-traza" pathLength="1" d="' + camino("neto") + '"/>';
   if (verMeta && meta.llegada && finProy > fin) {
     var ult = s[s.length - 1].val, total = Date.parse(meta.llegada.fecha) - fin, frac = total > 0 ? (finProy - fin) / total : 1;
     svg += '<path class="cm-proy" d="M' + X(fin).toFixed(1) + " " + Y(ult).toFixed(1) + "L" + X(finProy).toFixed(1) + " " + Y(ult + (meta.valor - ult) * frac).toFixed(1) + '"/>';
   }
   svg += '<g class="cm-cursor"><line x1="0" x2="0" y1="0" y2="' + CM_H + '"/><circle r="5" cx="0" cy="0"/></g>';
-  return { svg: svg, puntos: s.map(function (p) { return { x: X(Date.parse(p.d)), y: Y(p.val) }; }), finProy: finProy };
+  return { svg: svg, arena: { p: P.map(function (q) { return [q[0] / CM_W, q[1] / CM_H, ver.puesto === false ? q[1] / CM_H : q[2] / CM_H]; }), vibra: 1 }, puntos: s.map(function (p) { return { x: X(Date.parse(p.d)), y: Y(p.val) }; }), finProy: finProy };
+}
+/* C9 · Qué hay de nuevo desde la última foto */
+function fraseLoNuevo() {
+  var cs = cortesOrdenados(S), uc = estadoAlDia(S), a = uc && uc.provisional ? cs[cs.length - 1] : cs[cs.length - 2], b = uc && uc.provisional ? uc : cs[cs.length - 1]; if (!a || !b || a === b) return "";
+  var c = cambioEntre(S, a, b); if (!c.total && !c.tuyo) return "";
+  return '<p class="cm-nuevo"><b>Lo nuevo:</b> <span class="num ' + sgn(c.total) + '">' + eurS(c.total) + "</span> desde la foto de " + MESES[fechaDe(a.date).getMonth()] + (c.tuyo && c.mercado ? ": " + eurS(c.tuyo) + " tuyos y " + eurS(c.mercado) + " del mercado" : c.mercado ? ", todo del mercado" : ", todo tuyo") + ".</p>";
 }
 function fraseCamino(d) {
   var s = d.serie, a = s[0], b = s[s.length - 1], cambio = b.val - a.val, puesto = b.puesto - a.puesto, merc = cambio - puesto;
@@ -127,10 +140,10 @@ function hojaCamino() {
   var pie = "";
   if (d.meta) pie = d.meta.llegada ? "Meta «" + d.meta.titulo + "»: a tu ritmo (" + eur(d.meta.media) + " al mes, sin contar mercado) llegas en " + mesAnio(d.meta.llegada.fecha) + "." : "Meta «" + d.meta.titulo + "»: con lo que has puesto estos meses no puedo calcular cuándo llegas.";
   var chip = function (k, t) { return '<button type="button" class="chip cm-chip cm-chip-' + k + (ui.cm[k] === false ? "" : " on") + '" data-h="cm:' + k + '" aria-pressed="' + (ui.cm[k] !== false) + '">' + t + "</button>"; };
-  var cuerpo = '<p class="conclusion">' + esc(fraseCamino(d)) + "</p>" +
+  var cuerpo = '<p class="conclusion">' + esc(fraseCamino(d)) + "</p>" + (nuevo ? fraseLoNuevo() : "") +
     '<div class="cm-cab"><b class="num" id="cmVale"></b><span id="cmMes"></span></div>' +
     '<div class="cm-tres"><div><span class="k">Aportado</span><b class="num" id="cmPuesto"></b></div><div><span class="k">Del mercado</span><b class="num" id="cmMerc"></b></div><div><span class="k">Tuyo tras Hacienda</span><b class="num" id="cmNeto"></b></div></div>' +
-    '<svg id="cmSvg" viewBox="0 0 ' + CM_W + " " + CM_H + '" width="100%" role="img" aria-label="Tu patrimonio desde ' + esc(mesAnio(s[0].d)) + ". Desliza el dedo para leer cada foto.\"></svg>" +
+    '<div class="cm-graf"><div id="cmArena"></div><svg id="cmSvg" viewBox="0 0 ' + CM_W + " " + CM_H + '" width="100%" role="img" aria-label="Tu patrimonio desde ' + esc(mesAnio(s[0].d)) + ". Desliza el dedo para leer cada foto.\"></svg></div>" +
     '<div class="cm-ejes"><span>' + mesAnio(s[0].d) + '</span><span id="cmFin"></span></div>' +
     '<div class="chips cm-chips">' + chip("puesto", "Aportado") + chip("neto", "Tuyo") + (d.meta ? chip("meta", "Meta") : "") + '<button type="button" class="textlink cm-otra" data-h="cm:otra">↻ Ver otra vez</button></div>' +
     (peor ? '<p class="tiny">El peor tramo fue hasta ' + mesAnio(s[peor.i].d) + ": el mercado te quitó " + eur(-peor.cent) + ".</p>" : "") +
@@ -142,8 +155,8 @@ function hojaCamino() {
     $("#cmNeto").textContent = eur(p.neto);
     var c = $("#cmSvg").querySelector(".cm-cursor"); c.setAttribute("transform", "translate(" + dib.puntos[i].x.toFixed(1) + ",0)"); c.querySelector("circle").setAttribute("cy", dib.puntos[i].y.toFixed(1));
   };
-  var pintarG = function (animar) {
-    dib = dibujoCamino(d, ui.cm); var svg = $("#cmSvg"); svg.innerHTML = dib.svg;
+  var pintarG = function (animar, nueva) {
+    dib = dibujoCamino(d, { puesto: ui.cm.puesto, neto: ui.cm.neto, meta: ui.cm.meta, nueva: nueva, peor: peor }); $("#cmArena").innerHTML = arena("capas", dib.arena, { k: "camino", principal: true, clase: "ar-todo" }); ARENA.pintar(); var svg = $("#cmSvg"); svg.innerHTML = dib.svg;
     svg.classList.toggle("cm-anima", !!animar);
     $("#cmFin").textContent = dib.finProy > Date.parse(s[ult].d) ? mesAnio(hoyISO(new Date(dib.finProy))) : "hoy";
     leer(ult);
@@ -152,19 +165,19 @@ function hojaCamino() {
     alAccion: function (a) {
       if (a.indexOf("cm:") !== 0) return;
       var k = a.slice(3);
-      if (k === "otra") return pintarG(!quieto());
+      if (k === "otra") return pintarG(!quieto(), quieto() ? 0 : 1);
       ui.cm[k] = ui.cm[k] === false;
       var b = $("#hoja").querySelector(".cm-chip-" + k); b.classList.toggle("on", ui.cm[k] !== false); b.setAttribute("aria-pressed", String(ui.cm[k] !== false));
       pintarG(false);
     }
   });
-  pintarG(nuevo);
+  pintarG(nuevo, lineaNueva("camino", s.map(function (p) { return { d: p.d, v: p.val }; })));
   var svg = $("#cmSvg");
   var mover = function (e) {
     var r = svg.getBoundingClientRect(); if (!r.width) return;
     var x = (e.clientX - r.left) / r.width * CM_W, i = 0;
-    dib.puntos.forEach(function (p, k) { if (Math.abs(p.x - x) < Math.abs(dib.puntos[i].x - x)) i = k; });
-    leer(i);
+    var antes = i; dib.puntos.forEach(function (p, k) { if (Math.abs(p.x - x) < Math.abs(dib.puntos[i].x - x)) i = k; });
+    ARENA.pulso(.12); leer(i);
   };
   svg.addEventListener("pointerdown", mover); svg.addEventListener("pointermove", function (e) { if (e.pointerType !== "mouse" || e.buttons) mover(e); });
 }

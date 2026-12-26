@@ -239,16 +239,12 @@ function calcResultado() {
 function calcGrafico(s, p) {
   var a = s.anios.filter(function (x) { return x.m > 0; }); if (!a.length) return "";
   var W = 340, H = 180, L = 46, R = 8, T = 10, B = 22, max = Math.max.apply(null, a.map(function (x) { return x.total; })) || 1;
-  var n = a.length, bw = Math.max(2, (W - L - R) / n * 0.72), x = function (i) { return L + (i + 0.5) / n * (W - L - R); }, y = function (v) { return T + (1 - v / max) * (H - T - B); };
-  var barras = a.map(function (d, i) {
-    var yp = y(d.puesto), yt = y(d.total);
-    return '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + yp.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, H - B - yp).toFixed(1) + '" class="calc-puesto"/>' +
-      (d.total > d.puesto ? '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, yp - yt).toFixed(1) + '" class="calc-int"/>' : "");
-  }).join("");
+  var n = a.length, x = function (i) { return L + (i + 0.5) / n * (W - L - R); }, y = function (v) { return T + (1 - v / max) * (H - T - B); };
   var real = p.infl > 0 ? '<path d="' + a.map(function (d, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(d.real).toFixed(1); }).join("") + '" class="calc-real"/>' : "";
   var ejes = [0, max / 2, max].map(function (v) { return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="lab-rej"/><text x="' + (L - 4) + '" y="' + (y(v) + 3).toFixed(1) + '" text-anchor="end" class="lab-eje">' + calcCorto(v) + "</text>"; }).join("") +
     '<text x="' + x(0).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="lab-eje">1</text><text x="' + x(n - 1).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="lab-eje">' + Math.ceil(a[n - 1].m / 12) + "</text>";
-  return bloque("Año a año", '<div class="panel pad"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Lo que pones y los intereses, año a año">' + ejes + barras + real + "</svg>" +
+  var gr = '<div class="calc-arena" style="left:' + (L / W * 100).toFixed(2) + "%;right:" + (R / W * 100).toFixed(2) + "%;top:" + (T / H * 100).toFixed(2) + "%;bottom:" + (B / H * 100).toFixed(2) + '%">' + arena("columnas", { priv: false, justo: 1, g: .38, c: a.map(function (x) { return [[14, Math.min(x.puesto, x.total) / max], [18, Math.max(0, x.total - x.puesto) / max]]; }) }, { k: "calc", principal: true, clase: "ar-todo" }) + "</div>";
+  return bloque("Año a año", '<div class="panel pad"><div class="calc-graf">' + gr + '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Lo que pones y los intereses, año a año">' + ejes + real + "</svg></div>" +
     '<div class="lab-ley"><span><i class="lab-punto calc-puesto-ley"></i>Lo que pones</span><span><i class="lab-punto calc-int-ley"></i>Intereses</span>' + (p.infl > 0 ? '<span><i class="lab-linea"></i>Total en euros de hoy</span>' : "") + "</div></div>");
 }
 function calcCorto(c) { if (incognito()) return INCOG_MASCARA; var e = c / 100; return e >= 1e6 ? (e / 1e6).toFixed(e >= 1e7 ? 0 : 1).replace(".", ",") + " M" : e >= 1e3 ? Math.round(e / 1e3) + " k" : Math.round(e) + ""; }
@@ -270,7 +266,7 @@ ACC_EXTRA.calcMis = function (k) {
 function montarLaboratorio() {
   var f = $("#calcForm");
   if (f) {
-    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; guardarCalc(); var r = $("#calcRes"); if (r) r.innerHTML = calcResultado(); };
+    f.oninput = function (e) { var k = e.target.dataset.calc; if (!k) return; var c = calcEstado(); c[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; guardarCalc(); var r = $("#calcRes"); if (r) { r.innerHTML = calcResultado(); ARENA.pintar(); } };
     f.onchange = f.oninput;
     var d = f.querySelector(".calc-mas"); if (d) d.ontoggle = function () { ui.calcMas = d.open; };
   }

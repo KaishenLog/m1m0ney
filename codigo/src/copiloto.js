@@ -119,6 +119,7 @@ function cascadaHTML(ref) {
     return '<div class="cas-fila" style="--k:' + k + '"><div class="cas-txt"><span>' + s.p.nombre + '</span><b class="num ' + sgn(s.p.cent) + '">' + eurS(s.p.cent, 2) + '</b></div><div class="cas-pista"><i class="' + claseParte(s.p) + '" style="left:' + Math.min(izq, 98.8).toFixed(1) + "%;width:" + ancho.toFixed(1) + '%"></i></div></div>';
   };
   var html = '<div class="cas-cab"><div><span class="k">' + (ref.id === "visita" ? "Lo que viste" : "Entonces") + '</span><b class="num">' + eur(r.antes, 2) + '</b></div><div><span class="k">Hoy</span><b class="num">' + eur(r.ahora, 2) + "</b></div></div>";
+  if (partes.length) html += arena("separa", { partes: partes.map(function (p) { var c = claseParte(p); return [c === "pt-mercado" ? (p.cent < 0 ? 17 : 18) : c === "pt-comision" ? 15 : 19, Math.abs(p.cent)]; }) }, { k: "cambio", principal: true, clase: "ar-separa" });
   html += partes.length ? '<div class="panel pad cascada">' + pasos.map(fila).join("") + '<div class="cas-fila cas-total" style="--k:' + pasos.length + '"><div class="cas-txt"><span>En total</span><b class="num ' + sgn(r.total) + '">' + eurS(r.total, 2) + "</b></div></div></div>"
     : '<div class="panel pad"><p style="margin:0">Nada ha cambiado el total desde ' + ref.txt + ".</p></div>";
   if (r.movidos) html += '<p class="tiny">' + eur(r.movidos) + " cambiaron de sitio sin cambiar el total.</p>";

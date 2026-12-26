@@ -14,6 +14,14 @@ function partesFamilia(uc, vale) {
 }
 function colorFam(p) { var f = familiaDe(S, p); return f ? (f.color || 0) % 13 : 0; }
 
+/* 2.23 · La arena acompaña lo que se deshace, se archiva o se convierte: va de donde estaba a donde queda */
+function arenaDe(que) {
+  setTimeout(function () { var a = { x: window.innerWidth / 2, y: window.innerHeight * .55 }, app = desplazador(), r = app.getBoundingClientRect(), de = { x: a.x - r.left, y: a.y - r.top + app.scrollTop };
+    var cifra = document.querySelector("#cifra, .cab-cifra, .cielo .cifra-grande"), bar = document.querySelector('#tabbar [data-a="tab:' + (que === "convertir" ? "objetivos" : "imagine") + '"]');
+    if (que === "entro") { if (cifra) ARENA.chorro({ x: de.x, y: app.scrollTop - 20 }, cifra, 16, 16); return; } if (que === "salio") { if (cifra) ARENA.chorro(cifra, { x: de.x, y: app.scrollTop + r.height * .7 }, 15, 15); return; } if (que === "movi") { if (cifra) ARENA.chorro({ x: 30, y: de.y - r.height * .2 }, { x: r.width - 30, y: de.y - r.height * .2 }, 14, 14, { lado: 0.01, alto: 46 }); return; }
+    if (que === "deshacer") { if (cifra) ARENA.chorro(cifra, de, 14, 14); } else if (bar) ARENA.chorro(de, bar, 14, que === "convertir" ? 16 : 13); }, 420);
+}
+
 /* ---------- Patrimonio ---------- */
 function portadaPatrimonio(uc) {
   var t = totales(S, uc), ben = t.val - t.inv, filas = filasVisibles(S, uc).filter(function (r) { return r.val > 0; }).sort(function (a, b) { return b.val - a.val; }), n = filasVisibles(S, uc).length;

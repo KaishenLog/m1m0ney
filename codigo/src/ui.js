@@ -205,172 +205,7 @@ function aplicarTema() {
    (ni con la barra de Safari que aparece y desaparece, ni dentro de un marco que crece con la página). */
 function desplazador() { return document.getElementById("app"); }
 
-/* ---------- Menú rápido en rueda [C1, A3 · 2.4 fase 3.2] ----------
-   Cuatro sectores: Foto (izquierda), Salió (arriba), Moví (derecha) y Entró (abajo).
-   Se abre tirando hacia abajo (la rueda sale bajo el dedo y se elige por el ángulo) o con el «+» de la barra (rueda fija). */
-var UMBRAL_TIRAR = 78, RUEDA_R = 140, RUEDA_RI = 62, RUEDA_CENTRO = 38;
-var RUEDA = [
-  { id: "foto", dir: 180, ic: "fotoMes", corto: "Foto", largo: "Foto del mes", linea: "Apunta lo que vale cada cosa hoy" },
-  { id: "salio", dir: 270, ic: "salio", corto: "Salió", largo: "Salió dinero", linea: "Sale de tus cosas · tu aportado baja lo que costó" },
-  { id: "movi", dir: 0, ic: "movi", corto: "Moví", largo: "Moví dinero", linea: "Entre tus cosas: compra, venta, traspaso" },
-  { id: "entro", dir: 90, ic: "entro", corto: "Entró", largo: "Entró dinero", linea: "Dinero nuevo · tu aportado sube" }
-];
-function accionRueda(id) {
-  if (id === "foto") return flujoCorte();
-  if (id === "salio") return flujoMovimiento(null, { verbo: "salio" });
-  if (id === "movi") return flujoMovimiento(null, { verbo: "movi" });
-  if (id === "entro") return flujoMovimiento(null, { verbo: "entro" });
-}
-function sectorRueda(dir) {
-  var R = RUEDA_R, r = RUEDA_RI, c = R, a1 = (dir - 37.5) * Math.PI / 180, a2 = (dir + 37.5) * Math.PI / 180;
-  var p = function (rad, a) { return (c + rad * Math.cos(a)).toFixed(2) + " " + (c + rad * Math.sin(a)).toFixed(2); };
-  return "M" + p(R, a1) + "A" + R + " " + R + " 0 0 1 " + p(R, a2) + "L" + p(r, a2) + "A" + r + " " + r + " 0 0 0 " + p(r, a1) + "Z";
-}
-var _rueda = null;
-function fotoToca() { try { return loProximo(S).some(function (x) { return x.id === "corte"; }); } catch (e) { return false; } }
-function montarRueda() {
-  if (_rueda) return _rueda;
-  var velo = document.createElement("div"); velo.id = "rueda-velo"; velo.hidden = true;
-  var w = document.createElement("div"); w.id = "rueda"; w.hidden = true;
-  var R = RUEDA_R, mid = (RUEDA_R + RUEDA_RI) / 2;
-  w.innerHTML = '<div class="rueda-tit"><b>¿Qué apuntas?</b><small>Toca una opción. También sale tirando hacia abajo.</small></div>' +
-    '<div class="rueda" role="menu" aria-label="¿Qué apuntas?">' + RUEDA.map(function (o, i) {
-      var d = sectorRueda(o.dir), a = o.dir * Math.PI / 180, x = R + mid * Math.cos(a), y = R + mid * Math.sin(a);
-      return '<button type="button" role="menuitem" class="rueda-sec" data-r="' + o.id + '" style="--i:' + i + ";clip-path:path('" + d + "');-webkit-clip-path:path('" + d + "')\" aria-label=\"" + o.largo + '">' +
-        '<svg class="rs-fondo" viewBox="0 0 ' + 2 * R + " " + 2 * R + '" aria-hidden="true"><path d="' + d + '"/></svg>' +
-        '<span class="rs-et" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px">' + icono(o.ic, 24) + "<b>" + o.corto + "</b>" + (o.id === "foto" ? '<i class="rs-punto" hidden></i>' : "") + "</span></button>";
-    }).join("") + '<button type="button" class="rueda-centro" aria-label="Cerrar" tabindex="-1"></button></div>' +
-    '<div class="rueda-info" aria-live="polite"><b></b><small></small></div>';
-  $("#app").insertBefore(velo, $("#tabbar")); document.body.appendChild(w);
-  var st = { abierta: false, modo: null, cx: 0, cy: 0, sel: -1, salio: false, fijadaEn: 0, foco: null };
-  var info = function (i) {
-    var o = RUEDA[i]; w.querySelector(".rueda-info b").textContent = o ? o.largo : ""; w.querySelector(".rueda-info small").textContent = o ? o.linea : "";
-    w.classList.toggle("con-info", !!o);
-  };
-  var marcar = function (i) {
-    if (i === st.sel) return; st.sel = i;
-    w.querySelectorAll(".rueda-sec").forEach(function (b, k) { b.classList.toggle("on", k === i); });
-    w.classList.toggle("eligiendo", i >= 0); info(i);
-  };
-  var colocar = function (x, y, modo) {
-    var bar = $("#tabbar").getBoundingClientRect(), safeT = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-t")) || 0;
-    /* Decisión de Joan (27 nov 2026): la rueda sale siempre centrada en la pantalla, con el «+» y con el gesto. */
-    var topMin = Math.max(16, safeT + 8) + R + 70, bajoMax = bar.top - 16 - R - 56;
-    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-    cy = Math.min(Math.max(cy, topMin), Math.max(topMin, bajoMax));
-    st.cx = cx; st.cy = cy; w.style.setProperty("--cx", cx + "px"); w.style.setProperty("--cy", cy + "px");
-  };
-  var abrir = function (x, y, modo) {
-    st.abierta = true; st.modo = modo; st.sel = -1; st.salio = false; st.foco = document.activeElement; st.ox = x; st.oy = y;
-    colocar(x, y, modo);
-    w.querySelector(".rs-punto").hidden = !fotoToca();
-    w.querySelectorAll(".rueda-sec").forEach(function (b) { b.classList.remove("on"); });
-    w.classList.remove("eligiendo", "con-info", "on"); w.classList.toggle("fija", modo === "fija"); w.classList.toggle("gesto", modo === "gesto");
-    velo.hidden = false; w.hidden = false; void w.offsetWidth; w.classList.add("on"); velo.classList.add("on");
-    document.body.classList.add("con-rueda");
-    var mas = document.querySelector("#tabbar .mas"); if (mas) { mas.classList.add("abierto"); mas.setAttribute("aria-expanded", "true"); mas.setAttribute("aria-label", "Cerrar"); }
-    if (modo === "fija") fijar(true);
-  };
-  var fijar = function (inicial) {
-    st.modo = "fija"; st.fijadaEn = Date.now(); w.classList.add("fija"); w.classList.remove("gesto");
-    if (!inicial) marcar(-1);
-    ponerHapticos();
-    setTimeout(function () { var b = w.querySelector('.rueda-sec[data-r="foto"]'); if (b && st.abierta) b.focus({ preventScroll: true }); }, 30);
-  };
-  var cerrar = function (sinFoco) {
-    if (!st.abierta) return; st.abierta = false;
-    w.classList.remove("on"); velo.classList.remove("on"); document.body.classList.remove("con-rueda");
-    var mas = document.querySelector("#tabbar .mas"); if (mas) { mas.classList.remove("abierto"); mas.setAttribute("aria-expanded", "false"); mas.setAttribute("aria-label", "Apuntar"); }
-    setTimeout(function () { if (!st.abierta) { w.hidden = true; velo.hidden = true; } }, 260);
-    if (!sinFoco && st.modo === "fija" && mas) mas.focus({ preventScroll: true });
-  };
-  var elegir = function (i) { var o = RUEDA[i]; cerrar(true); if (o) accionRueda(o.id); };
-  /* Con la rueda centrada, en el gesto cuenta hacia dónde llevas el dedo desde donde se abrió (a partir de 62 px). */
-  var porDedo = function (x, y) {
-    var dx = x - st.ox, dy = y - st.oy, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < RUEDA_RI) return -1;
-    st.salio = true;
-    var ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, mejor = -1, md = 1e9;
-    RUEDA.forEach(function (o, k) { var df = Math.abs(((ang - o.dir + 540) % 360) - 180); if (df < md) { md = df; mejor = k; } });
-    return mejor;
-  };
-  w.addEventListener("click", function (e) {
-    if (st.modo !== "fija" || Date.now() - st.fijadaEn < 400) return;
-    var b = e.target.closest(".rueda-sec");
-    if (b) return elegir(RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r));
-    if (e.target.closest(".rueda-centro") || !e.target.closest(".rueda")) cerrar();
-  });
-  velo.addEventListener("click", function () { if (st.modo === "fija" && Date.now() - st.fijadaEn > 400) cerrar(); });
-  w.addEventListener("mouseover", function (e) { if (st.modo !== "fija") return; var b = e.target.closest(".rueda-sec"); info(b ? RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r) : -1); });
-  w.addEventListener("focusin", function (e) { var b = e.target.closest(".rueda-sec"); if (b) info(RUEDA.map(function (o) { return o.id; }).indexOf(b.dataset.r)); });
-  document.addEventListener("keydown", function (e) {
-    if (!st.abierta) return;
-    if (e.key === "Escape") { e.preventDefault(); return cerrar(); }
-    var dir = { ArrowLeft: "foto", ArrowUp: "salio", ArrowRight: "movi", ArrowDown: "entro" }[e.key];
-    if (dir) { e.preventDefault(); var b = w.querySelector('.rueda-sec[data-r="' + dir + '"]'); if (b) b.focus(); }
-    if (e.key === "Tab") { /* el foco no sale de la rueda mientras está abierta */
-      var bs = Array.prototype.slice.call(w.querySelectorAll(".rueda-sec")), i = bs.indexOf(document.activeElement);
-      e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
-    }
-  });
-  _rueda = { abrir: abrir, cerrar: cerrar, fijar: fijar, marcar: marcar, porDedo: porDedo, elegir: elegir, st: st, el: w };
-  return _rueda;
-}
-function abrirRuedaFija() {
-  var r = montarRueda(); if (r.st.abierta) return r.cerrar();
-  if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cerrojo") || $("#cine")) return;
-  r.abrir(window.innerWidth / 2, 0, "fija");
-}
-function montarTirar() {
-  var app = desplazador(), ind = document.createElement("div");
-  ind.id = "tirar"; ind.setAttribute("aria-hidden", "true");
-  ind.innerHTML = '<span class="bola">' + icono("mas", 22) + "</span>";
-  document.body.appendChild(ind);
-  var rueda = montarRueda();
-  /* Nunca zoom: ni doble toque ni pellizco (salvo en el visor de fotos). */
-  document.addEventListener("gesturestart", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); });
-  document.addEventListener("dblclick", function (e) { if (!e.target.closest("#visor")) e.preventDefault(); }, { passive: false });
-  var y0 = null, x0 = 0, d = 0, modo = null;
-  var libre = function (e) {
-    if (!$("#hoja").hidden || !$("#flujo").hidden || $("#cine") || $("#cerrojo") || rueda.st.abierta) return false;
-    if (["inicio", "patrimonio", "objetivos", "imagine"].indexOf(ui.tab) < 0) return false;
-    if (e.target.closest(".item, input, textarea, select, .bandeja, .herramientas, .tabbar")) return false;
-    if (ui.tab === "objetivos" && ui.herr === "dibujar") return false;
-    return app.scrollTop <= 0;
-  };
-  var limpiar = function () { ind.classList.remove("on", "listo"); ind.style.setProperty("--d", "0px"); ind.style.setProperty("--k", "0"); };
-  app.addEventListener("touchstart", function (e) { if (e.touches.length === 1 && libre(e)) { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; d = 0; modo = "tirar"; } else y0 = null; }, { passive: true });
-  app.addEventListener("touchmove", function (e) {
-    if (y0 == null) return;
-    var t = e.touches[0], y = t.clientY;
-    if (modo === "rueda") { if (e.cancelable) e.preventDefault(); return rueda.marcar(rueda.porDedo(t.clientX, y)); }
-    var dy = y - y0, dxT = t.clientX - x0;
-    if (_gestoEje === "h" || (dy < UMBRAL_TIRAR && Math.abs(dxT) > Math.abs(dy))) { if (d) { limpiar(); d = 0; } y0 = null; return; } /* es un deslizar de lado */
-    if (dy <= 0 || app.scrollTop > 0) { if (d) { limpiar(); d = 0; } y0 = dy <= 0 ? y0 : null; return; }
-    /* Mientras se tira, el fondo se queda quieto: solo baja el círculo, con muelle. Sin vibración (iOS 26.5). */
-    if (e.cancelable) e.preventDefault();
-    d = 120 * (1 - Math.exp(-dy / 140));
-    var k = Math.min(1, d / UMBRAL_TIRAR);
-    ind.classList.add("on"); ind.style.setProperty("--d", d.toFixed(1) + "px"); ind.style.setProperty("--k", k.toFixed(3));
-    if (dy >= UMBRAL_TIRAR) { modo = "rueda"; limpiar(); rueda.abrir(t.clientX, y, "gesto"); }
-  }, { passive: false });
-  var soltar = function () {
-    if (y0 == null) return;
-    y0 = null; limpiar();
-    if (modo !== "rueda") { modo = null; return; }
-    modo = null;
-    var st = rueda.st;
-    if (st.sel >= 0) return rueda.elegir(st.sel);   /* soltar sobre un sector: abre su flujo */
-    if (!st.salio) return rueda.fijar();             /* soltar en el centro sin haber salido: se queda fija para tocar */
-    rueda.cerrar(true);                              /* soltar en el centro después de señalar: cancela */
-  };
-  app.addEventListener("touchend", soltar, { passive: true });
-  app.addEventListener("touchcancel", function () { if (y0 != null) { y0 = null; limpiar(); if (modo === "rueda") rueda.cerrar(true); modo = null; } }, { passive: true });
-  /* En el ordenador: las teclas «+» y «n» abren la rueda fija. */
-  document.addEventListener("keydown", function (e) {
-    if ((e.key === "+" || e.key === "n") && !e.target.closest("input, textarea, select") && $("#hoja").hidden && $("#flujo").hidden && !$("#cerrojo") && !rueda.st.abierta) { e.preventDefault(); abrirRuedaFija(); }
-  });
-}
+/* El menú del «+» y su arrastre: arrastre.js */
 
 /* ---------- Deslizar de lado para cambiar de pestaña [2.4 · 3.3] ----------
    Inicio ⇄ Patrimonio ⇄ Objetivos ⇄ Imagine (el «+» se salta). La pestaña sigue al dedo y la vecina entra ya pintada
@@ -617,7 +452,6 @@ function identidadPos(p) {
 }
 /* objetivo (opcional): { idGrupo: % } del plan de reparto → un aro fino por fuera con el reparto al que quieres llegar. */
 function anillo(grupos, total, conTotal, dim, objetivo) {
-  var R = 60, L = 2 * Math.PI * R, acc = 0;
   var aro = "";
   if (objetivo) {
     var R2 = 72, L2 = 2 * Math.PI * R2, acc2 = 0, ids = grupos.map(function (g) { return g.grupo.id; });
@@ -629,13 +463,9 @@ function anillo(grupos, total, conTotal, dim, objetivo) {
       acc2 += o * L2; return o > 0 ? c : "";
     }).join("");
   }
-  var segs = grupos.map(function (g) {
-    var frac = total ? g.val / total : 0, largo = Math.max(0, frac * L - (grupos.length > 1 ? 2 : 0));
-    var s = '<circle class="seg" cx="74" cy="74" r="' + R + '" fill="none" stroke="' +
-      (g.grupo.color ? "var(--c" + g.grupo.color + ")" : "var(--ink-3)") + '" stroke-width="20" stroke-dasharray="' + largo.toFixed(2) + " " + L.toFixed(2) +
-      '" stroke-dashoffset="' + (-acc).toFixed(2) + '"' + (ui.filtro && ui.filtro !== g.grupo.id ? ' opacity=".25"' : "") + "/>";
-    acc += frac * L; return s;
-  }).join("");
+  /* 2.23 · Lo que tienes, en arena; tu objetivo, sólido y fino por fuera */
+  var sel = ui.filtro ? grupos.map(function (g) { return g.grupo.id; }).indexOf(ui.filtro) : -1;
+  var granos = grupos.length ? arena("aro", { partes: grupos.map(function (g) { return [g.grupo.color ? g.grupo.color % 13 : 13, Math.max(0, g.val)]; }), sel: sel < 0 || sel > 10 ? null : sel }, { k: "aro", principal: true, clase: "ar-anillo" }) : "";
   var leyenda = grupos.map(function (g) {
     /* Una sola diana por fila [A7]: toda la fila abre el grupo (o filtra si no hay nada dentro que ver). */
     var abre = dim && g.n > 1, accion = abre ? "grupo:" + dim + ":" + esc(g.grupo.id) : conTotal ? "" : "filtro:" + esc(g.grupo.id);
@@ -644,10 +474,9 @@ function anillo(grupos, total, conTotal, dim, objetivo) {
       '<i class="pt" style="background:' + (g.grupo.color ? "var(--c" + g.grupo.color + ")" : "var(--ink-3)") + '"></i>' +
       '<span class="n">' + esc(g.grupo.nombre) + '</span><span class="num">' + pct(g.peso) + (objetivo ? '<small class="obj-pct"> → ' + Math.round(objetivo[g.grupo.id] || 0) + " %</small>" : "") + "</span>" + dentro + "</button></div>";
   }).join("");
-  return '<div class="reparto"><div class="anillo"><svg width="148" height="148" viewBox="0 0 148 148">' +
-    '<circle cx="74" cy="74" r="60" fill="none" stroke="var(--surface-3)" stroke-width="20"/>' + segs + aro + "</svg>" +
+  return '<div class="reparto"><div class="anillo">' + granos + '<svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">' + aro + "</svg>" +
     '<div class="centro"><div>' + (conTotal && grupos[0] ? '<b class="num">' + pct(grupos[0].peso) + "</b>" + esc(grupos[0].grupo.nombre) : '<b class="num">' + grupos.length + "</b>" + (grupos.length === 1 ? "grupo" : "grupos")) + "</div></div></div>" +
-    '<div class="leyenda">' + leyenda + "</div></div>" + (objetivo ? '<p class="tiny" style="margin:10px 2px 0">Aro fino: tu objetivo</p>' : "");
+    '<div class="leyenda">' + leyenda + "</div></div>" + (objetivo ? '<p class="tiny" style="margin:10px 2px 0">Aro fino: tu objetivo</p>' : "") + (grupos.length ? '<button type="button" class="desmontar" data-a="mesa">' + icono("puntos", 18) + "Desmontar en piezas</button><div class=\"mesa-ir\"><button type=\"button\" data-a=\"mesa:nomina\">Repartir</button><button type=\"button\" data-a=\"mesa:sacar\">Sacar</button><button type=\"button\" data-a=\"mesa:futuro\">Futuro</button></div>" : "");
 }
 /* Línea de evolución: patrimonio y, debajo, lo aportado. rango: 6M, YTD, 1A, 5A o Todo. */
 var RANGOS_EV = [["6M", "6M"], ["YTD", "YTD"], ["1A", "1A"], ["5A", "5A"], ["todo", "Todo"]];
@@ -660,6 +489,26 @@ function cortesEnRango(rango) {
   if (antes) dentro.unshift(antes); /* el punto de partida es el último corte antes del tramo */
   return dentro.length >= 2 ? dentro : cs.slice(-2);
 }
+/* 2.23 · Qué parte de una línea es nueva: 0, nada; 1, toda; 2, solo el último tramo */
+function lineaNueva(clave, pts) {
+  var a = vistoAntes("lin:" + clave), ult = pts[pts.length - 1], f = { o: S.createdAt, i: pts[0].d, u: ult.d, v: ult.v };
+  if (a && a.o === f.o && a.i === f.i && a.u === f.u && a.v === f.v) return 0;
+  anotarVisto("lin:" + clave, f); if (quieto()) return 0;
+  return a && a.o === f.o && a.i === f.i && pts.length > 2 ? 2 : 1;
+}
+/* La línea sólida de un gráfico mixto. P: [[x, y], …] en las medidas del svg */
+function trazoSolido(P, nueva, cls) {
+  var d = function (L) { return L.map(function (p, k) { return (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(""); }, a = '<path class="' + (cls || "lin-vale"), m = P.length;
+  if (nueva === 2 && m > 2) return a + '" d="' + d(P.slice(0, m - 1)) + '"/>' + a + ' traza-linea" pathLength="1" d="' + d(P.slice(m - 2)) + '"/>';
+  return a + (nueva === 1 ? " traza-linea" : "") + '"' + (nueva === 1 ? ' pathLength="1"' : "") + ' d="' + d(P) + '"/>';
+}
+/* Arena y encima, sólidas, la línea de lo que vale, la de lo aportado y el punto de hoy */
+function graficoMixto(pts, W, H, x, y, clave, aria) {
+  var P = pts.map(function (p, k) { return [x(k), y(p.v), y(p.i)]; }), ult = P[P.length - 1], nueva = lineaNueva(clave, pts);
+  return arena("capas", { p: P.map(function (q) { return [q[0] / W, q[1] / H, q[2] / H]; }), vibra: 1 }, { k: "linea", principal: true, clase: "ar-todo" }) +
+    '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + aria + '"><path class="lin-puso" d="' + P.map(function (q, k) { return (k ? "L" : "M") + q[0].toFixed(1) + " " + q[2].toFixed(1); }).join("") + '"/>' + trazoSolido(P, nueva) + "</svg>" +
+    '<i class="lin-punto' + (nueva ? " llega" : "") + '" style="left:' + (ult[0] / W * 100).toFixed(2) + "%;top:" + (ult[1] / H * 100).toFixed(2) + '%"></i>';
+}
 function evolucion(alto, rango) {
   var cs = cortesEnRango(rango);
   if (cs.length < 2) return "";
@@ -667,17 +516,10 @@ function evolucion(alto, rango) {
   var acum = 0;
   var pts = cs.map(function (c, k) { var t = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : t.inv; return { d: c.date, v: t.val, i: acum }; });
   var W = 320, H = alto || 90, max = Math.max.apply(null, pts.map(function (p) { return Math.max(p.v, p.i); })), min = Math.min.apply(null, pts.map(function (p) { return Math.min(p.v, p.i); }));
-  if (max === min) { max += 1; min -= 1; }
+  if (max === min) { max += 1; min -= 1; } min = Math.max(0, min - (max - min) * .45); /* debajo, sitio para lo que es tuyo */
   var x = function (k) { return 4 + k / (pts.length - 1) * (W - 8); };
   var y = function (v) { return 6 + (1 - (v - min) / (max - min)) * (H - 12); };
-  var linea = function (campo) { return pts.map(function (p, k) { return (k ? "L" : "M") + x(k).toFixed(1) + " " + y(p[campo]).toFixed(1); }).join(""); };
-  var area = linea("v") + "L" + x(pts.length - 1).toFixed(1) + " " + H + "L" + x(0).toFixed(1) + " " + H + "Z";
-  var gid = "ga" + Math.round(Math.random() * 1e6);
-  return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Evolución del patrimonio">' +
-    '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".26"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
-    '<path d="' + area + '" fill="url(#' + gid + ')"/>' +
-    '<path d="' + linea("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>' +
-    '<path' + (esNuevo("evo:" + (rango || "todo") + ":" + H, pts[0].d + "|" + pts[pts.length - 1].d + "|" + pts[pts.length - 1].v) ? ' class="traza-linea" pathLength="1"' : "") + ' d="' + linea("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+  return '<div class="graf-mix" style="height:' + H + 'px">' + graficoMixto(pts, W, H, x, y, "evo:" + (rango || "todo"), "Evolución del patrimonio") + "</div>" +
     '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— vale · ··· aportado</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function cambioRango(rango) {
@@ -774,15 +616,14 @@ function hojaProximo() {
 }
 function miniTendencia() {
   var cs = cortesEnRango("1A"); if (cs.length < 2) return "";
-  var acum = 0, pts = cs.map(function (c, k) { var tt = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : tt.inv; return { v: tt.val, i: acum }; });
-  var hoyE = estadoAlDia(S); if (hoyE && hoyE.provisional) { var th = totales(S, hoyE); pts.push({ v: th.val, i: acum + cambioEntre(S, cs[cs.length - 1], hoyE).tuyo }); }
+  var acum = 0, pts = cs.map(function (c, k) { var tt = totales(S, c); acum = k ? acum + cambioEntre(S, cs[k - 1], c).tuyo : tt.inv; return { v: tt.val, i: acum, d: c.date }; });
+  var hoyE = estadoAlDia(S); if (hoyE && hoyE.provisional) { var th = totales(S, hoyE); pts.push({ d: hoyE.date, v: th.val, i: acum + cambioEntre(S, cs[cs.length - 1], hoyE).tuyo }); }
   var W = 350, H = 76, max = -Infinity, min = Infinity;
   pts.forEach(function (p) { max = Math.max(max, p.v, p.i); min = Math.min(min, p.v, p.i); });
-  if (max === min) { max += 1; min -= 1; }
+  if (max === min) { max += 1; min -= 1; } min = Math.max(0, min - (max - min) * .3);
   var x = function (k) { return 3 + k / (pts.length - 1) * (W - 14); }, y = function (v) { return 8 + (1 - (v - min) / (max - min)) * (H - 24); };
-  var lin = function (c) { return pts.map(function (p, k) { return (k ? "L" : "M") + x(k).toFixed(1) + " " + y(p[c]).toFixed(1); }).join(""); };
   var dif = pts[pts.length - 1].v - pts[0].v, meses = Math.round((fechaDe(hoyISO()) - fechaDe(cs[0].date)) / 2.63e9);
-  return '<div class="mini-tend" role="button" tabindex="0" data-hudabre="total" aria-label="Ver tu patrimonio a pantalla completa"><div class="tend-dib">' + arena("linea", { v: pts.map(function (p) { return (p.v - min) / (max - min); }), vibra: 1 }, { k: "linea", principal: true, clase: "ar-todo" }) + '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Tendencia de 12 meses: lo que vale y lo aportado"><path d="' + lin("i") + '" fill="none" stroke="var(--tuyo)" stroke-width="1.5" stroke-dasharray="2 3" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>' +
+  return '<div class="mini-tend" role="button" tabindex="0" data-hudabre="total" aria-label="Ver tu patrimonio a pantalla completa"><div class="tend-dib">' + graficoMixto(pts, W, H, x, y, "tend", "Tendencia de 12 meses: lo que vale y lo aportado") + "</div>" +
     '<div class="mini-txt"><b class="num ' + sgn(dif) + '">' + eurS(dif) + "</b><small>" + (meses >= 11 ? "en un año" : "desde " + mesAnio(cs[0].date)) + "</small></div></div>";
 }
 /* Cifra con los céntimos más pequeños: 109.360,42 € */
@@ -1013,10 +854,20 @@ function htmlLibro() {
       else if ((m.kind === "sell" && !par(m.posId) && (!m.counterId || par(m.counterId))) || (m.kind === "out" && !m.cargo && !par(m.posId))) inv -= flujoMov(S, m);
     });
     var visibles = ms.slice(0, Math.max(0, tope - n)); n += visibles.length;
-    return '<div class="mes-libro"><div class="mes-cab"><b>' + MESES[Number(k.slice(5, 7)) - 1] + " " + k.slice(0, 4) + '</b><span class="tiny">' + (inv ? 'invertido <b class="num ' + sgn(inv) + '">' + eurS(inv) + "</b>" : '<span class="num">' + ms.length + "</span> " + (ms.length === 1 ? "movimiento" : "movimientos")) + "</span></div>" +
+    return '<div class="mes-libro"><button type="button" class="mes-cab" data-a="mesLibro:' + k + '" aria-label="Qué entró, salió y se movió en ' + MESES[Number(k.slice(5, 7)) - 1] + " de " + k.slice(0, 4) + '"><b>' + MESES[Number(k.slice(5, 7)) - 1] + " " + k.slice(0, 4) + '</b><span class="tiny">' + (inv ? 'invertido <b class="num ' + sgn(inv) + '">' + eurS(inv) + "</b>" : '<span class="num">' + ms.length + "</span> " + (ms.length === 1 ? "movimiento" : "movimientos")) + " ›</span></button>" +
       '<div class="panel lista">' + visibles.map(function (m) { return filaLibro(m, uc); }).join("") + "</div></div>";
   }).join("") + (lista.length > tope ? '<button type="button" class="btn ancho" data-a="libroMas" style="margin-top:12px">Ver más</button>' : "");
 }
+/* 2.23 · Un mes por dentro: lo que entró, lo que salió y lo que cambió de sitio */
+ACC_EXTRA.mesLibro = function (k) {
+  var en = 0, sa = 0, mv = 0, n = 0;
+  S.movimientos.forEach(function (m) { if (m.date.slice(0, 7) !== k || esPractica(S, m.posId)) return; n++; if (m.kind === "in") en += m.amount; else if (m.kind === "out") sa += m.amount; else mv += m.amount; });
+  var f = function (c, t, x, v) { return '<div class="ms-fila"><i style="background:' + c + '"></i><span>' + t + "<small>" + x + '</small></span><b class="num">' + eur(v, 2) + "</b></div>"; };
+  abrirHoja(MESES[Number(k.slice(5, 7)) - 1].replace(/^./, function (z) { return z.toUpperCase(); }) + " de " + k.slice(0, 4),
+    (en + sa + mv > 0 ? arena("separa", { partes: [[16, en], [15, sa], [14, mv]] }, { k: "mes", principal: true, clase: "ar-separa" }) : "") +
+    '<div class="panel pad">' + f(ARENA_CSS[16], "Entró", "dinero nuevo", en) + f(ARENA_CSS[15], "Salió", "ya no está en tus cosas", sa) + f(ARENA_CSS[14], "Se movió", "de un sitio tuyo a otro", mv) + "</div>" +
+    '<p class="tiny">' + n + (n === 1 ? " movimiento" : " movimientos") + ". Mover dinero no cambia lo que tienes.</p>", {});
+};
 ACC_EXTRA.libroMas = function () { ui.libroTope = (ui.libroTope || 150) + 300; $("#libroLista").innerHTML = htmlLibro(); };
 var TIPOS_FILTRO = [["in", "Entró"], ["out", "Salió"], ["buy", "Compra"], ["sell", "Venta"], ["move", "Traspaso"], ["ing", "Ingresos"]];
 function subMovimientos() {

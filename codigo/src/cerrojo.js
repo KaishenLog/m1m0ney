@@ -56,7 +56,7 @@ function bioResumen() {
 function inertesCerrojo(si) {
   if (si && typeof _rueda !== "undefined" && _rueda && _rueda.st.abierta) _rueda.cerrar(true);
   if (si && typeof HUD !== "undefined" && HUD) cerrarHud(true);
-  ["app", "tabbar", "hoja", "flujo", "velo", "fondo", "rueda", "patio"].forEach(function (id) {
+  ["app", "tabbar", "hoja", "flujo", "velo", "fondo", "rueda", "patio", "mesaapp"].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
     el.inert = !!si; if (si) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
   });

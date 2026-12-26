@@ -21,7 +21,7 @@ CONF = {"on": True, "url": PUENTE, "clave": ""}
 async def nueva(b, puente=CONF, prep=None):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.22.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.23.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107

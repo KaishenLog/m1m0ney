@@ -4,7 +4,7 @@ Uso: servir /home/claude/site en :8765 y ejecutar  python3 tools/test-fase7.py""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.22.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.23.0"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det) if det else ""))
 async def toque(cdp, tipo, pts): await cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [{"x": x, "y": y} for x, y in pts]})
@@ -98,18 +98,17 @@ async def main():
         await pg.mouse.click(fx, fy); await pg.wait_for_timeout(400)
         foto = await J("!document.querySelector('#flujo').hidden && document.querySelector('.fm-tit b').textContent.startsWith('Foto')")
         await J("cerrarFlujo(); irA('inicio'); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)
-        await toque(cdp, "touchStart", [(196, 250)])
-        for k in range(1, 11): await toque(cdp, "touchMove", [(196, 250 + k * 10)]); await pg.wait_for_timeout(16)
-        oy = await J("_rueda.st.oy")
-        for k in range(1, 9): await toque(cdp, "touchMove", [(196 + k * 12, oy)]); await pg.wait_for_timeout(16)
-        await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(400)
+        mx, my = await J("(()=>{const r=document.querySelector('#tabbar .mas').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+        await toque(cdp, "touchStart", [(mx, my)])
+        for k in range(1, 5): await toque(cdp, "touchMove", [(mx + k * 8, my - k * 6)]); await pg.wait_for_timeout(16)
+        cx, cy = await J("_rueda.st.C[3]")
+        for k in range(1, 9): await toque(cdp, "touchMove", [(mx + 32 + (cx - mx - 32) * k / 8, my - 24 + (cy - my + 24) * k / 8)]); await pg.wait_for_timeout(16)
+        await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(500)
         movi = await J("!document.querySelector('#flujo').hidden && document.querySelector('.fm-tit b').textContent")
         await J("cerrarFlujo(); pintar(); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)
-        await toque(cdp, "touchStart", [(196, 250)])
-        for k in range(1, 11): await toque(cdp, "touchMove", [(196, 250 + k * 10)]); await pg.wait_for_timeout(16)
-        await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(400)
+        await toque(cdp, "touchStart", [(mx, my)]); await pg.wait_for_timeout(450); await toque(cdp, "touchEnd", []); await pg.wait_for_timeout(400)
         fija = await J("_rueda.st.abierta && _rueda.st.modo")
-        ok("13 · la rueda fija abre con 4 botones y Foto abre la foto; tirar y llevar a la derecha abre Moví; soltar sin moverse la deja fija", n4 == 4 and foto and movi == "Moví dinero" and fija == "fija", [n4, foto, movi, fija])
+        ok("13 · el abanico abre con 4 botones y Foto abre la foto; arrastrar del «+» a Moví lo abre; mantener y soltar lo deja abierto", n4 == 4 and foto and movi == "Moví dinero" and fija == "fija", [n4, foto, movi, fija])
         await J("_rueda.cerrar(true); 0"); await pg.wait_for_timeout(250)
         # 14 · deslizar entre pestañas
         await J("irA('patrimonio'); desplazador().scrollTop=0; 0"); await pg.wait_for_timeout(300)

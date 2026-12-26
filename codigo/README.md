@@ -8,7 +8,7 @@ Aquí están las fuentes de la v2, la app que se publica en `/v2/`. La app publi
 
 | Carpeta | Qué es |
 |---|---|
-| `src/*.js` | La lógica, por módulos: `core` (cálculo, sin DOM), `intercambio` (copias y CSV), `icons`, `sol`, `ui`, `formularios`, `objetivos`, `imagine`, `plan`, `hud` (gráficos a pantalla completa y Comparar), `entrada`, `cerrojo`, `precios` (precios de mercado, 2.10), `arena` (los dibujos de granos, 2.22), `portadas`, `dime` y `flujos` |
+| `src/*.js` | La lógica, por módulos: `core` (cálculo, sin DOM), `intercambio` (copias y CSV), `icons`, `sol`, `ui`, `formularios`, `objetivos`, `imagine`, `plan`, `hud` (gráficos a pantalla completa y Comparar), `entrada`, `cerrojo`, `precios` (precios de mercado, 2.10), `arena` (los dibujos de granos, 2.22), `arrastre` (el «+»), `mesa` (tu dinero por piezas), `portadas`, `dime` y `flujos` |
 | `src/styles.css`, `src/index.html` | Estilos y plantilla (`/*@CSS*/` y `/*@JS*/` se sustituyen al construir) |
 | `src/cielo`, `src/fondos` | Fotos de fondo (WebP), que se incrustan en el HTML |
 | `src/fuentes` | Geist y Geist Mono (licencia OFL 1.1, en `OFL.txt`) |

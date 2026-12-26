@@ -24,7 +24,7 @@ def cielo(nombre):
 def escala_texto(css):
     """2.19 · «Texto más grande»: cada tamaño de letra (y el alto de los botones) se multiplica por --tx.
     El gráfico a pantalla completa, el Campo, la cinemática, el cerrojo y la rueda guardan sus medidas."""
-    fuera = re.compile(r"#hud|\.hud|\.dib|\.cmp|\.cz-|#patio|\.pt-|#cine|\.cn\b|#cerrojo|\.cerrojo|#carga|#puerta|\.logo-m|\.txt-p|#rueda|\.rueda|#visor|\.eje|text\b|#tabbar|\.tabbar|@")
+    fuera = re.compile(r"#hud|\.hud|\.dib|\.cmp|\.cz-|#mesaapp #ms-mesa|#patio|\.pt-|#cine|\.cn\b|#cerrojo|\.cerrojo|#carga|#puerta|\.logo-m|\.txt-p|#rueda|\.rueda|#visor|\.eje|text\b|#tabbar|\.tabbar|@")
     letra = re.compile(r"(font-size:\s*|font:[^;{}]*?\s)((?:\d*\.)?\d+)(px|rem)\b")
     alto = re.compile(r"(min-height:\s*)((?:\d*\.)?\d+)(px)\b")
     def regla(m):
@@ -40,7 +40,7 @@ def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
     css = escala_texto(css)
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "arena.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "flujos.js"))
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "arrastre.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "arena.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "mesa.js", "flujos.js"))
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
     # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
     lugares = {}

@@ -9,7 +9,7 @@ def ok(n, c, d=""): res.append(bool(c)); print(("✓ " if c else "✗ ") + n + (
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True)
-        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.22.0"
+        d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.23.0"
         await c.add_init_script("if(!localStorage.getItem('m1m0ney2.v1')){localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");}")
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
         await pg.goto(URL); await pg.wait_for_timeout(2500); J = pg.evaluate

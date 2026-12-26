@@ -6,6 +6,8 @@
    Reglas: siempre agrupada, cada movimiento con un motivo, se frena sola y a los 20 s se para.
    ========================================================================= */
 var ARENA_COL = { perla: 13, celeste: 14, ambar: 15, verde: 16, coral: 17, violeta: 18, azul: 19 };
+/* Los mismos colores para lo sólido que acompaña a la arena */
+var ARENA_CSS = { 13: "#b8c6d8", 14: "#46acf0", 15: "#f8a030", 16: "#1cba86", 17: "#f45a66", 18: "#be70f4", 19: "#3a80ff" };
 var _arenas = [], _arenaN = 0;
 
 /* El hueco de un dibujo. clave: el mismo dibujo entre pintadas; principal: sus granos viajan de una pantalla a otra. */
@@ -17,8 +19,8 @@ function arena(forma, datos, op) {
 
 var ARENA = (function () {
   var TAU = Math.PI * 2, MG = 110, NP = 10000, R = [[], [], []];
-  (function () { var s = 11; for (var i = 0; i < 36000; i++) { s = (s * 16807) % 2147483647; R[i % 3].push((s - 1) / 2147483646); } })();
-  var az = function (k, i) { return R[k][i % 12000]; };
+  (function () { var s = 11; for (var i = 0; i < 48000; i++) { s = (s * 16807) % 2147483647; R[i % 3].push((s - 1) / 2147483646); } })();
+  var az = function (k, i) { return R[k][i % 16000]; };
   function lz(a, b, t) { return a + (b - a) * t; }
   function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function suave(x) { x = cl(x); return x * x * (3 - 2 * x); }
@@ -34,7 +36,7 @@ var ARENA = (function () {
   /* ---------- Una nube de granos ---------- */
   function Nube(n) { this.n = n; this.a = new Float32Array(n * 12); this.f = new Float32Array(n * 8); this.t0 = -9; this.dur = 1; this.ret = .4; this.tw = .7; this.fase = 0; this.lenta = .2; this.pos = [0, 0, 1, 0, 0]; this.org = [0, 0]; this.al = 1; this.gr = null; this.curva = 0; this.alto = 0; this.sucio = true; for (var i = 0; i < n; i++) this.f[i * 8 + 7] = az(2, i); }
   var P = Nube.prototype;
-  P.pon = function (i, bx, by, hn, u, ox, oy, ph, s, c, al, g) { if (i >= this.n) return; var a = this.a, j = i * 12; a[j] = bx; a[j + 1] = by; a[j + 2] = hn; a[j + 3] = u; a[j + 4] = ox; a[j + 5] = oy; a[j + 6] = ph; a[j + 7] = s; a[j + 8] = c; a[j + 9] = al == null ? 1 : al; a[j + 10] = g || 0; a[j + 11] = cl(u * .75 + az(2, i) * .25); };
+  P.pon = function (i, bx, by, hn, u, ox, oy, ph, s, c, al, g) { if (i >= this.n) return; s = s < .9 ? .9 : s > 1.2 ? 1.2 : s; var a = this.a, j = i * 12; a[j] = bx; a[j + 1] = by; a[j + 2] = hn; a[j + 3] = u; a[j + 4] = ox; a[j + 5] = oy; a[j + 6] = ph; a[j + 7] = s; a[j + 8] = c; a[j + 9] = al == null ? 1 : al; a[j + 10] = g || 0; a[j + 11] = cl(u * .75 + az(2, i) * .25); };
   P.tubo = function (i, x, y, nx, ny, r, u, s, c, al, g) { var q = r * (.5 + .5 * Math.sqrt(az(0, i))); this.pon(i, x, y, 0, u, nx * q, ny * q, az(1, i) * TAU, s, c, al, g); };
   P.bola = function (i, x, y, r, u, s, c, al, g) { var h = az(0, i) * 2 - 1, q = r * (.86 + .14 * az(2, i)), o = Math.sqrt(Math.max(0, 1 - h * h)); this.pon(i, x - .259 * h * q, y + .966 * h * q, h, u, .966 * o * q, .259 * o * q, az(1, i) * TAU, s, c, al, g); };
   P.nada = function (i, x, y) { for (; i < this.n; i++) this.pon(i, x, y, 0, 0, .1, 0, 0, .6, 13, 0); };
@@ -64,7 +66,9 @@ var ARENA = (function () {
   /* Reparte n granos según [[color, parte], …] */
   function reparto(partes) { var s = partes.reduce(function (a, p) { return a + p[1]; }, 0) || 1, ac = 0, L = partes.map(function (p) { ac += p[1] / s; return ac; }); return function (u) { for (var k = 0; k < L.length; k++) if (u < L[k]) return k; return L.length - 1; }; }
   var NEUTRO = [[1, 1], [4, 1], [2, 1], [9, 1]];
-  function densidad(n, area) { return Math.max(.85, Math.min(2.1, Math.sqrt(area / n) * 1.28)); } /* más grano donde hay más sitio */
+  /* 2.23 · Un solo grano para toda la app: de 0,9 a 1,2. Donde hay más sitio van más granos, no granos más grandes. */
+  function densidad(n, area) { return Math.max(.9, Math.min(1.2, Math.sqrt(area / n) * 1.28)); }
+  function cuantos(w, h, pr) { var a = w * h; return Math.round(pr ? Math.max(10000, Math.min(14000, a * .2)) : Math.max(1800, Math.min(4200, a * .26))); }
 
   /* ---------- Las formas. w, h: el hueco; d: tus datos; V: cifras ocultas ---------- */
   var F = {
@@ -76,16 +80,38 @@ var ARENA = (function () {
       var r = Math.min(w, h) / 2 / 1.17; n.pos = [w / 2, h / 2, r, -Math.PI / 2, 0]; n.tw = .8;
       for (var i = 0; i < n.n; i++) { var u = (i + .5) / n.n, a = u * TAU, ok = u < d.f; n.tubo(i, Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), .15, u, ok ? 1.25 : .95, ok ? 16 : 13, ok ? 1 : .3); }
     },
+    /* 2.23 · Relleno de un gráfico: debajo, lo tuyo; entre las dos líneas, el mercado (coral si te ha quitado). La línea la pone el gráfico, sólida.
+       d.p: [[x, y de lo que vale, y de lo aportado], …] de 0 a 1 en el hueco; d.b: dónde está el suelo */
+    capas: function (n, w, h, d) {
+      var p = d.p, m = p.length, K = 56, zonas = [], tot = 0, b = (d.b == null ? 1 : d.b) * h, k, i = 0;
+      var en = function (x, c) { var j = 1; while (j < m - 1 && p[j][0] < x) j++; var a = p[j - 1], z = p[j], q = cl((x - a[0]) / ((z[0] - a[0]) || 1)); return lz(a[c], z[c], q) * h; };
+      var x0 = p[0][0], x1 = p[m - 1][0], dx = (x1 - x0) / K;
+      for (k = 0; k < K; k++) { var x = x0 + dx * (k + .5), v = en(x, 1), a = en(x, 2), mer = Math.abs(a - v), suelo = Math.max(v, a), t = Math.max(0, b - suelo); zonas.push([x, Math.min(v, a), suelo, a < v ? 17 : 18, mer * 1.35, 0], [x, suelo, b, 19, t * .8, 1]); tot += mer * 1.35 + t * .8; }
+      zonas.forEach(function (z, q) { var c = q === zonas.length - 1 ? n.n - i : Math.round(n.n * z[4] / (tot || 1)), alto = z[2] - z[1];
+        for (var j = 0; j < c && i < n.n; j++, i++) { var f = az(0, i), y = z[5] ? 2 + Math.pow(f, 1.45) * Math.max(0, alto - 4) : 2 + f * Math.max(0, alto - 3); n.pon(i, (z[0] + (az(2, i) - .5) * dx) * w, z[1] + y, 0, z[0], 0, .8, az(1, i) * TAU, 1.02, z[3], z[5] ? 1 - .55 * f : 1); } });
+      n.nada(i, w / 2, b - 4); n.tw = .28;
+    },
+    /* Un montón que se separa: cada parte, su color y su trozo */
+    separa: function (n, w, h, d, V) {
+      var q = V ? NEUTRO : d.partes.filter(function (x) { return x[1] > 0; }), t = q.reduce(function (a, x) { return a + x[1]; }, 0) || 1, hueco = q.length > 1 ? 9 : 0, r = Math.min(h / 2 - 2, 15), util = w - 4 - hueco * (q.length - 1), x = 2, i = 0; n.tw = .28;
+      var largos = q.map(function (z) { return Math.max(r * .9, z[1] / t * util); }), sob = largos.reduce(function (a, z) { return a + z; }, 0) - util; largos[0] -= Math.max(0, sob);
+      q.forEach(function (z, k) { var L = largos[k], c = k === q.length - 1 ? n.n - i : Math.round(n.n * L / util); for (var j = 0; j < c && i < n.n; j++, i++) { var u = (j + .5) / c, e = Math.min(1, Math.sqrt(Math.min(u * L, (1 - u) * L) / r + .06)); n.tubo(i, x + u * L, h / 2, 0, 1, r * e, u, 1.05, z[0], 1, k); } x += L + hueco; });
+    },
+    /* Una pieza por dentro: abajo lo que pusiste, encima lo que ha ganado */
+    pieza: function (n, w, h, d, V) {
+      var r = Math.min(w, h) / 2 - 3, q = V ? [[7, .7], [13, .3]] : d.partes, de = reparto(q); n.tw = .28;
+      for (var i = 0; i < n.n; i++) { var u = (i + .5) / n.n, y = 1 - 2 * u, o = Math.sqrt(Math.max(0, 1 - y * y)), a = az(1, i) * TAU, s = r * (.86 + .14 * az(2, i)), k = de(u); n.pon(i, w / 2, h / 2 + y * s, -y, u, o * s, 0, a, 1.05, q[k][0], 1); }
+    },
     linea: function (n, w, h, d, V) {
       var v = V ? [0, .2, .3, .45, .55, .7, .8, 1] : d.v, m = v.length, y = function (q) { return 8 + (1 - q) * (h - 24); }, q = camino(v.map(function (z, k) { return [3 + k / (m - 1) * (w - 14), y(z)]; })), nb = Math.min(800, n.n * .09 | 0), i; n.tw = .6;
       for (i = 0; i < n.n; i++) { var u = az(2, i), e = q(u); if (i >= n.n - nb) n.bola(i, w - 11, y(v[m - 1]), 6.2, 1, .95, 19); else if (i % 10 < 4) n.tubo(i, e[0], e[1], e[2], e[3], 1.7, u, .95, 19, 1); else { var k = az(0, i); k *= k; n.pon(i, e[0], e[1] + 2 + k * Math.max(0, h - 4 - e[1]), 0, u, 0, .8, az(1, i) * TAU, .85, 19, .6 * (1 - k * .8)); } }
     },
     /* Columnas apiladas: cada una, [[color, alto 0–1], …] */
     columnas: function (n, w, h, d, V) {
-      var C = V && d.priv !== false ? d.c.map(function (c, k) { return [[(k % 9) + 1, .55]]; }) : d.c, m = C.length, paso = w / m, r = Math.min(17, paso * (d.g || .36)), tot = 0, i = 0; n.tw = .6;
+      var alto = d.justo ? h : h - 10, pie = d.justo ? h : h - 4, C = V && d.priv !== false ? d.c.map(function (c, k) { return [[(k % 9) + 1, .55]]; }) : d.c, m = C.length, paso = w / m, r = Math.min(17, paso * (d.g || .36)), tot = 0, i = 0; n.tw = .6;
       C.forEach(function (c) { c.forEach(function (x) { tot += Math.max(0, x[1]) + .012; }); });
       var s = densidad(n.n, tot * h * r * 2);
-      C.forEach(function (c, k) { var y = h - 4; c.forEach(function (x) { if (!(x[1] > 0)) return; var a = Math.max(2, x[1] * (h - 10)), q = Math.min(n.n - i, Math.round((x[1] + .012) / tot * n.n)); i = columna(n, i, q, paso * (k + .5), y, a, r, x[0], k, s); y -= a; }); });
+      C.forEach(function (c, k) { var y = pie; c.forEach(function (x) { if (!(x[1] > 0)) return; var a = Math.max(2, x[1] * alto), q = Math.min(n.n - i, Math.round((x[1] + .012) / tot * n.n)); i = columna(n, i, q, paso * (k + .5), y, a, r, x[0], k, s); y -= a; }); });
       n.nada(i, w / 2, h - 6);
     },
     rios: function (n, w, h) { var i = 0, m = n.n / 3 | 0; n.tw = .6; for (var k = 0; k < 3; k++) i = hilera(n, i, m, trazo(function (u) { return [u * w, h * .5 + (k - 1) * lz(h * .27, 5, suave(u * 1.15)) + Math.sin(u * 7 + k * 2.1) * lz(8, 2, u)]; }), 3, 3, [19, 16, 18][k], .95, .1, 1); n.nada(i, w, h / 2); },
@@ -179,7 +205,7 @@ var ARENA = (function () {
     var freno = this.busca ? 1 : calma > 17000 ? cl(1 - (calma - 17000) / 3000) : 1; if (freno <= 0) { this.vivo = false; return; }
     this.mover(dt * freno); this.pintar(); requestAnimationFrame(this.paso);
   };
-  function tapada(l) { if (l.c.classList.contains("arena-cine")) return false; if (document.getElementById("hud") || document.getElementById("patio") || document.getElementById("cerrojo") || document.getElementById("visor")) return true; var f = document.getElementById("flujo"); return !!(f && !f.hidden && !f.contains(l.c) && !(l.host && l.host.id === "hoja")); }
+  function tapada(l) { if (l.c.classList.contains("arena-cine")) return false; if (document.getElementById("hud") || document.getElementById("patio") || document.getElementById("mesaapp") || document.getElementById("cerrojo") || document.getElementById("visor")) return true; var f = document.getElementById("flujo"); return !!(f && !f.hidden && !f.contains(l.c) && !(l.host && l.host.id === "hoja")); }
   L.mover = function (dt) {
     var yo = this, e = 1 - Math.exp(-dt * 7); this.t += dt; this.en *= Math.exp(-dt * 2.4); var viva = 0;
     this.cada(function (n) {
@@ -187,7 +213,7 @@ var ARENA = (function () {
       if (n.gira != null) { n.pos[4] += ((n.gira ? 1.05 : 0) - n.pos[4]) * e; if (n.gira) { n.pos[3] += dt * 1.6; } else { var z = -Math.PI / 2 + Math.round((n.pos[3] + Math.PI / 2) / TAU) * TAU; n.pos[3] += (z - n.pos[3]) * e; } }
       if (n.fin && yo.t > n.fin) n.al += (0 - n.al) * (1 - Math.exp(-dt * 9)); if (n.sel !== undefined) { n.gr = n.gr || new Float32Array(12).fill(1); for (var k = 0; k < 12; k++) n.gr[k] += ((n.sel == null || k === n.sel || k === 11 ? 1 : .45) - n.gr[k]) * e; }
     });
-    this.tl += dt * lz(.3, 1, viva);
+    this.tl += dt * (this.busca ? 3.2 : lz(.3, 1, viva));
     this.sueltas = this.sueltas.filter(function (n) { var v = yo.t - n.t0 < n.dur + n.ret + .3; if (!v) yo.soltar(n); return v; });
     for (var k in this.N) if (this.N[k].fin && this.N[k].al < .02) { this.soltar(this.N[k]); delete this.N[k]; }
   };
@@ -229,8 +255,8 @@ var ARENA = (function () {
     els.forEach(function (e) {
       var x = _arenas[e.dataset.ar]; if (!x || !F[x.forma]) return; var k = e.dataset.k, w = e.offsetWidth, h = e.offsetHeight, s = sitio(e, host), f = firma(x, w, h, V), n = l.N[k], pr = !!e.dataset.principal;
       if (n && !n.fin && n.firma === f) { n.org = s; if ("sel" in x.d) n.sel = x.d.sel; if (n.gira != null) n.gira = !!l.busca; quedan[k] = n; return; }
-      var nu = new Nube(Number(e.dataset.n) || (pr ? NP : 2600)); nu.org = s; nu.firma = f; nu.principal = pr; nu.vibra = !!x.d.vibra; nu.hacer = function () {
-        F[x.forma](nu, w, h, x.d, V); if (x.forma === "aro") nu.gira = !!l.busca; if ("sel" in x.d) nu.sel = x.d.sel;
+      var nu = new Nube(Number(e.dataset.n) || cuantos(w, h, pr)); nu.org = s; nu.firma = f; nu.principal = pr; nu.vibra = !!x.d.vibra; nu.hacer = function () {
+        F[x.forma](nu, w, h, x.d, V); nu.tw = nu.tw >= .5 ? .5 : .28; /* dos velocidades: líneas y montones */ if (x.forma === "aro") nu.gira = !!l.busca; if ("sel" in x.d) nu.sel = x.d.sel;
         var don = ARENA.dones[k]; delete ARENA.dones[k]; var de = don || (n && !n.fin ? n : pr ? viejoP : null); if (de === viejoP && de && de !== n) { nu.desde(de, l.t, 0, de.org[0] - nu.org[0] + desliz - hx, de.org[1] - antesScroll + host.scrollTop - hy - nu.org[1]); }
         else if (de) nu.desde(de, l.t, 0, de.org[0] - nu.org[0], de.org[1] - nu.org[1]); else if (pr && sem) { for (var i = 0; i < nu.n; i++) { var a = i / nu.n * TAU - Math.PI / 2, j = i * 8; nu.f[j] = sem.x + Math.cos(a) * sem.r - nu.org[0]; nu.f[j + 1] = sem.y + Math.sin(a) * sem.r + host.scrollTop - nu.org[1]; nu.f[j + 2] = 0; nu.f[j + 3] = .9; nu.f[j + 4] = nu.a[i * 12 + 8]; nu.f[j + 5] = 1; } } else nu.deCerca();
         nu.t0 = quieto() ? l.t - 9 : l.t; nu.dur = de ? .95 : .85; nu.ret = .38; nu.sucio = true; nu.listo = true;
@@ -257,7 +283,7 @@ var ARENA = (function () {
     deslizada: function (x) { desliz = x; },
     pulso: function (x) { if (!uno || quieto()) return; uno.en = Math.min(1, uno.en + (x || .35)); uno.despertar(); },
     /* Mientras se piden los precios, el aro se abre y gira lo que tarde la respuesta */
-    buscar: function (si) { var l = uno; if (!l) return; l.busca = si; for (var k in l.N) if (l.N[k].gira != null) l.N[k].gira = si; if (!quieto()) l.despertar(); },
+    buscar: function (si) { var l = uno; if (!l) return; l.busca = si; for (var k in l.N) if (l.N[k].gira != null) l.N[k].gira = si; if (si) l.en = Math.max(l.en, .5); /* barrido mientras se revisa */ if (!quieto()) l.despertar(); },
     /* Un chorro de un sitio a otro (elementos o puntos): dinero que se mueve */
     chorro: function (de, a, c0, c1, op) {
       if (quieto() || !uno || !uno.host || !uno.W) return; op = op || {}; var host = uno.host, l = uno; if (!l.c.isConnected) return;

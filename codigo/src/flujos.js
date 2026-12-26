@@ -223,6 +223,7 @@ function flujoCorte(soloIds) {
       /* La que tienes en pantalla se queda en pantalla aunque ahora pueda llevarla Yahoo. */
       var r0 = filaActual(); if (r0 && cuentaYahoo(S, r0.pos)) F.mano[r0.pos.id] = true;
       if (!F.post) { F.corte = null; cargarFilas(); if (!paso() && !F.post) return pintarF(); }
+      if ($("#flujo .ct-cuerpo")) { if (!document.querySelector('#flujo .ct-cuerpo input:focus') && cabeCorta() && !Array.prototype.some.call(document.querySelectorAll("#flujo .ct-cuerpo input"), function (i) { return i.value; })) pintarCorta(); return; }
       var r = filaActual();
       if (r && F.fase === "valor" && !F.buf && !F.entradas[r.pos.id]) prefijar();
       if (r && F.fase === "valor") pintarF();
@@ -862,9 +863,29 @@ function flujoCorte(soloIds) {
   };
   fl.onpointerup = fl.onpointercancel = fl.onpointerleave = function () { clearTimeout(largo); };
   }
+  /* ---------- 2.23 · Foto corta: con 3 cifras o menos por poner, todas en una pantalla ---------- */
+  function faltanCorta() { return F.filas.filter(function (r) { return !F.entradas[r.pos.id]; }); }
+  function cabeCorta() { var l = faltanCorta(); return !F.unaAuna && l.length > 0 && l.length <= 3 && !F.pasos.some(function (s) { return s.t === "fx" && !F.fxOk[s.m]; }) && l.every(function (r) { return r.anterior && !porUnidad(r) && !r.pos.mercado; }) && !(soloIds && l.length === 1); }
+  function pintarCorta() {
+    var l = faltanCorta(), hechas = F.filas.length + F.autos.length - l.length, tot = F.filas.length + F.autos.length;
+    var filas = l.map(function (r) { var mon = monDe(r); return '<label class="ct-fila">' + identidadPos(r.pos) + '<span class="txt"><strong>' + esc(r.pos.name) + "</strong><small>" + (r.natSugerido !== natDe(r.anterior) ? "Con tus movimientos " : "Antes ") + dinero(r.natSugerido, mon, 2) + '</small></span><span class="ct-campo"><input type="text" inputmode="decimal" autocomplete="off" name="ct:' + r.pos.id + '" aria-label="Cuánto vale ' + esc(r.pos.name) + '" placeholder="Igual"><i>' + esc((MONEDAS[mon] || {}).simbolo || mon) + "</i></span></label>"; }).join("");
+    abrirFlujo('<div class="fm-cab"><button class="icobtn" data-f="salir" aria-label="Salir">' + icono("cerrar", 18) + '</button><div class="fm-tit"><b>' + esc(soloIds ? "Actualizar valor" : "Foto de " + mesDeFoto(F.fecha)) + '</b></div><span class="fm-hueco"></span></div><div class="ct-cuerpo"><div class="ad-aro">' + arena("avance", { f: tot ? hechas / tot : 0 }, { k: "avance", principal: true, clase: "ar-todo" }) + '<b class="num">' + hechas + " de " + tot + '</b></div><h1 class="flujo-titulo">' + (l.length === 1 ? "Falta una cifra" : "Faltan " + l.length + " cifras") + '</h1><p class="flujo-sub">Deja en blanco lo que siga igual.</p><div class="panel lista">' + filas + '</div></div><div class="fm-pie"><button type="button" class="btn prim ancho" data-f="ctListo">Listo</button><button type="button" class="textlink" data-f="ctUna">Prefiero una a una</button></div>', { alAccion: accionCorta, alCambiar: function () {} });
+    $("#flujo").classList.toggle("fm", true);
+  }
+  function accionCorta(a) {
+    if (a === "salir") return accion("salir");
+    if (a === "ctUna") { F.unaAuna = true; prefijar(); return pintarF(); }
+    if (a !== "ctListo") return; var l = faltanCorta(), mal = null;
+    var leidas = l.map(function (r) { var i = document.querySelector('#flujo [name="ct:' + r.pos.id + '"]'), t = i.value.trim(), limpio = t.replace(/\s|€/g, ""); if (t && !/^-?[\d.]*(,\d{0,2})?$/.test(limpio)) mal = mal || i; return t ? aCent(limpio) : r.natSugerido; });
+    if (mal) { mal.focus(); return avisar("Escribe la cifra como 1.808,50"); }
+    var sube = l.filter(function (r, k) { return document.querySelector('#flujo [name="ct:' + r.pos.id + '"]').value.trim() && fueraDeUmbral(r, leidas[k]); })[0];
+    var clave = JSON.stringify(leidas); if (sube && F.ctOk !== clave) { F.ctOk = clave; var ii = document.querySelector('#flujo [name="ct:' + sube.pos.id + '"]'); ii.closest(".ct-fila").classList.add("aviso"); ii.focus(); return avisar(sube.pos.name + " cambia mucho. Si es correcto, pulsa Listo otra vez"); }
+    l.forEach(function (r, k) { var mon = monDe(r); F.entradas[r.pos.id] = { nat: leidas[k], rate: mon !== base() ? (F.fx[mon] || cambioActual(S, mon)) : undefined, saltada: false }; });
+    F.i = F.pasos.length; vibrar("exito"); pintarF();
+  }
   montarGestosCorte();
   prefijar();
-  pintarF();
+  if (cabeCorta()) pintarCorta(); else pintarF();
   if (borrador) avisar(F.fecha === hoyISO() ? "Sigues donde estabas" : "Sigues la foto del " + fechaCorta(F.fecha), function () { borrarBorradorFoto(); cerrarFlujo(); flujoCorte(); }, "Empezar de nuevo");
 }
 
@@ -1103,7 +1124,7 @@ function previsualizarImport(imp) {
   });
 }
 
-/* El menú del «+» es la rueda (ui.js · montarRueda). */
+/* El menú del «+» es el abanico (arrastre.js). */
 /* ---------- Apuntar un movimiento en cuatro pasos: qué, dónde, cuánto, confirmar ---------- */
 
 /* ---------- Apuntar: tres verbos [2.4 · fase 5 · A3, A6, C3] ----------
@@ -1603,6 +1624,7 @@ function flujoMovimiento(kind, pre) {
       }, (entrada ? "Entrada y " + MOV[xx.kind].apuntado.toLowerCase() : MOV[xx.kind].apuntado) + (ing ? " · y el ingreso" : "") + (cerrarla ? " · posición cerrada: " + p.name : ""), !!pre.volver);
       var nuevos = revisarLogros(S); if (nuevos.length) guardar();
       if (pre.volver) return pre.volver(true);
+      arenaDe(xx.kind === "in" ? "entro" : xx.kind === "out" ? "salio" : "movi");
       if (nuevos.length) celebrarLogro(nuevos[0]);
     };
     /* 2.10.2 · Nunca mezclar: una posición que va por participaciones no admite un movimiento sin ellas. */
@@ -1931,7 +1953,7 @@ function arrancar() {
   /* Tocar fuera de una hoja con algo escrito no la cierra: avisa, y la ✕ o Cancelar sí la cierran. */
   $("#velo").onclick = function () { if (Date.now() - (window._hojaAbiertaEn || 0) < 450) return; /* el clic del mismo toque que abrió la hoja no la cierra */ if ($("#hoja").dataset.sucio) { vibrar("ligero"); return avisar("Tienes algo sin guardar. Para salir sin guardar, toca la ✕"); } cerrarHoja(); };
   montarVolverAjustes(); montarDeslizarPestanas();
-  montarTirar();
+  montarArrastre();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */
   arrastreHoja();
