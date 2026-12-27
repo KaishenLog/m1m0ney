@@ -451,7 +451,7 @@ function identidadPos(p) {
   return insignia(p.icono || t.icono || "punto", p.forma || t.forma || "circulo", p.color || t.color || 0, 40);
 }
 /* objetivo (opcional): { idGrupo: % } del plan de reparto → un aro fino por fuera con el reparto al que quieres llegar. */
-function anillo(grupos, total, conTotal, dim, objetivo) {
+function anillo(grupos, dim, objetivo, uc, enlace) {
   var aro = "";
   if (objetivo) {
     var R2 = 72, L2 = 2 * Math.PI * R2, acc2 = 0, ids = grupos.map(function (g) { return g.grupo.id; });
@@ -463,21 +463,67 @@ function anillo(grupos, total, conTotal, dim, objetivo) {
       acc2 += o * L2; return o > 0 ? c : "";
     }).join("");
   }
-  /* 2.23 · Lo que tienes, en arena; tu objetivo, sólido y fino por fuera */
-  var sel = ui.filtro ? grupos.map(function (g) { return g.grupo.id; }).indexOf(ui.filtro) : -1;
-  var granos = grupos.length ? arena("aro", { partes: grupos.map(function (g) { return [g.grupo.color ? g.grupo.color % 13 : 13, Math.max(0, g.val)]; }), sel: sel < 0 || sel > 10 ? null : sel }, { k: "aro", principal: true, clase: "ar-anillo" }) : "";
-  var leyenda = grupos.map(function (g) {
-    /* Una sola diana por fila [A7]: toda la fila abre el grupo (o filtra si no hay nada dentro que ver). */
-    var abre = dim && g.n > 1, accion = abre ? "grupo:" + dim + ":" + esc(g.grupo.id) : conTotal ? "" : "filtro:" + esc(g.grupo.id);
-    var dentro = abre ? '<span class="entrar" aria-hidden="true"><span class="num">' + g.n + "</span>" + icono("adelante", 14) + "</span>" : '<span class="entrar vacio-e"></span>';
-    return '<div class="ley-fila"' + (ui.filtro && ui.filtro !== g.grupo.id ? ' style="opacity:.45"' : "") + '><button type="button" data-a="' + accion + '" aria-label="' + esc(g.grupo.nombre) + ", " + pct(g.peso) + (abre ? ". Ver lo que hay dentro" : "") + '">' +
-      '<i class="pt" style="background:' + (g.grupo.color ? "var(--c" + g.grupo.color + ")" : "var(--ink-3)") + '"></i>' +
-      '<span class="n">' + esc(g.grupo.nombre) + '</span><span class="num">' + pct(g.peso) + (objetivo ? '<small class="obj-pct"> → ' + Math.round(objetivo[g.grupo.id] || 0) + " %</small>" : "") + "</span>" + dentro + "</button></div>";
-  }).join("");
-  return '<div class="reparto"><div class="anillo">' + granos + '<svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">' + aro + "</svg>" +
-    '<div class="centro"><div>' + (conTotal && grupos[0] ? '<b class="num">' + pct(grupos[0].peso) + "</b>" + esc(grupos[0].grupo.nombre) : '<b class="num">' + grupos.length + "</b>" + (grupos.length === 1 ? "grupo" : "grupos")) + "</div></div></div>" +
-    '<div class="leyenda">' + leyenda + "</div></div>" + (objetivo ? '<p class="tiny" style="margin:10px 2px 0">Aro fino: tu objetivo</p>' : "") + (grupos.length ? '<button type="button" class="desmontar" data-a="mesa">' + icono("puntos", 18) + "Desmontar en piezas</button><div class=\"mesa-ir\"><button type=\"button\" data-a=\"mesa:nomina\">Repartir</button><button type=\"button\" data-a=\"mesa:sacar\">Sacar</button><button type=\"button\" data-a=\"mesa:futuro\">Futuro</button></div>" : "");
+  /* Cada sector lleva dentro sus posiciones: es lo que sale al desmontarlo */
+  var filas = dim && uc ? filasVisibles(S, uc).filter(function (r) { return r.val > 0; }).sort(function (a, b) { return b.val - a.val; }) : [];
+  return repartoVivo("r-" + dim, grupos.map(function (g) {
+    return { id: g.grupo.id, nombre: g.grupo.nombre, c: g.grupo.color ? g.grupo.color % 13 : 13, color: g.grupo.color ? "var(--c" + g.grupo.color + ")" : "var(--ink-3)", val: Math.max(0, g.val), pct: g.peso, obj: objetivo ? Math.round(objetivo[g.grupo.id] || 0) : null,
+      ver: g.n > 1 ? "grupo:" + dim + ":" + g.grupo.id : "", hijos: filas.filter(function (r) { return claveGrupo(r.pos, dim) === g.grupo.id; }).map(function (r) { return { nombre: r.pos.name, val: r.val, ver: "verPos:" + r.pos.id }; }) };
+  }), { aro: aro, uno: "grupo", varios: "grupos", pie: grupos.length ? (S.settings.gestoAro ? "" : '<p class="tiny rep-pista">Un toque abre un sector; dos, todos.</p>') + '<div class="rep-pie"><button type="button" class="textlink" data-a="mesa">Abrir la mesa</button>' + (enlace || "") + "</div>" : "" });
 }
+/* 2.24 · Un gráfico de sectores que se desmonta con el dedo: el sector que tocas se aparta y enseña de qué está hecho.
+   items: [{id, nombre, c (arena), color (css), val, pct, obj, ver, hijos: [{nombre, val, ver, c, sub}]}]. o: {aro, uno, varios, pie, hoja} */
+var _repartos = {};
+function repartoVivo(clave, items, o) {
+  _repartos[clave] = { items: items, o: o }; ui.desm = ui.desm || {};
+  var ab = ui.desm[clave], iA = -1, todo = ab === "*"; items.forEach(function (x, k) { if (x.id === ab) iA = k; }); var x = items[iA], partes = [], atr = o.hoja ? "data-h" : "data-a";
+  items.forEach(function (g, k) { var H = (todo || k === iA) && g.hijos.length ? g.hijos : null; if (H) H.forEach(function (h, j) { partes.push([h.c == null ? g.c : h.c, Math.max(0, h.val), k, h.c == null && j % 2 ? .62 : 1]); }); else partes.push([g.c, g.val, k]); });
+  var abre = todo ? -1 : iA < 0 ? null : iA, puede = items.some(function (g) { return g.hijos.length; });
+  var hijos = function (g) {
+    return '<ul class="ley-hijos">' + g.hijos.map(function (h, j) {
+      var d = '<i class="pt" style="background:' + (h.color || g.color) + (h.c == null && j % 2 ? ";opacity:.62" : "") + '"></i><span class="n">' + esc(h.nombre) + '<small class="num">' + (h.texto || eur(h.val)) + '</small></span><span class="num">' + (h.pct || pct(g.val ? h.val / g.val * 100 : 0)) + "</span>";
+      return "<li>" + (h.ver ? '<button type="button" ' + atr + '="' + esc(h.ver) + '">' + d + "</button>" : "<span>" + d + "</span>") + "</li>"; }).join("") + (g.ver && !todo ? '<li><button type="button" class="ley-ver" ' + atr + '="' + esc(g.ver) + '">' + (g.verTxt || "Ver a fondo") + icono("adelante", 14) + "</button></li>" : "") + "</ul>";
+  };
+  var leyenda = items.map(function (g, k) {
+    var es = todo || k === iA, cuerpo = '<i class="pt" style="background:' + g.color + '"></i><span class="n">' + esc(g.nombre) + '</span><span class="num">' + pct(g.pct) + (g.obj != null ? '<small class="obj-pct"> → ' + g.obj + " %</small>" : "") + "</span>";
+    return '<div class="ley-fila' + (es ? " abierta" : "") + (abre != null && !es ? " lejos" : "") + '">' + (g.hijos.length ? '<button type="button" data-des="' + esc(clave + "|" + g.id) + '" aria-expanded="' + es + '" aria-label="' + esc(g.nombre) + ", " + pct(g.pct) + (es ? ". Volver a montar" : ". Desmontar") + '">' + cuerpo + '<span class="entrar" aria-hidden="true">' + icono("adelante", 14) + "</span></button>" : '<span class="ley-n">' + cuerpo + '<span class="entrar vacio-e"></span></span>') + "</div>" + (es && g.hijos.length ? hijos(g) : "");
+  }).join("");
+  var grande = abre != null || items.some(function (g) { return g.nombre.length > 18; });
+  return '<div class="rep-vivo' + (grande ? " grande" : "") + '" data-rep="' + esc(clave) + '"><div class="reparto"><div class="anillo' + (puede ? " toca" : "") + '">' + (items.length ? arena("aro", { partes: partes, abre: abre == null ? undefined : abre, sel: iA < 0 || iA > 10 ? null : iA }, { k: "aro" + (o.hoja ? "-" + clave : ""), principal: true, clase: "ar-anillo" }) : "") + '<svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">' + (o.aro || "") + "</svg>" +
+    '<div class="centro"><div>' + (x ? '<b class="num">' + pct(x.pct) + "</b><span>" + esc(x.nombre) + '</span><small class="num">' + eur(x.val) + "</small>" : '<b class="num">' + items.length + "</b>" + (items.length === 1 ? o.uno : o.varios)) + "</div></div></div>" +
+    '<div class="leyenda">' + leyenda + "</div></div>" + (o.pie || "") + "</div>";
+}
+/* Desmontar y volver a montar, sin repintar lo demás: la arena va de una forma a la otra */
+function desmontar(clave, id) {
+  var r = _repartos[clave], el = document.querySelector('[data-rep="' + clave + '"]'); if (!r || !el) return; ui.desm = ui.desm || {}; var ahora = ui.desm[clave];
+  var nuevo = id === "*" ? (ahora == null ? "*" : null) : ahora === id ? null : id; if (nuevo && nuevo !== "*" && !r.items.some(function (x) { return x.id === nuevo && x.hijos.length; })) return;
+  if (nuevo == null) delete ui.desm[clave]; else ui.desm[clave] = nuevo;
+  var foco = document.activeElement && el.contains(document.activeElement) && document.activeElement.dataset.des, caja = document.createElement("div"); caja.innerHTML = repartoVivo(clave, r.items, r.o); var nu = caja.firstChild; nu.classList.add("cambia"); el.replaceWith(nu);
+  if (foco) Array.prototype.some.call(nu.querySelectorAll("[data-des]"), function (b) { if (b.dataset.des === foco) { b.focus({ preventScroll: true }); return true; } });
+  vibrar("toque"); ARENA.pintar();
+  /* Si el aro se queda por encima de lo que ves, baja hasta él */
+  if (nuevo) requestAnimationFrame(function () { if (nu.getBoundingClientRect().top < 60) nu.scrollIntoView({ block: "start", behavior: quieto() ? "auto" : "smooth" }); });
+}
+/* Gestos del aro: un toque, ese sector; dos, todos (o montarlo); mantener pulsado, la mesa. Con teclado o lector, las filas hacen lo mismo. */
+if (typeof document !== "undefined") (function () {
+  var ult = null, espera = 0, p0 = null, tragar = 0, quita = function () { clearTimeout(espera); p0 = null; };
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest) return; var rep = e.target.closest(".rep-vivo"), clave = rep && rep.dataset.rep, r = rep && _repartos[clave], an = e.target.closest(".anillo.toca"), b = e.target.closest("[data-des]"), ab = (ui.desm || {})[clave]; if (!r) return;
+    if (e.timeStamp < tragar) { tragar = 0; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    /* El segundo toque manda, caiga donde caiga dentro del gráfico: el aro ya puede haber crecido */
+    if (ult && ult.clave === clave && e.timeStamp - ult.t < 340 && Math.hypot(e.clientX - ult.x, e.clientY - ult.y) < 40) {
+      e.preventDefault(); e.stopImmediatePropagation(); var nuevo = ult.antes == null ? "*" : null; ult = null; if (ab !== nuevo) { ui.desm = ui.desm || {}; if (ab != null) delete ui.desm[clave]; if (nuevo) desmontar(clave, "*"); else { ui.desm[clave] = "*"; desmontar(clave, "*"); } }
+      if (!S.settings.gestoAro) { S.settings.gestoAro = true; guardar(); } return; }
+    if (b) { var p = b.dataset.des.split("|"); return desmontar(p[0], p.slice(1).join("|")); }
+    if (!an) return; ult = { clave: clave, t: e.timeStamp, x: e.clientX, y: e.clientY, antes: ab };
+    var q = an.getBoundingClientRect(), dx = e.clientX - q.left - q.width / 2, dy = e.clientY - q.top - q.height / 2, d = Math.hypot(dx, dy) / (q.width / 2);
+    if (d < .55 || d > 1.2) { if (ab != null) desmontar(clave, "*"); return; }
+    var f = ((Math.atan2(dy, dx) + Math.PI / 2) / (Math.PI * 2) + 1) % 1, t = r.items.reduce(function (a, x) { return a + x.val; }, 0) || 1, ac = 0; r.items.some(function (x) { ac += x.val / t; if (f < ac) { desmontar(clave, x.id); return true; } });
+  }, true);
+  document.addEventListener("pointerdown", function (e) { quita(); if (e.button || !e.target.closest || !e.target.closest(".anillo.toca") || e.target.closest("#hoja")) return; p0 = [e.clientX, e.clientY]; espera = setTimeout(function () { p0 = null; tragar = performance.now() + 1200; vibrar("toque"); abrirMesa(); }, 480); }, { passive: true });
+  document.addEventListener("pointermove", function (e) { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 9) quita(); }, { passive: true });
+  ["pointerup", "pointercancel", "scroll"].forEach(function (t) { document.addEventListener(t, quita, { passive: true, capture: true }); });
+  document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest(".anillo.toca")) e.preventDefault(); });
+})();
 /* Línea de evolución: patrimonio y, debajo, lo aportado. rango: 6M, YTD, 1A, 5A o Todo. */
 var RANGOS_EV = [["6M", "6M"], ["YTD", "YTD"], ["1A", "1A"], ["5A", "5A"], ["todo", "Todo"]];
 function cortesEnRango(rango) {
@@ -722,15 +768,15 @@ function subResumen() {
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
   var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, t.val, false, ui.agrupar, obj) + (S.cortes.length > 1 ? '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button></div>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, ui.agrupar, obj, uc, S.cortes.length > 1 ? '<button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
     if (peor && peor.falta >= 100) html += '<button type="button" class="tarea te-faltan" data-a="plan"><span class="dot">' + icono("planificar", 18) + "</span><span><b>Te faltan " + eur(peor.falta) + " en " + esc(peor.nombre || "") + "</b><small>Ver el plan</small></span>" + icono("adelante", 18, "chev") + "</button>";
   }
-  var filas = filasVisibles(S, uc).filter(function (r) { return !ui.filtro || agruparClave(r.pos) === ui.filtro; }).sort(function (a, b) { return b.val - a.val; });
-  html += bloque(ui.filtro ? "Filtrado" : "Mayores posiciones", '<div class="panel lista">' + filas.slice(0, ui.filtro ? 99 : 5).map(filaPos(uc, t.val)).join("") + "</div>",
-    ui.filtro ? '<button class="textlink" data-a="filtro:">Quitar filtro</button>' : '<button class="textlink" data-a="sub:posiciones">Ver todas</button>');
+  var filas = filasVisibles(S, uc).sort(function (a, b) { return b.val - a.val; });
+  html += bloque("Mayores posiciones", '<div class="panel lista">' + filas.slice(0, 5).map(filaPos(uc, t.val)).join("") + "</div>",
+    '<button class="textlink" data-a="sub:posiciones">Ver todas</button>');
   var nc = S.cortes.length;
   html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-a="cortes">' + insignia("fotoMes", "cuadrado", 7, 40) +
     '<span class="txt"><strong>Tus fotos (' + nc + ")</strong><small>Ver, corregir o borrar una que salió mal</small></span>" + icono("adelante", 18, "chev") + "</button></div>";
@@ -739,15 +785,8 @@ function subResumen() {
 ACC_EXTRA.elegirDim = function () {
   var DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
   abrirHoja("Ver el reparto por", '<div class="panel lista">' + DIMS.map(function (d) { return '<button type="button" class="fila" data-h="d:' + d[0] + '"><span class="txt"><strong>' + d[1] + "</strong></span>" + (ui.agrupar === d[0] ? icono("check", 18) : "") + "</button>"; }).join("") + "</div>",
-    { alAccion: function (a) { if (a.indexOf("d:") === 0) { ui.agrupar = a.slice(2); ui.filtro = null; cerrarHoja(); pintar(); } } });
+    { alAccion: function (a) { if (a.indexOf("d:") === 0) { ui.agrupar = a.slice(2); cerrarHoja(); pintar(); } } });
 };
-function agruparClave(p) {
-  if (ui.agrupar === "tipo") return p.tipoId || "__sin";
-  if (ui.agrupar === "familia") { var f = familiaDe(S, p); return f ? f.id : "__sin"; }
-  if (ui.agrupar === "proveedor") return p.providerId || "__sin";
-  if (ui.agrupar === "moneda") return p.currency || base();
-  if (ui.agrupar === "riesgo") { var t = tipoDe(S, p); return "r" + (t ? t.riesgo || 3 : 3); }
-}
 function filaPos(uc, total) {
   return function (r) {
     var p = r.pos, prov = porId(S.proveedores, p.providerId), t = tipoDe(S, p);
@@ -1113,18 +1152,6 @@ function claveGrupo(p, dim) {
   if (dim === "riesgo") { var t = tipoDe(S, p); return "r" + (t ? t.riesgo || 3 : 3); }
 }
 var NOMBRE_DIM = { familia: "Familia", tipo: "Tipo", proveedor: "Proveedor", moneda: "Moneda", riesgo: "Riesgo" };
-function anilloQuieto(items, total, centro) {
-  var R = 52, L = 2 * Math.PI * R, acc = 0;
-  var segs = items.map(function (g) {
-    var frac = total ? g.val / total : 0, largo = Math.max(0, frac * L - (items.length > 1 ? 2 : 0));
-    var s = '<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + g.color + '" stroke-width="18" stroke-dasharray="' + largo.toFixed(2) + " " + L.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"/>';
-    acc += frac * L; return s;
-  }).join("");
-  return '<div class="reparto"><div class="anillo"><svg width="128" height="128" viewBox="0 0 128 128" style="transform:rotate(-90deg)"><circle cx="64" cy="64" r="52" fill="none" stroke="var(--surface-3)" stroke-width="18"/>' + segs + "</svg>" +
-    '<div class="centro"><div>' + centro + '</div></div></div><div class="leyenda">' + items.map(function (g) {
-      return '<div class="ley-fila"><span class="ley-n"><i class="pt" style="background:' + g.color + '"></i><span class="n">' + esc(g.nombre) + '</span><span class="num">' + pct(total ? g.val / total * 100 : 0) + "</span></span></div>";
-    }).join("") + "</div></div>";
-}
 function hojaGrupo(x) {
   var p = x.split(":"), dim = p[0], id = p.slice(1).join(":"), uc = estadoAlDia(S); if (!uc) return;
   var filas = filasVisibles(S, uc).filter(function (r) { return claveGrupo(r.pos, dim) === id; }).sort(function (a, b) { return b.val - a.val; });
@@ -1134,7 +1161,12 @@ function hojaGrupo(x) {
   var cuerpo = '<div class="figs tres">' + fig("Vale", eur(val), pct(g.peso) + " de todo", null) +
     fig("Aportado", eur(inv), hayParado ? "incluye dinero parado" : "dinero tuyo", null) +
     fig("Beneficio", '<span class="' + sgn(ben) + '">' + eurS(ben) + "</span>", inv ? pctSigno(ben / inv * 100) : "", null) + "</div>";
-  cuerpo += bloque("Reparto por posición", '<div class="panel pad">' + anilloQuieto(filas.map(function (r, k) { return { nombre: r.pos.name, val: r.val, color: colorPos(r, k) }; }), val, '<b class="num">' + filas.length + "</b>posiciones") + "</div>");
+  /* Una posición también se desmonta: lo que aportaste y lo que puso el mercado */
+  cuerpo += bloque("Reparto por posición", '<div class="panel pad">' + repartoVivo("g-" + dim + "-" + id, filas.filter(function (r) { return r.val > 0; }).map(function (r, k) {
+    var t = tipoDe(S, r.pos), c = r.pos.color || (t && t.color) || k % 12 + 1, parado = esParado(S, r.pos), b = r.val - r.inv;
+    return { id: r.pos.id, nombre: r.pos.name, c: c % 13, color: colorPos(r, k), val: r.val, pct: val ? r.val / val * 100 : 0, ver: "pos:" + r.pos.id, verTxt: "Ver la ficha",
+      hijos: parado ? [{ nombre: "Dinero parado", val: r.val }] : b >= 0 ? [{ nombre: "Aportado", val: r.inv, c: 19, color: "var(--tuyo)" }, { nombre: "Del mercado", val: b, c: 18, color: "var(--mercado)" }] : [{ nombre: "Queda de lo aportado", val: r.val, c: 19, color: "var(--tuyo)" }, { nombre: "Has perdido", val: 0, c: 17, color: "var(--neg)", texto: eurS(b), pct: r.inv ? pctSigno(b / r.inv * 100) : "" }] };
+  }), { uno: "posición", varios: "posiciones", hoja: true }) + "</div>");
   /* Un segundo corte del mismo grupo: dentro de una familia, por tipo; dentro de un tipo, por proveedor; si no, por moneda. */
   var dim2 = dim === "familia" ? "tipo" : dim === "tipo" || dim === "moneda" || dim === "riesgo" ? "proveedor" : "tipo";
   var sub = {}; filas.forEach(function (r) {

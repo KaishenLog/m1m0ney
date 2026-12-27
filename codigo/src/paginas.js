@@ -63,8 +63,8 @@ function pasarPagina(entra, cambio) {
   if (!!entra !== !!habia) cartaCrece(entra);
   if (entra) { var t = $("#cielo .pag-titulo"); if (t) t.focus({ preventScroll: true }); }
 }
-ACC_EXTRA.pagina = function (x) { pasarPagina(x !== "portada", function () { ui.sub = x; ui.filtro = null; }); };
-ACC_EXTRA.labIr = function (x) { pasarPagina(true, function () { ui.sub = "analisis"; ui.lab = x; ui.filtro = null; }); };
+ACC_EXTRA.pagina = function (x) { pasarPagina(x !== "portada", function () { ui.sub = x; }); };
+ACC_EXTRA.labIr = function (x) { pasarPagina(true, function () { ui.sub = "analisis"; ui.lab = x; }); };
 ACC_EXTRA.aj = function (x) { pasarPagina(!!x, function () { ui.aj = PAG_AJ[x] ? x : null; }); };
 
 /* ---------- Patrimonio: la portada está en portadas.js ---------- */

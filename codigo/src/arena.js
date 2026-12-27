@@ -72,9 +72,15 @@ var ARENA = (function () {
 
   /* ---------- Las formas. w, h: el hueco; d: tus datos; V: cifras ocultas ---------- */
   var F = {
+    /* d.partes: [[color, cuánto, grupo], …]. d.abre: el grupo desmontado (-1, todos): se aparta del aro y deja ver sus trozos */
     aro: function (n, w, h, d, V) {
-      var q = V ? NEUTRO : d.partes, de = reparto(q), r = Math.min(w, h) / 2 / 1.17, s = densidad(n.n, TAU * r * r * .3) * .95; n.pos = [w / 2, h / 2, r, -Math.PI / 2, 0]; n.tw = .8;
-      for (var i = 0; i < n.n; i++) { var u = (i + .5) / n.n, a = u * TAU, k = de(u); n.tubo(i, Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), .15, u, s, q[k][0], 1, k); }
+      var q = V ? NEUTRO : d.partes, de = reparto(q), ab = V ? null : d.abre, r = Math.min(w, h) / 2 / (ab == null ? 1.17 : 1.25), s = densidad(n.n, TAU * r * r * .3) * .95, t = q.reduce(function (a, p) { return a + p[1]; }, 0) || 1, ini = [], ac = 0, G = {};
+      q.forEach(function (p, k) { var g = p[2] == null ? k : p[2]; ini.push(ac); (G[g] = G[g] || [ac, 0])[1] = ac += p[1] / t; }); n.pos = [w / 2, h / 2, r, -Math.PI / 2, 0]; n.tw = .8;
+      for (var i = 0; i < n.n; i++) {
+        var u = (i + .5) / n.n, k = de(u), g = q[k][2] == null ? k : q[k][2], a = u * TAU, x = 0, y = 0, al = 1;
+        if (ab != null && (ab < 0 || ab === g)) { var f = q[k][1] / t * TAU, hu = Math.min(.05, f * .3), m = (G[g][0] + G[g][1]) * Math.PI, solo = G[g][1] - G[g][0] > .97; a = ini[k] * TAU + hu / 2 + (a - ini[k] * TAU) * (1 - hu / f); if (!solo) { x = Math.cos(m) * .1; y = Math.sin(m) * .1; } al = q[k][3] || 1; }
+        n.tubo(i, Math.cos(a) + x, Math.sin(a) + y, Math.cos(a), Math.sin(a), .15, u, s, q[k][0], al, Math.min(g, 11));
+      }
     },
     avance: function (n, w, h, d) { /* aro que se completa en verde */
       var r = Math.min(w, h) / 2 / 1.17; n.pos = [w / 2, h / 2, r, -Math.PI / 2, 0]; n.tw = .8;

@@ -2109,7 +2109,7 @@ body.con-hoja:not(.con-lienzo) :is(#cielo, #vista), body.con-hoja:not(.con-lienz
 .ar-separa { height: 38px; margin: 10px 0 14px; } .ficha-pieza { display: flex; align-items: center; gap: 16px; margin: 2px 0 14px; } .ar-pieza { width: 84px; height: 84px; flex: none; } .ficha-pieza span:not(.arena) { display: block; font-size: .9375rem; margin: 5px 0; } .ficha-pieza i, .ms-fila i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; flex: none; }
 button.mes-cab { width: 100%; min-height: 44px; text-align: left; } .ms-fila { display: flex; align-items: center; gap: 4px; min-height: 48px; } .ms-fila span { flex: 1; } .ms-fila small { display: block; color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .lin-punto.llega { animation: none; } } [data-movimiento="reducido"] .lin-punto.llega { animation: none; }
-.mesa-ir { display: flex; gap: 8px; margin-top: 8px; } .mesa-ir button { flex: 1; min-height: 44px; border-radius: 22px; background: var(--sup-2); border: 1px solid var(--filete); color: var(--tinta-1); font-size: .9375rem; min-width: 0; padding: 0 6px; }
+
 .calc-puesto-ley { background: #46acf0; } .calc-int-ley { background: #be70f4; }
 
 /* ---------- 2.23 · Foto corta ---------- */
@@ -2227,5 +2227,20 @@ button.mes-cab { width: 100%; min-height: 44px; text-align: left; } .ms-fila { d
   #mesaapp.ms-grande #ms-app { grid-template-columns: minmax(0, 1fr) 0; column-gap: 0; } #mesaapp.ms-grande #ms-cab { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); top: calc(var(--safe-t) + 8px); z-index: 3; } #mesaapp.ms-grande #ms-top, #mesaapp.ms-grande #ms-pie { display: none; }
 }
 @media (orientation: landscape) and (max-height: 540px) { #mesaapp #ms-top { gap: 5px; } #mesaapp #ms-esc { padding: 3px; gap: 1px; } #mesaapp #ms-esc button { min-height: 36px; font-size: 12.5px; padding: 0; letter-spacing: -.01em; } #mesaapp #ms-x { width: 42px; height: 42px; min-height: 0; } #mesaapp #ms-tot { font-size: 22px; } #mesaapp #ms-cab h1 { display: none; } #mesaapp #ms-ficha { height: 5.6rem; } #mesaapp #ms-pie { gap: 4px; } #mesaapp #ms-formas, #mesaapp #ms-hist { gap: 4px; } #mesaapp #ms-limp span { display: none; } #mesaapp #ms-hist #ms-limp { width: 44px; padding: 0; justify-content: center; } #mesaapp #ms-tiempo { height: 32px; } }
-/* Entrada desde el anillo */
-.desmontar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 14px; border-radius: 23px; border: 1px solid var(--filete-2); background: var(--sup-2); color: var(--tinta-1); font-weight: 600; }
+
+/* ---------- 2.24 · Gráficos de sectores que se desmontan ---------- */
+.anillo.toca { cursor: pointer; touch-action: manipulation; } .anillo .centro { pointer-events: none; } .anillo .centro > div { max-width: 78px; overflow-wrap: anywhere; line-height: 1.2; }
+.rep-vivo .reparto { align-items: start; } .ley-fila { transition: opacity .25s; } .ley-fila.lejos { opacity: .65; }
+.rep-vivo .leyenda { gap: 2px; } .ley-fila .entrar svg { transition: transform .25s var(--suave, ease); } .ley-fila.abierta .entrar svg { transform: rotate(90deg); } .ley-fila.abierta .n { font-weight: 600; }
+.ley-hijos { list-style: none; margin: 0 0 8px 4px; padding: 0 0 0 10px; border-left: 2px solid var(--filete-2); } .ley-hijos li > button, .ley-hijos li > span { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; font-size: .875rem; }
+.ley-hijos .n small { display: block; font-size: .8125rem; color: var(--ink-2); } .ley-hijos .n { line-height: 1.25; } .ley-hijos .ley-ver { color: var(--accent); gap: 4px; }
+.cambia .ley-hijos { animation: ley-sale .32s var(--suave, ease); } @keyframes ley-sale { from { opacity: 0; transform: translateX(-14px); } }
+@media (prefers-reduced-motion: reduce) { .cambia .ley-hijos { animation: none; } }
+.rep-vivo { scroll-margin-top: calc(var(--safe-t) + 60px); } .rep-vivo.grande .reparto { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; } .rep-vivo.grande .leyenda { width: 100%; }
+.rep-vivo.grande .anillo { width: 228px; height: 228px; } .rep-vivo.grande .anillo svg { width: 228px; height: 228px; } .rep-vivo.grande .centro > div { max-width: 124px; font-size: .875rem; color: var(--ink); } .rep-vivo.grande .centro b { font-size: 1.375rem; } .rep-vivo.grande .centro small { display: block; font-size: .875rem; color: var(--ink-2); margin-top: 2px; }
+@media (max-height: 500px) and (orientation: landscape) { .rep-vivo.grande .reparto { grid-template-columns: 228px minmax(0, 1fr); } }
+#mesaapp #ms-ficha { position: relative; } #mesaapp .ms-tira { position: absolute; left: 16px; right: 16px; bottom: 5px; display: flex; gap: 2px; height: 5px; } #mesaapp .ms-tira i { border-radius: 3px; min-width: 3px; }
+#mesaapp .ms-dos { white-space: normal; display: block; max-width: 7.4em; line-height: 1.12; }
+[data-texto="grande"] #mesaapp .ms-tira, [data-texto="enorme"] #mesaapp .ms-tira { position: static; margin-top: 5px; } [data-texto="grande"] #mesaapp #ms-ficha, [data-texto="enorme"] #mesaapp #ms-ficha { height: auto; min-height: 9.1rem; }
+.rep-pista { margin: 10px 0 0; text-align: center; } .rep-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; } .rep-pie .textlink { min-height: 44px; } .anillo.toca { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+[data-texto="enorme"] #mesaapp #ms-tot { font-size: 27px; } [data-texto="enorme"] #mesaapp #ms-limp span { display: none; } [data-texto="enorme"] #mesaapp #ms-hist #ms-limp { width: 44px; padding: 0; justify-content: center; }

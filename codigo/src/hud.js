@@ -1337,7 +1337,9 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["puntos", "La mesa", "En Patrimonio › Resumen, «Desmontar en piezas» o separar dos dedos sobre el anillo. Junta, corta, quita o amplía tus piezas, míralas por Hacienda, moneda o sitio y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],
+  var n = [["puntos", "Desmonta los gráficos", "Un toque en el aro aparta ese sector y enseña sus posiciones. Dos toques lo desmontan entero o lo montan. Mantener pulsado abre la mesa."],
+    ["patrimonio", "La mesa, por familias", "Doble toque en el vacío junta tus piezas en renta variable, renta fija y las demás; con otra luz, por moneda o por sitio. Doble toque en un grupo lo abre. En el anillo, tira de un sector para sacarlo de la cuenta."],
+    ["puntos", "La mesa", "En Patrimonio › Resumen, mantén pulsado el aro o separa dos dedos sobre él. Junta, corta, quita o amplía tus piezas y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],
     ["entro", "Repartir, Sacar y Futuro", "Echa tu nómina en cada destino y apúntalo todo de una vez. Tira de una pieza y mira cuánto te llega. Dibuja la línea que quieres y te digo cuánto poner al mes."],
     ["mas", "Arrastra desde el «+»", "Sin soltar, ve a Foto, Entró, Salió o Moví; te enseño los dos apuntes que más repites y quedan rellenos. Sustituye a la rueda que salía tirando hacia abajo."],
     ["grafica", "Gráficos de arena y línea", "La arena azul es lo que has puesto y la violeta, lo del mercado. Encima, una línea sólida que se lee bien. En «Tu camino», el peor tramo va marcado."],
