@@ -39,11 +39,11 @@ function labReparto(uc) {
     : '<table class="tabla lab-tabla"><tr><th>' + esc(LAB_DIMS.filter(function (d) { return d[0] === dim; })[0][1]) + '</th><th class="num">Vale</th><th class="num">Peso</th></tr>' +
       filas.map(function (g) { return '<tr><td><i class="lab-punto" style="background:' + colorGrupo(g.grupo) + '"></i>' + esc(g.grupo.nombre) + '</td><td class="num">' + eur(g.val) + '</td><td class="num">' + pct(g.peso) + "</td></tr>"; }).join("") + "</table>";
   html += bloque("Hoy", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, dim, obj, uc) + tabla +
-    (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + "</div>");
+    (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + "</div>", mesaBoton());
   /* Cómo volver a tu reparto solo con aportaciones */
   if (obj) html += bloque("Volver a tu reparto", labCorregir(uc, obj));
   /* En el tiempo */
-  html += bloque("En el tiempo", labEnElTiempo(dim, obj));
+  html += bloque("En el tiempo", labEnElTiempo(dim, obj), cortesOrdenados(S).length > 1 ? '<button type="button" class="hud-abre" data-hudcmp="peso:' + dim + '" aria-label="Ver tu reparto en el tiempo, a pantalla completa">' + icono("expandir", 18) + "</button>" : "");
   html += bloque("Planificador", '<button type="button" class="panel fila plan-entrada" data-a="plan">' + insignia("grafica", "hexagono", 7, 44) + '<span class="txt"><strong>' + (S.planes.length ? "Tu plan de reparto" : "Crea tu plan de reparto") + "</strong><small>" +
     (S.planes.length ? esc(resumenPlan()) : "Tu reparto objetivo por familia y cuánto meter cada mes") + "</small></span>" + icono("adelante", 18, "chev") + "</button>");
   return html;
@@ -95,7 +95,7 @@ function labEnElTiempo(dim, obj) {
     return o + '<path d="' + d + '" fill="none" stroke="' + colores[k] + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
   }).join("");
   var ley = '<div class="lab-ley">' + ids.map(function (k) { var u = series[k][cs.length - 1], p0 = series[k][0]; return '<span><i class="lab-punto" style="background:' + colores[k] + '"></i>' + esc(nombres[k]) + '&nbsp;<b class="num">' + pct(u) + "</b>" + (obj && obj[k] ? ' <small class="num">obj. ' + pct(obj[k]) + "</small>" : ' <small class="num">' + (u - p0 >= 0 ? "+" : "−") + Math.abs(u - p0).toFixed(1).replace(".", ",") + " pt</small>") + "</span>"; }).join("") + "</div>";
-  return '<div class="panel pad"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Peso de cada grupo en tus ' + cs.length + ' fotos">' + rejilla + lineas + fechas + "</svg>" + ley +
+  return '<div class="panel pad"><svg class="lab-tiempo" data-hudcmp="peso:' + dim + '" viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Peso de cada grupo en tus ' + cs.length + ' fotos">' + rejilla + lineas + fechas + "</svg>" + ley +
     (obj ? '<p class="tiny" style="margin:8px 2px 0">Línea discontinua: tu objetivo.</p>' : "") + "</div>";
 }
 

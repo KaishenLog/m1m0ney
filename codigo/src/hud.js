@@ -133,7 +133,7 @@ function abrirHud(op, origen) {
   var reducido = hudReducido();
   if (!reducido) {
     var r = origen && origen.getBoundingClientRect && (origen.closest(".panel, .bloque, .mini-tend") || origen).getBoundingClientRect();
-    if (r && r.width && !HUD.giro) {
+    if (r && r.width && (!HUD.giro || HUD.giro === 1)) {
       HUD.rectOrigen = r;
       el.animate([{ clipPath: "inset(" + r.top + "px " + (innerWidth - r.right) + "px " + (innerHeight - r.bottom) + "px " + r.left + "px round 18px)" }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
         { duration: 360, easing: "cubic-bezier(.32,.72,0,1)" });
@@ -145,6 +145,7 @@ function abrirHud(op, origen) {
 }
 function cerrarHud(ya) {
   if (!HUD) return;
+  if (ARENA.lienzo()) ARENA.lienzo().pausar(false);
   var H = HUD, el = H.el; HUD = null; if (H.ro) H.ro.disconnect();
   hudSensor(false);
   window.removeEventListener("keydown", hudTeclas, true);
@@ -153,6 +154,7 @@ function cerrarHud(ya) {
     el.remove();
     H.inertes.forEach(function (x) { x.inert = false; });
     document.body.classList.remove("con-hud");
+    ARENA.pintar();
     var o = H.origen; if (o && document.body.contains(o)) try { o.focus({ preventScroll: true }); } catch (e) {}
   };
   if (ya || hudReducido()) return fin();
@@ -179,7 +181,7 @@ var ICO_COMPARAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" 
 var ICO_ARRIBA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
 var ICO_ABAJO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 function hudMontar() {
-  var el = HUD.el;
+  var el = HUD.el; ["pointerup", "pointercancel"].forEach(function (t) { el.addEventListener(t, function () { if (ARENA.lienzo()) ARENA.lienzo().pausar(false); }, true); });
   el.addEventListener("click", hudClick);
   el.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr[data-hud]")) { e.preventDefault(); e.target.click(); } });
   el.addEventListener("pointerdown", function (e) {
@@ -198,6 +200,27 @@ function hudCapaUsable(k) {
   if (HUD.d.plana && (k === "pusiste" || k === "mercado")) return false;
   return true;
 }
+function hudGira() { return hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }); }
+/* 2.25 · La arena de la tarjeta viaja hasta aquí y se coloca bajo las líneas. Mientras mueves el rango se aparta; al soltar, vuelve. */
+function hudEnBordes(filas, w) { /* recorta la serie a la ventana, con el valor justo en cada borde */
+  var en = function (t) { for (var i = 1; i < filas.length; i++) if (filas[i][0] >= t) { var a = filas[i - 1], b = filas[i], q = (t - a[0]) / ((b[0] - a[0]) || 1); return b.map(function (v, k) { return a[k] + (v - a[k]) * q; }); } return filas[filas.length - 1].slice(); };
+  var d = filas.filter(function (x) { return x[0] > w.t0 && x[0] < w.t1; }); if (filas[0][0] <= w.t0) d.unshift(en(w.t0)); if (filas[filas.length - 1][0] >= w.t1) d.push(en(w.t1)); return d;
+}
+function hudArena(G) {
+  var g = HUD.el.querySelector(".hud-graf"), caja = g && g.querySelector(".hud-arena"), C = HUD.cmp, d = HUD.d, c = HUD.capas, w = HUD.win, AW = G.W - G.pl - G.pr, AH = G.H - G.pt - G.pb, dib = "";
+  if (g && !C && c.vale !== false && hudTramos(G.vis, hudA).length === 1 && G.vis.length > 1) {
+    var conB = (HUD.modo === "precio" || hudCapaUsable("pusiste")) && G.vis.every(function (k) { return hudB(k) != null; });
+    var P = hudEnBordes(G.vis.map(function (k) { var a = hudA(k), b = conB && c.mercado ? hudB(k) : a; return [d.ts[k], a, b]; }), w), yy = function (v) { return Math.max(0, Math.min(1, (G.y(v) - G.pt) / AH)); };
+    if (P.length > 1 && P[P.length - 1][0] > P[0][0]) dib = arena("capas", { p: P.map(function (q) { return [(G.x(q[0]) - G.pl) / AW, yy(q[1]), yy(q[2])]; }), vibra: 1 }, { k: "linea", principal: true });
+  } else if (g && C && C.modo === "peso" && d.peso) {
+    var ks = G.vis.filter(function (k) { return d.peso.porK[k]; }), or = d.peso.orden;
+    if (ks.length > 1) { var Q = hudEnBordes(ks.map(function (k) { return [d.ts[k]].concat(or.map(function (id) { return (d.peso.porK[k][id] || 0) / 100; })); }), w); if (Q.length > 1) dib = arena("estratos", { p: Q.map(function (q) { return [(G.x(q[0]) - G.pl) / AW].concat(q.slice(1)); }), c: or.map(function (id) { var x = d.peso.info[id].color; return x ? x % 13 : 13; }) }, { k: "linea", principal: true }); }
+  }
+  if (g && !caja) { caja = document.createElement("div"); caja.className = "hud-arena"; g.insertBefore(caja, g.firstChild); }
+  if (caja) { caja.style.cssText = "left:" + G.pl + "px;top:" + G.pt + "px;width:" + AW + "px;height:" + AH + "px"; caja.innerHTML = dib; }
+  HUD.el.classList.toggle("con-arena", !!dib && !ARENA.velado); HUD.el.classList.remove("mueve"); ARENA.pintar();
+}
+function hudArenaLuego(ms) { if (!HUD) return; var H = HUD; clearTimeout(H.tArena); H.tArena = setTimeout(function () { if (HUD !== H) return; var g = H.el.querySelector(".hud-graf"); if (g && H.G && H.vista === "grafico" && !(H.cmp && H.cmp.modo === "cruzar")) hudArena(H.G); else { H.el.classList.remove("con-arena", "mueve"); ARENA.pintar(); } }, ms); }
 function hudCabecera() {
   var g = HUD.giro, f = HUD.fuente;
   var sel = '<button type="button" class="hud-btn hud-selector hud-et" data-hud="serie" aria-label="Cambiar la serie: ' + esc(hudNombre(f, HUD.modo)) + '"><span>' + esc(hudNombre(f, HUD.modo)) + "</span> ▾</button>";
@@ -207,12 +230,11 @@ function hudCabecera() {
   var capas = hudBtn("capas", "Capas · " + hudNCapas(), { aria: 'aria-pressed="' + (HUD.hoja === "capas") + '"' });
   var rangos = hudRangos();
   /* 2.11 · «Tu mezcla»: asa para cerrar, la serie a la izquierda y Comparar y Girar a la derecha. Dibujar, Tabla y Capas bajan al pie. */
-  if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button>' +
-    '<div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' +
+  if (!g) return '<header class="hud-cab hud-cab-v"><div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' +
     hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"', dis: typeof abrirComparar !== "function" }) +
-    hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + hudSegPos() + "</header>";
+    cerrar + "</div>" + hudSegPos() + "</header>";
   var tabla = hudBtn("vista:" + (HUD.vista === "tabla" ? "grafico" : "tabla"), HUD.vista === "tabla" ? "Gráfico" : "Tabla", { aria: 'aria-pressed="' + (HUD.vista === "tabla") + '"' });
-  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + rangos + capas + tabla + hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"' }) + girar + "</header>";
+  return '<header class="hud-cab hud-cab-h">' + sel + rangos + capas + tabla + hudBtn("comparar", ICO_COMPARAR, { cls: "hud-ico", aria: 'aria-label="Comparar (C)" title="Comparar"' }) + girar + cerrar + "</header>";
 }
 function hudRangos() {
   var proy = HUD.capas.proyeccion && HUD.d.proy;
@@ -228,10 +250,12 @@ function hudSegPos() {
     '<button type="button" class="hud-btn" data-hud="compararPos"' + (hayCmp ? "" : ' disabled aria-label="Comparar %, pronto"') + ">Comparar %</button></div>";
 }
 function hudPintar() {
-  var el = HUD.el, g = HUD.giro;
-  el.classList.toggle("girado", g === 90); el.classList.toggle("girado-neg", g === -90);
+  /* 1: el móvil ya está tumbado (la web ha girado sola): mismo reparto apaisado, sin girar nada */
+  var tumbado = innerWidth > innerHeight && innerHeight < 500; if (tumbado) HUD.giro = 1; else if (HUD.giro === 1) HUD.giro = 0;
+  var el = HUD.el, g = HUD.giro; hudArenaLuego(0); el.classList.toggle("tumbado", g === 1);
+  el.classList.toggle("girado", g === 90 || g === 1); el.classList.toggle("girado-neg", g === -90);
   el.classList.toggle("precio", HUD.modo === "precio");
-  if (g) { el.style.width = innerHeight + "px"; el.style.height = innerWidth + "px"; el.style.transform = g === 90 ? "translateX(" + innerWidth + "px) rotate(90deg)" : "translateY(" + innerHeight + "px) rotate(-90deg)"; }
+  if (g && g !== 1) { el.style.width = innerHeight + "px"; el.style.height = innerWidth + "px"; el.style.transform = g === 90 ? "translateX(" + innerWidth + "px) rotate(90deg)" : "translateY(" + innerHeight + "px) rotate(-90deg)"; }
   else { el.style.width = ""; el.style.height = ""; el.style.transform = ""; }
   if (!el.querySelector(".hud-fondo")) {
     el.innerHTML = '<div class="hud-fondo"></div><div class="hud-velo"></div><div class="hud-rejilla"></div><div class="hud-util"></div>';
@@ -250,7 +274,7 @@ function hudPintar() {
     pieV = (pocas ? "" : hudRangos()) +
       '<div class="hud-pie">' + (pocas ? '<button type="button" class="hud-btn hud-largo" data-hud="hacerFoto">Hacer una foto ahora</button>' : mapa) +
       (pocas ? "" : hudBtn("dibujar", ICO_LAPIZ, { cls: "dib-btn hud-fab", aria: 'aria-pressed="' + dibOnV + '" aria-label="Dibujar (D) · abre las herramientas" title="Dibujar"' })) + "</div>" +
-      '<div class="hud-pie2">' + hudBtn("vista:tabla", ICO_ARRIBA + "<span>Tabla</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Ver la tabla"' }) + "</div>" +
+      '<div class="hud-pie2">' + hudBtn("vista:tabla", ICO_ARRIBA + "<span>Tabla</span>", { cls: "hud-asa-tabla", aria: 'aria-label="Ver la tabla"' }) + hudGira() + "</div>" +
       '<button type="button" class="hud-borde-der" data-hud="capas" aria-pressed="' + (HUD.hoja === "capas") + '" aria-label="Capas · ' + hudNCapas() + ' (serie y capas)"><i></i><i></i></button>';
   }
   el.querySelector(".hud-util").innerHTML = '<i class="hud-esq e1"></i><i class="hud-esq e2"></i><i class="hud-esq e3"></i><i class="hud-esq e4"></i>' +
@@ -274,7 +298,7 @@ function hudPintar() {
     if (HUD.ro) HUD.ro.disconnect();
     if (typeof ResizeObserver !== "undefined") {
       var gEl = el.querySelector(".hud-graf"), w0 = gEl.clientWidth, h0 = gEl.clientHeight, pend = false;
-      HUD.ro = new ResizeObserver(function () { if (!HUD || pend) return; if (gEl.clientWidth === w0 && gEl.clientHeight === h0) return; w0 = gEl.clientWidth; h0 = gEl.clientHeight; pend = true; requestAnimationFrame(function () { pend = false; if (HUD && document.body.contains(gEl)) hudDibujar(); }); });
+      HUD.ro = new ResizeObserver(function () { if (!HUD || pend) return; if (gEl.clientWidth === w0 && gEl.clientHeight === h0) return; w0 = gEl.clientWidth; h0 = gEl.clientHeight; pend = true; requestAnimationFrame(function () { pend = false; if (HUD && document.body.contains(gEl)) { hudDibujar(); hudArenaLuego(60); } }); });
       HUD.ro.observe(gEl);
     }
   }
@@ -697,6 +721,7 @@ function hudGestos() {
     if (HUD.enBorde || e.target.closest(".dib-sel, .dib-texto")) return;
     var tip = e.target.closest("[data-tip]"); if (tip && n() === 0 && !dibActivo()) { hudTip(tip); return; }
     try { g.setPointerCapture(e.pointerId); } catch (er) {}
+    if (ARENA.lienzo()) ARENA.lienzo().pausar(true);
     ptr[e.pointerId] = hudLocal(e, g);
     if (n() === 1 && dibDown(ptr[e.pointerId])) { gesto = { tipo: "dib" }; return; }
     if (n() === 2 && gesto && gesto.tipo === "dib") { dibCancelar(); gesto = null; }
@@ -770,7 +795,7 @@ function hudPonVentana(a, b, mantener) {
   if (span > L.t1 - L.t0) { a = L.t0; b = L.t1; }
   if (a < L.t0) { b += L.t0 - a; a = L.t0; } if (b > L.t1) { a -= b - L.t1; b = L.t1; } a = Math.max(a, L.t0);
   HUD.win = { t0: a, t1: b };
-  hudDibujar(); hudLectura();
+  HUD.el.classList.add("mueve"); hudDibujar(); hudLectura(); hudArenaLuego(170);
 }
 function hudZoom(gs, ab, dd) {
   var w = gs.win0, span = (w.t1 - w.t0) * gs.d0 / dd, G = HUD.G, tm = w.t0 + (gs.mid0 - G.pl) / (G.W - G.pl - G.pr) * (w.t1 - w.t0);
@@ -799,7 +824,7 @@ function hudTip(el) {
 }
 /* Cerrar deslizando hacia abajo desde la cabecera (solo en vertical) */
 function hudCabGesto() {
-  var cab = HUD.el.querySelector(".hud-cab"); if (!cab || HUD.giro) return;
+  var cab = HUD.el.querySelector(".hud-cab"); if (!cab || (HUD.giro && HUD.giro !== 1)) return;
   var y0 = null, dy = 0, activo = false;
   cab.addEventListener("pointerdown", function (e) { if (e.clientY > 110 + (parseFloat(getComputedStyle(HUD.el.querySelector(".hud-util")).paddingTop) || 0)) return; y0 = e.clientY; dy = 0; activo = false; });
   cab.addEventListener("pointermove", function (e) {
@@ -844,7 +869,7 @@ function hudSensor(on) {
   _hudSens = { desde: 0, quiere: null };
   _hudSens.fn = function (e) {
     if (!HUD || e.gamma == null) return;
-    var g = e.gamma, ahora = performance.now(), quiere = Math.abs(g) > 60 ? (g > 0 ? -90 : 90) : Math.abs(g) < 30 ? 0 : HUD.giro;
+    if (HUD.giro === 1) return; var g = e.gamma, ahora = performance.now(), quiere = Math.abs(g) > 60 ? (g > 0 ? -90 : 90) : Math.abs(g) < 30 ? 0 : HUD.giro;
     if (quiere === HUD.giro) { _hudSens.quiere = null; return; }
     if (_hudSens.quiere !== quiere) { _hudSens.quiere = quiere; _hudSens.desde = ahora; return; }
     if (ahora - _hudSens.desde >= 400) { HUD.giro = quiere; _hudGiro = quiere; _hudSens.quiere = null; hudPintar(); }
@@ -1006,7 +1031,7 @@ function hudPesoDatos() {
 function hudCmpTitulo() { var C = HUD.cmp; return "Comparar · " + (C.modo === "anios" ? "Años" : C.modo === "peso" ? "Peso por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", ""])[1].toLowerCase() : C.modo === "valor" ? "Valor" : C.modo === "cruzar" ? "Cruzar" : "Rendimiento"); }
 function hudCmpCab() {
   var C = HUD.cmp, g = HUD.giro;
-  var sel = '<button type="button" class="hud-btn hud-selector hud-et" data-hud="serie" aria-label="Cambiar lo que ves: ' + esc(hudCmpTitulo()) + '"><span>' + esc(hudCmpTitulo()) + "</span> ▾</button>";
+  var sel = '<button type="button" class="hud-btn hud-selector hud-et" data-hud="serie" aria-label="Cambiar lo que ves: ' + esc(hudCmpTitulo()) + '"><span>' + (g ? esc(hudCmpTitulo()) : "Comparar") + "</span> ▾</button>";
   var cerrar = hudBtn("cerrar", ICO_X, { cls: "hud-ico", aria: 'aria-label="Cerrar"' });
   var girar = hudBtn("girar", (g ? ICO_VERTICAL + "<span>Vertical</span>" : ICO_GIRAR + "<span>Girar</span>"), { aria: 'aria-label="' + (g ? "Volver a vertical" : "Girar a horizontal") + '"' });
   var seg, elegir, ver = '<div class="hud-seg cmp-ver" role="group" aria-label="Qué mirar">' + CMP_VER.map(function (x) { return '<button type="button" class="hud-btn" data-hud="cmpVer:' + x[0] + '" aria-pressed="' + (C.modo === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
@@ -1018,9 +1043,9 @@ function hudCmpCab() {
     elegir = C.modo === "peso" ? hudBtn("cmpDimElegir", "Por " + (CMP_DIMS.filter(function (x) { return x[0] === C.dim; })[0] || ["", "familia"])[1].toLowerCase() + " ▾", { aria: 'aria-pressed="' + (HUD.hoja === "dim") + '"' })
       : hudBtn("cmpElegir", "Series · " + C.series.length + (C.refs.length ? " + " + C.refs.length : ""), { aria: 'aria-pressed="' + (HUD.hoja === "comparar") + '"' });
   }
-  if (!g) return '<header class="hud-cab hud-cab-v"><button type="button" class="hud-asa" data-hud="cerrar" aria-label="Cerrar (o desliza hacia abajo)"><span></span></button><div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' + elegir +
-    hudBtn("girar", ICO_GIRAR, { cls: "hud-ico", aria: 'aria-label="Girar a horizontal (G)" title="Girar"' }) + "</div>" + ver + (seg ? '<div class="hud-fila2 cmp-fila2">' + seg + "</div>" : "") + "</header>";
-  return '<header class="hud-cab hud-cab-h">' + cerrar + sel + (C.modo === "anios" ? "" : hudRangos()) + elegir + girar + "</header>" + (C.modo === "cruzar" ? ver : "<!--seg-->" + ver + seg);
+  if (!g) return '<header class="hud-cab hud-cab-v"><div class="hud-fila1">' + sel + '<span class="hud-hueco"></span>' + elegir +
+    cerrar + "</div>" + ver + (seg ? '<div class="hud-fila2 cmp-fila2">' + seg + "</div>" : "") + "</header>";
+  return '<header class="hud-cab hud-cab-h">' + sel + (C.modo === "anios" ? "" : hudRangos()) + elegir + girar + cerrar + "</header>" + (C.modo === "cruzar" ? ver : "<!--seg-->" + ver + seg);
 }
 function hudCmpPintar() {
   var el = HUD.el, g = HUD.giro, C = HUD.cmp;
@@ -1034,12 +1059,12 @@ function hudCmpPintar() {
     '<div class="hud-graf" role="img" aria-label="' + esc(hudCmpResumen()) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' +
     (g ? '<aside class="hud-lado">' + seg + abajo + "</aside>" : abajo) + "</div>" +
     (g || C.modo === "anios" ? "" : hudRangos()) +
-    '<p class="hud-ayuda cmp-nota">' + nota + "</p>" + (HUD.hoja ? hudCmpHoja() : "") + '<div class="hud-vivo" aria-live="polite"></div>';
+    '<div class="hud-pie2"><p class="hud-ayuda cmp-nota">' + nota + "</p>" + (g ? "" : hudGira()) + "</div>" + (HUD.hoja ? hudCmpHoja() : "") + '<div class="hud-vivo" aria-live="polite"></div>';
   hudDibujar(); hudGestos(); hudLectura(); hudEncaja(); hudCabGesto();
   if (HUD.ro) HUD.ro.disconnect();
   if (typeof ResizeObserver !== "undefined") {
     var gEl = el.querySelector(".hud-graf"), w0 = gEl.clientWidth, h0 = gEl.clientHeight, pend = false;
-    HUD.ro = new ResizeObserver(function () { if (!HUD || pend || (gEl.clientWidth === w0 && gEl.clientHeight === h0)) return; w0 = gEl.clientWidth; h0 = gEl.clientHeight; pend = true; requestAnimationFrame(function () { pend = false; if (HUD && document.body.contains(gEl)) hudDibujar(); }); });
+    HUD.ro = new ResizeObserver(function () { if (!HUD || pend || (gEl.clientWidth === w0 && gEl.clientHeight === h0)) return; w0 = gEl.clientWidth; h0 = gEl.clientHeight; pend = true; requestAnimationFrame(function () { pend = false; if (HUD && document.body.contains(gEl)) { hudDibujar(); hudArenaLuego(60); } }); });
     HUD.ro.observe(gEl);
   }
 }
@@ -1111,7 +1136,7 @@ function hudCmpDibujar() {
         if (o > 0) cuerpo += '<text class="cmp-obj-et" x="' + (W - G.pr + 6) + '" y="' + ((y0 + y1) / 2 + 4).toFixed(1) + '">' + Math.round(o) + " %</text>";
         if (i < n - 1 && ac > 0 && ac < 100) cuerpo += '<line class="cmp-obj" x1="' + G.pl + '" x2="' + (W - G.pr) + '" y1="' + y1.toFixed(1) + '" y2="' + y1.toFixed(1) + '"/>';
       });
-      cuerpo += '<text class="cmp-obj-et" x="' + (W - G.pr + 6) + '" y="' + (G.pt + 2) + '">tu objetivo</text>';
+      cuerpo += '<text class="cmp-obj-et" x="' + (W - G.pr + 6) + '" y="' + (G.pt - 4) + '">objetivo</text>';
     }
   } else {
     lineas.forEach(function (l) {
@@ -1337,7 +1362,8 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["puntos", "Desmonta los gráficos", "Un toque en el aro aparta ese sector y enseña sus posiciones. Dos toques lo desmontan entero o lo montan. Mantener pulsado abre la mesa."],
+  var n = [["expandir", "Todos los gráficos se abren igual", "Mismo fondo, mismos colores y la misma arena, que viaja de la tarjeta a la pantalla completa. Mantén pulsado o separa dos dedos sobre cualquier gráfico para verlo en grande. Se cierra con la «✕», arriba a la derecha, o deslizando la cabecera hacia abajo."],
+    ["puntos", "Desmonta los gráficos", "Un toque en el aro aparta ese sector y enseña sus posiciones. Dos toques lo desmontan entero o lo montan. Mantener pulsado abre la mesa."],
     ["patrimonio", "La mesa, por familias", "Doble toque en el vacío junta tus piezas en renta variable, renta fija y las demás; con otra luz, por moneda o por sitio. Doble toque en un grupo lo abre. En el anillo, tira de un sector para sacarlo de la cuenta."],
     ["puntos", "La mesa", "En Patrimonio › Resumen, mantén pulsado el aro o separa dos dedos sobre él. Junta, corta, quita o amplía tus piezas y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],
     ["entro", "Repartir, Sacar y Futuro", "Echa tu nómina en cada destino y apúntalo todo de una vez. Tira de una pieza y mira cuánto te llega. Dibuja la línea que quieres y te digo cuánto poner al mes."],

@@ -468,15 +468,16 @@ function anillo(grupos, dim, objetivo, uc, enlace) {
   return repartoVivo("r-" + dim, grupos.map(function (g) {
     return { id: g.grupo.id, nombre: g.grupo.nombre, c: g.grupo.color ? g.grupo.color % 13 : 13, color: g.grupo.color ? "var(--c" + g.grupo.color + ")" : "var(--ink-3)", val: Math.max(0, g.val), pct: g.peso, obj: objetivo ? Math.round(objetivo[g.grupo.id] || 0) : null,
       ver: g.n > 1 ? "grupo:" + dim + ":" + g.grupo.id : "", hijos: filas.filter(function (r) { return claveGrupo(r.pos, dim) === g.grupo.id; }).map(function (r) { return { nombre: r.pos.name, val: r.val, ver: "verPos:" + r.pos.id }; }) };
-  }), { aro: aro, uno: "grupo", varios: "grupos", pie: grupos.length ? (S.settings.gestoAro ? "" : '<p class="tiny rep-pista">Un toque abre un sector; dos, todos.</p>') + '<div class="rep-pie"><button type="button" class="textlink" data-a="mesa">Abrir la mesa</button>' + (enlace || "") + "</div>" : "" });
+  }), { aro: aro, uno: "grupo", varios: "grupos", pie: grupos.length ? (S.settings.gestoAro ? "" : '<p class="tiny rep-pista">Un toque abre un sector; dos, todos.</p>') + '<div class="rep-pie">' + (enlace || "") + "</div>" : "" });
 }
 /* 2.24 · Un gráfico de sectores que se desmonta con el dedo: el sector que tocas se aparta y enseña de qué está hecho.
    items: [{id, nombre, c (arena), color (css), val, pct, obj, ver, hijos: [{nombre, val, ver, c, sub}]}]. o: {aro, uno, varios, pie, hoja} */
 var _repartos = {};
+function mesaBoton() { return '<button type="button" class="hud-abre" data-a="mesa" aria-label="Ver tu dinero, por piezas, a pantalla completa">' + icono("expandir", 18) + "</button>"; }
 function repartoVivo(clave, items, o) {
   _repartos[clave] = { items: items, o: o }; ui.desm = ui.desm || {};
   var ab = ui.desm[clave], iA = -1, todo = ab === "*"; items.forEach(function (x, k) { if (x.id === ab) iA = k; }); var x = items[iA], partes = [], atr = o.hoja ? "data-h" : "data-a";
-  items.forEach(function (g, k) { var H = (todo || k === iA) && g.hijos.length ? g.hijos : null; if (H) H.forEach(function (h, j) { partes.push([h.c == null ? g.c : h.c, Math.max(0, h.val), k, h.c == null && j % 2 ? .62 : 1]); }); else partes.push([g.c, g.val, k]); });
+  items.forEach(function (g, k) { var H = (todo || k === iA) && g.hijos.length ? g.hijos : null; if (H) H.forEach(function (h, j) { partes.push([h.c == null ? g.c : h.c, Math.max(0, h.val), k, h.c == null && j % 2 ? .62 : 1]); }); else partes.push([g.c, g.val, k, g.al || 1]); });
   var abre = todo ? -1 : iA < 0 ? null : iA, puede = items.some(function (g) { return g.hijos.length; });
   var hijos = function (g) {
     return '<ul class="ley-hijos">' + g.hijos.map(function (h, j) {
@@ -484,11 +485,11 @@ function repartoVivo(clave, items, o) {
       return "<li>" + (h.ver ? '<button type="button" ' + atr + '="' + esc(h.ver) + '">' + d + "</button>" : "<span>" + d + "</span>") + "</li>"; }).join("") + (g.ver && !todo ? '<li><button type="button" class="ley-ver" ' + atr + '="' + esc(g.ver) + '">' + (g.verTxt || "Ver a fondo") + icono("adelante", 14) + "</button></li>" : "") + "</ul>";
   };
   var leyenda = items.map(function (g, k) {
-    var es = todo || k === iA, cuerpo = '<i class="pt" style="background:' + g.color + '"></i><span class="n">' + esc(g.nombre) + '</span><span class="num">' + pct(g.pct) + (g.obj != null ? '<small class="obj-pct"> → ' + g.obj + " %</small>" : "") + "</span>";
+    var es = todo || k === iA, cuerpo = '<i class="pt" style="background:' + g.color + (g.al < 1 ? ";opacity:" + g.al : "") + '"></i><span class="n">' + esc(g.nombre) + '</span><span class="num">' + pct(g.pct) + (g.obj != null ? '<small class="obj-pct"> → ' + g.obj + " %</small>" : "") + "</span>";
     return '<div class="ley-fila' + (es ? " abierta" : "") + (abre != null && !es ? " lejos" : "") + '">' + (g.hijos.length ? '<button type="button" data-des="' + esc(clave + "|" + g.id) + '" aria-expanded="' + es + '" aria-label="' + esc(g.nombre) + ", " + pct(g.pct) + (es ? ". Volver a montar" : ". Desmontar") + '">' + cuerpo + '<span class="entrar" aria-hidden="true">' + icono("adelante", 14) + "</span></button>" : '<span class="ley-n">' + cuerpo + '<span class="entrar vacio-e"></span></span>') + "</div>" + (es && g.hijos.length ? hijos(g) : "");
   }).join("");
   var grande = abre != null || items.some(function (g) { return g.nombre.length > 18; });
-  return '<div class="rep-vivo' + (grande ? " grande" : "") + '" data-rep="' + esc(clave) + '"><div class="reparto"><div class="anillo' + (puede ? " toca" : "") + '">' + (items.length ? arena("aro", { partes: partes, abre: abre == null ? undefined : abre, sel: iA < 0 || iA > 10 ? null : iA }, { k: "aro" + (o.hoja ? "-" + clave : ""), principal: true, clase: "ar-anillo" }) : "") + '<svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">' + (o.aro || "") + "</svg>" +
+  return '<div class="rep-vivo' + (grande ? " grande" : "") + '" data-rep="' + esc(clave) + '"><div class="reparto"><div class="anillo' + (puede ? " toca" : "") + '">' + (items.length ? arena("aro", { partes: partes, sep: o.hoja ? 1 : undefined, abre: abre == null ? undefined : abre, sel: iA < 0 || iA > 10 ? null : iA }, { k: "aro" + (o.hoja ? "-" + clave : ""), principal: true, clase: "ar-anillo" }) : "") + '<svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">' + (o.aro || "") + "</svg>" +
     '<div class="centro"><div>' + (x ? '<b class="num">' + pct(x.pct) + "</b><span>" + esc(x.nombre) + '</span><small class="num">' + eur(x.val) + "</small>" : '<b class="num">' + items.length + "</b>" + (items.length === 1 ? o.uno : o.varios)) + "</div></div></div>" +
     '<div class="leyenda">' + leyenda + "</div></div>" + (o.pie || "") + "</div>";
 }
@@ -497,17 +498,20 @@ function desmontar(clave, id) {
   var r = _repartos[clave], el = document.querySelector('[data-rep="' + clave + '"]'); if (!r || !el) return; ui.desm = ui.desm || {}; var ahora = ui.desm[clave];
   var nuevo = id === "*" ? (ahora == null ? "*" : null) : ahora === id ? null : id; if (nuevo && nuevo !== "*" && !r.items.some(function (x) { return x.id === nuevo && x.hijos.length; })) return;
   if (nuevo == null) delete ui.desm[clave]; else ui.desm[clave] = nuevo;
-  var foco = document.activeElement && el.contains(document.activeElement) && document.activeElement.dataset.des, caja = document.createElement("div"); caja.innerHTML = repartoVivo(clave, r.items, r.o); var nu = caja.firstChild; nu.classList.add("cambia"); el.replaceWith(nu);
+  var foco = document.activeElement && el.contains(document.activeElement) && document.activeElement.dataset.des, caja = document.createElement("div"); caja.innerHTML = repartoVivo(clave, r.items, r.o); var nu = caja.firstChild, r0 = el.querySelector(".anillo").getBoundingClientRect(), r1; nu.classList.add("cambia"); el.replaceWith(nu); r1 = nu.querySelector(".anillo").getBoundingClientRect();
+  if (!quieto() && Math.abs(r0.width - r1.width) > 4) { var de = "translate(" + (r0.left + r0.width / 2 - r1.left - r1.width / 2) + "px," + (r0.top + r0.height / 2 - r1.top - r1.height / 2) + "px) scale(" + r0.width / r1.width + ")", op = { duration: 560, easing: "cubic-bezier(.3,.9,.25,1)" }; [nu.querySelector(".anillo svg"), nu.querySelector(".centro")].forEach(function (x) { if (x.animate) x.animate([{ transform: de }, { transform: "none" }], op); }); nu.querySelector(".leyenda").animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 360, delay: 90, fill: "backwards", easing: "cubic-bezier(.3,.9,.25,1)" }); }
   if (foco) Array.prototype.some.call(nu.querySelectorAll("[data-des]"), function (b) { if (b.dataset.des === foco) { b.focus({ preventScroll: true }); return true; } });
   vibrar("toque"); ARENA.pintar();
   /* Si el aro se queda por encima de lo que ves, baja hasta él */
   if (nuevo) requestAnimationFrame(function () { if (nu.getBoundingClientRect().top < 60) nu.scrollIntoView({ block: "start", behavior: quieto() ? "auto" : "smooth" }); });
 }
+/* 2.25 · Cómo se ve en grande el gráfico que tienes bajo el dedo: la mesa, si es un reparto; la línea, si es una evolución */
+function enGrande(t) { if (!t || !t.closest || (typeof HUD !== "undefined" && HUD)) return null; if (t.closest(".reparto") && t.closest(".anillo.toca") && !t.closest("#hoja")) return function () { abrirMesa(); }; var z = t.closest(".lab-tiempo"), l = t.closest(".graf-mix[data-hudabre], .mini-tend[data-hudabre]"); if (z) return function () { abrirComparar({ modo: "peso", dim: z.dataset.hudcmp.slice(5) }, z); }; return l ? function () { hudAbrirDesde(l.dataset.hudabre, l); } : null; }
 /* Gestos del aro: un toque, ese sector; dos, todos (o montarlo); mantener pulsado, la mesa. Con teclado o lector, las filas hacen lo mismo. */
 if (typeof document !== "undefined") (function () {
   var ult = null, espera = 0, p0 = null, tragar = 0, quita = function () { clearTimeout(espera); p0 = null; };
   document.addEventListener("click", function (e) {
-    if (!e.target.closest) return; var rep = e.target.closest(".rep-vivo"), clave = rep && rep.dataset.rep, r = rep && _repartos[clave], an = e.target.closest(".anillo.toca"), b = e.target.closest("[data-des]"), ab = (ui.desm || {})[clave]; if (!r) return;
+    if (!e.target.closest) return; if (e.timeStamp < tragar && e.target.closest(".graf-mix, .mini-tend, .lab-tiempo")) { tragar = 0; e.preventDefault(); e.stopImmediatePropagation(); return; } var rep = e.target.closest(".rep-vivo"), clave = rep && rep.dataset.rep, r = rep && _repartos[clave], an = e.target.closest(".anillo.toca"), b = e.target.closest("[data-des]"), ab = (ui.desm || {})[clave]; if (!r) return;
     if (e.timeStamp < tragar) { tragar = 0; e.preventDefault(); e.stopImmediatePropagation(); return; }
     /* El segundo toque manda, caiga donde caiga dentro del gráfico: el aro ya puede haber crecido */
     if (ult && ult.clave === clave && e.timeStamp - ult.t < 340 && Math.hypot(e.clientX - ult.x, e.clientY - ult.y) < 40) {
@@ -519,10 +523,10 @@ if (typeof document !== "undefined") (function () {
     if (d < .55 || d > 1.2) { if (ab != null) desmontar(clave, "*"); return; }
     var f = ((Math.atan2(dy, dx) + Math.PI / 2) / (Math.PI * 2) + 1) % 1, t = r.items.reduce(function (a, x) { return a + x.val; }, 0) || 1, ac = 0; r.items.some(function (x) { ac += x.val / t; if (f < ac) { desmontar(clave, x.id); return true; } });
   }, true);
-  document.addEventListener("pointerdown", function (e) { quita(); if (e.button || !e.target.closest || !e.target.closest(".anillo.toca") || e.target.closest("#hoja")) return; p0 = [e.clientX, e.clientY]; espera = setTimeout(function () { p0 = null; tragar = performance.now() + 1200; vibrar("toque"); abrirMesa(); }, 480); }, { passive: true });
+  document.addEventListener("pointerdown", function (e) { quita(); var g = !e.button && enGrande(e.target); if (!g) return; p0 = [e.clientX, e.clientY]; espera = setTimeout(function () { p0 = null; tragar = performance.now() + 1200; vibrar("toque"); g(); }, 480); }, { passive: true });
   document.addEventListener("pointermove", function (e) { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 9) quita(); }, { passive: true });
   ["pointerup", "pointercancel", "scroll"].forEach(function (t) { document.addEventListener(t, quita, { passive: true, capture: true }); });
-  document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest(".anillo.toca")) e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest(".anillo.toca, .graf-mix[data-hudabre], .mini-tend")) e.preventDefault(); });
 })();
 /* Línea de evolución: patrimonio y, debajo, lo aportado. rango: 6M, YTD, 1A, 5A o Todo. */
 var RANGOS_EV = [["6M", "6M"], ["YTD", "YTD"], ["1A", "1A"], ["5A", "5A"], ["todo", "Todo"]];
@@ -549,11 +553,17 @@ function trazoSolido(P, nueva, cls) {
   return a + (nueva === 1 ? " traza-linea" : "") + '"' + (nueva === 1 ? ' pathLength="1"' : "") + ' d="' + d(P) + '"/>';
 }
 /* Arena y encima, sólidas, la línea de lo que vale, la de lo aportado y el punto de hoy */
-function graficoMixto(pts, W, H, x, y, clave, aria) {
+function graficoMixto(pts, W, H, x, y, clave, aria, k) {
   var P = pts.map(function (p, k) { return [x(k), y(p.v), y(p.i)]; }), ult = P[P.length - 1], nueva = lineaNueva(clave, pts);
-  return arena("capas", { p: P.map(function (q) { return [q[0] / W, q[1] / H, q[2] / H]; }), vibra: 1 }, { k: "linea", principal: true, clase: "ar-todo" }) +
+  return arena("capas", { p: P.map(function (q) { return [q[0] / W, q[1] / H, q[2] / H]; }), vibra: 1 }, { k: k || "linea", principal: !k, clase: "ar-todo" }) +
     '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + aria + '"><path class="lin-puso" d="' + P.map(function (q, k) { return (k ? "L" : "M") + q[0].toFixed(1) + " " + q[2].toFixed(1); }).join("") + '"/>' + trazoSolido(P, nueva) + "</svg>" +
     '<i class="lin-punto' + (nueva ? " llega" : "") + '" style="left:' + (ult[0] / W * 100).toFixed(2) + "%;top:" + (ult[1] / H * 100).toFixed(2) + '%"></i>';
+}
+/* 2.25 · La evolución de un grupo o una posición: el mismo dibujo que la del patrimonio */
+function graficoPeque(pts, clave, abre, aria) {
+  var W = 320, H = 100, mx = Math.max.apply(null, pts.map(function (q) { return Math.max(q.v, q.i); })), mn = Math.min.apply(null, pts.map(function (q) { return Math.min(q.v, q.i); })); if (mx === mn) { mx++; mn--; } mn = Math.max(0, mn - (mx - mn) * .45);
+  return '<div class="graf-mix"' + (abre ? ' data-hudabre="' + esc(abre) + '" role="button" tabindex="0" aria-label="' + esc(aria) + ', a pantalla completa"' : "") + ' style="height:' + H + 'px">' + graficoMixto(pts, W, H, function (k) { return 4 + k / (pts.length - 1) * (W - 8); }, function (v) { return 6 + (1 - (v - mn) / (mx - mn)) * (H - 12); }, clave, esc(aria), "linea-p") + "</div>" +
+    '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + "</span><span>— vale · ··· aportado</span><span>" + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function evolucion(alto, rango) {
   var cs = cortesEnRango(rango);
@@ -565,7 +575,7 @@ function evolucion(alto, rango) {
   if (max === min) { max += 1; min -= 1; } min = Math.max(0, min - (max - min) * .45); /* debajo, sitio para lo que es tuyo */
   var x = function (k) { return 4 + k / (pts.length - 1) * (W - 8); };
   var y = function (v) { return 6 + (1 - (v - min) / (max - min)) * (H - 12); };
-  return '<div class="graf-mix" style="height:' + H + 'px">' + graficoMixto(pts, W, H, x, y, "evo:" + (rango || "todo"), "Evolución del patrimonio") + "</div>" +
+  return '<div class="graf-mix" data-hudabre="total" role="button" tabindex="0" aria-label="Ver la evolución a pantalla completa" style="height:' + H + 'px">' + graficoMixto(pts, W, H, x, y, "evo:" + (rango || "todo"), "Evolución del patrimonio") + "</div>" +
     '<div class="tiny" style="display:flex;justify-content:space-between;margin-top:6px"><span>' + mesAnio(pts[0].d) + '</span><span>— vale · ··· aportado</span><span>' + mesAnio(pts[pts.length - 1].d) + "</span></div>";
 }
 function cambioRango(rango) {
@@ -768,7 +778,7 @@ function subResumen() {
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
   var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, ui.agrupar, obj, uc, S.cortes.length > 1 ? '<button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>");
+  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, ui.agrupar, obj, uc, S.cortes.length > 1 ? '<button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>" + mesaBoton());
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
@@ -1164,7 +1174,7 @@ function hojaGrupo(x) {
   /* Una posición también se desmonta: lo que aportaste y lo que puso el mercado */
   cuerpo += bloque("Reparto por posición", '<div class="panel pad">' + repartoVivo("g-" + dim + "-" + id, filas.filter(function (r) { return r.val > 0; }).map(function (r, k) {
     var t = tipoDe(S, r.pos), c = r.pos.color || (t && t.color) || k % 12 + 1, parado = esParado(S, r.pos), b = r.val - r.inv;
-    return { id: r.pos.id, nombre: r.pos.name, c: c % 13, color: colorPos(r, k), val: r.val, pct: val ? r.val / val * 100 : 0, ver: "pos:" + r.pos.id, verTxt: "Ver la ficha",
+    if (g.grupo.color) c = g.grupo.color; return { id: r.pos.id, nombre: r.pos.name, c: c % 13, al: g.grupo.color ? [1, .58, .8][k % 3] : 1, color: g.grupo.color ? "var(--c" + g.grupo.color + ")" : colorPos(r, k), val: r.val, pct: val ? r.val / val * 100 : 0, ver: "pos:" + r.pos.id, verTxt: "Ver la ficha",
       hijos: parado ? [{ nombre: "Dinero parado", val: r.val }] : b >= 0 ? [{ nombre: "Aportado", val: r.inv, c: 19, color: "var(--tuyo)" }, { nombre: "Del mercado", val: b, c: 18, color: "var(--mercado)" }] : [{ nombre: "Queda de lo aportado", val: r.val, c: 19, color: "var(--tuyo)" }, { nombre: "Has perdido", val: 0, c: 17, color: "var(--neg)", texto: eurS(b), pct: r.inv ? pctSigno(b / r.inv * 100) : "" }] };
   }), { uno: "posición", varios: "posiciones", hoja: true }) + "</div>");
   /* Un segundo corte del mismo grupo: dentro de una familia, por tipo; dentro de un tipo, por proveedor; si no, por moneda. */
@@ -1181,15 +1191,8 @@ function hojaGrupo(x) {
   /* Evolución del grupo en tus cortes */
   var cs = cortesOrdenados(S).map(function (c) { var v = 0, i = 0; filasCorte(S, c).forEach(function (r) { if (claveGrupo(r.pos, dim) === id) { v += r.val; i += r.inv; } }); return { d: c.date, v: v, i: i }; }).filter(function (q) { return q.v > 0; });
   if (cs.length > 1) {
-    var W = 320, H = 90, mx = Math.max.apply(null, cs.map(function (q) { return Math.max(q.v, q.i); })), mn = Math.min.apply(null, cs.map(function (q) { return Math.min(q.v, q.i); }));
-    if (mx === mn) { mx++; mn--; }
-    var X = function (k) { return (4 + k / (cs.length - 1) * (W - 8)).toFixed(1); }, Y = function (v) { return (6 + (1 - (v - mn) / (mx - mn)) * (H - 12)).toFixed(1); };
-    var lin = function (c) { return cs.map(function (q, k) { return (k ? "L" : "M") + X(k) + " " + Y(q[c]); }).join(""); };
     var hudG = /^(familia|tipo|proveedor)$/.test(dim) ? hudBoton(dim + ":" + id, "la evolución de " + g.grupo.nombre) : "";
-    cuerpo += bloque("Evolución", '<div class="panel pad"><svg viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" preserveAspectRatio="none">' +
-      '<path d="' + lin("i") + '" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>' +
-      '<path d="' + lin("v") + '" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>' +
-      '<div class="tiny" style="display:flex;justify-content:space-between"><span>' + mesAnio(cs[0].d) + "</span><span>— valor · · · aportado</span><span>" + mesAnio(cs[cs.length - 1].d) + "</span></div></div>", hudG);
+    cuerpo += bloque("Evolución", '<div class="panel pad">' + graficoPeque(cs, "ev-" + dim + "-" + id, hudG ? dim + ":" + id : "", "Evolución de " + g.grupo.nombre) + "</div>", hudG);
   }
   cuerpo += bloque("Posiciones", '<div class="panel lista">' + filas.map(function (r, k) {
     return '<button type="button" class="fila" data-h="pos:' + r.pos.id + '">' + identidadPos(r.pos) + '<span class="txt"><strong>' + esc(r.pos.name) + "</strong><small>" + pct(r.val / val * 100) + " del grupo · " + pct(tot ? r.val / tot * 100 : 0) + " de todo</small></span>" +

@@ -454,7 +454,7 @@ function hojaVerPos(id) {
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
   if (!esParado(S, p) || p.com) cuerpo += bloque("Comisiones", resumenComisiones(p, e));
-  if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + miniLinea(cs.map(function (c) { return c.v[p.id].val; })) + '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="pos:' + esc(p.id) + '">Comparar con…</button></div></div>', hudBoton("posicion:" + p.id, "la evolución de " + p.name));
+  if (cs.length > 1) cuerpo += bloque("Evolución", '<div class="panel pad">' + graficoPeque(cs.map(function (c) { return { d: c.date, v: c.v[p.id].val, i: esParado(S, p) ? c.v[p.id].val : c.v[p.id].inv || 0 }; }), "ev-pos-" + p.id, "posicion:" + p.id, "Evolución de " + p.name) + '<div class="ficha-cmp"><button type="button" class="textlink" data-hudcmp="pos:' + esc(p.id) + '">Comparar con…</button></div></div>', hudBoton("posicion:" + p.id, "la evolución de " + p.name));
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
@@ -505,13 +505,6 @@ function hojaVerPos(id) {
     }
   });
 }
-function miniLinea(vals) {
-  var W = 300, H = 60, max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
-  if (max === min) { max++; min--; }
-  var d = vals.map(function (v, k) { return (k ? "L" : "M") + (k / (vals.length - 1) * W).toFixed(1) + " " + (4 + (1 - (v - min) / (max - min)) * (H - 8)).toFixed(1); }).join("");
-  return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" preserveAspectRatio="none"><path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
-}
-
 /* ---------- Estructura: tipos, familias, proveedores, fuentes ---------- */
 
 function hojaTipo(t, alTerminar) {

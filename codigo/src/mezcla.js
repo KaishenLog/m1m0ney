@@ -121,7 +121,7 @@ function cruzPintar() {
   else if (v === "cifras") cuerpo = cruzTablaHtml(X);
   else cuerpo = (v === "superpuestas" ? '<div class="cz-ley"></div>' : "") + '<div class="hud-graf" role="img" aria-label="' + esc(cruzResumen(X)) + '"><svg class="hud-svg" aria-hidden="true"></svg></div>' + (v === "superpuestas" ? cruzTendHtml(X) : "");
   el.querySelector(".hud-util").innerHTML = hudCmpCab() + sel + '<div class="hud-cuerpo cz-cuerpo cz-' + v + '">' + cuerpo + "</div>" + (g ? "" : hudRangos()) +
-    '<p class="hud-ayuda cz-nota">' + (v === "enlazados" ? "Cada panel, con su escala. El % es el cambio desde el inicio e incluye lo aportado." : v === "superpuestas" ? "Rendimiento sin lo aportado" + (X.tarde ? ", desde " + hudMes(X.comun) + ", cuando ya existían todas" : "") + "." : "* Cambio incluye lo aportado; Rendimiento, no.") + "</p>" +
+    '<div class="hud-pie2"><p class="hud-ayuda cz-nota">' + (v === "enlazados" ? "Cada panel, con su escala. El % es el cambio desde el inicio e incluye lo aportado." : v === "superpuestas" ? "Rendimiento sin lo aportado" + (X.tarde ? ", desde " + hudMes(X.comun) + ", cuando ya existían todas" : "") + "." : "* Cambio incluye lo aportado; Rendimiento, no.") + "</p>" + (g ? "" : hudGira()) + "</div>" +
     (HUD.hoja ? hudCmpHoja() : "") + '<div class="hud-vivo" aria-live="polite"></div>';
   if (!pocas && v !== "cifras") { cruzDibujar(); cruzReticula(); hudEncaja(); hudGestos(); }
   hudCabGesto();

@@ -77,8 +77,9 @@ var ARENA = (function () {
       var q = V ? NEUTRO : d.partes, de = reparto(q), ab = V ? null : d.abre, r = Math.min(w, h) / 2 / (ab == null ? 1.17 : 1.25), s = densidad(n.n, TAU * r * r * .3) * .95, t = q.reduce(function (a, p) { return a + p[1]; }, 0) || 1, ini = [], ac = 0, G = {};
       q.forEach(function (p, k) { var g = p[2] == null ? k : p[2]; ini.push(ac); (G[g] = G[g] || [ac, 0])[1] = ac += p[1] / t; }); n.pos = [w / 2, h / 2, r, -Math.PI / 2, 0]; n.tw = .8;
       for (var i = 0; i < n.n; i++) {
-        var u = (i + .5) / n.n, k = de(u), g = q[k][2] == null ? k : q[k][2], a = u * TAU, x = 0, y = 0, al = 1;
-        if (ab != null && (ab < 0 || ab === g)) { var f = q[k][1] / t * TAU, hu = Math.min(.05, f * .3), m = (G[g][0] + G[g][1]) * Math.PI, solo = G[g][1] - G[g][0] > .97; a = ini[k] * TAU + hu / 2 + (a - ini[k] * TAU) * (1 - hu / f); if (!solo) { x = Math.cos(m) * .1; y = Math.sin(m) * .1; } al = q[k][3] || 1; }
+        var u = (i + .5) / n.n, k = de(u), g = q[k][2] == null ? k : q[k][2], a = u * TAU, x = 0, y = 0, al = V ? 1 : q[k][3] || 1;
+        if (ab != null && (ab < 0 || ab === g)) { var f = q[k][1] / t * TAU, hu = Math.min(.05, f * .3), m = (G[g][0] + G[g][1]) * Math.PI, solo = G[g][1] - G[g][0] > .97; a = ini[k] * TAU + hu / 2 + (a - ini[k] * TAU) * (1 - hu / f); if (!solo) { x = Math.cos(m) * .1; y = Math.sin(m) * .1; } }
+        else if (d.sep && !V && q.length > 1) { var f2 = q[k][1] / t * TAU, h2 = Math.min(.06, f2 * .3); a = ini[k] * TAU + h2 / 2 + (a - ini[k] * TAU) * (1 - h2 / f2); }
         n.tubo(i, Math.cos(a) + x, Math.sin(a) + y, Math.cos(a), Math.sin(a), .15, u, s, q[k][0], al, Math.min(g, 11));
       }
     },
@@ -96,6 +97,14 @@ var ARENA = (function () {
       zonas.forEach(function (z, q) { var c = q === zonas.length - 1 ? n.n - i : Math.round(n.n * z[4] / (tot || 1)), alto = z[2] - z[1];
         for (var j = 0; j < c && i < n.n; j++, i++) { var f = az(0, i), y = z[5] ? 2 + Math.pow(f, 1.45) * Math.max(0, alto - 4) : 2 + f * Math.max(0, alto - 3); n.pon(i, (z[0] + (az(2, i) - .5) * dx) * w, z[1] + y, 0, z[0], 0, .8, az(1, i) * TAU, 1.02, z[3], z[5] ? 1 - .55 * f : 1); } });
       n.nada(i, w / 2, b - 4); n.tw = .28;
+    },
+    /* Capas una sobre otra. d.p: [[x, alto 0, alto 1, …], …] de abajo arriba, de 0 a 1; d.c: el color de cada capa */
+    estratos: function (n, w, h, d) {
+      var p = d.p, m = p.length, K = 56, zonas = [], tot = 0, i = 0, k, q, x0 = p[0][0], dx = (p[m - 1][0] - x0) / K; n.tw = .28;
+      var en = function (x, c) { var j = 1; while (j < m - 1 && p[j][0] < x) j++; var a = p[j - 1], z = p[j]; return lz(a[c], z[c], cl((x - a[0]) / ((z[0] - a[0]) || 1))); };
+      for (k = 0; k < K; k++) { var x = x0 + dx * (k + .5), y = 0; for (q = 0; q < d.c.length; q++) { var t = en(x, q + 1); if (t > .001) { zonas.push([x, y, t, d.c[q]]); tot += t; } y += t; } }
+      zonas.forEach(function (z, v) { var c = v === zonas.length - 1 ? n.n - i : Math.round(n.n * z[2] / (tot || 1)), alto = Math.max(0, z[2] * h - 3); for (var j = 0; j < c && i < n.n; j++, i++) n.pon(i, (z[0] + (az(2, i) - .5) * dx) * w, h - z[1] * h - 1.5 - az(0, i) * alto, 0, z[0], 0, .8, az(1, i) * TAU, 1.02, z[3], 1); });
+      n.nada(i, w / 2, h / 2);
     },
     /* Un montón que se separa: cada parte, su color y su trozo */
     separa: function (n, w, h, d, V) {
@@ -199,7 +208,9 @@ var ARENA = (function () {
     this.dos = this.c.getContext("2d");
   };
   L.medir = function (w, h) { this.c.style.width = w + "px"; this.c.style.height = h + "px"; if (w === this.W && h === this.H) return; var d = this.dpr = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(4.6e6 / Math.max(1, w * h))); this.W = w; this.H = h; this.c.width = Math.round(w * d); this.c.height = Math.round(h * d); };
-  L.despertar = function () { this.ultimo = performance.now(); if (this.vivo || document.hidden) return; if (quieto()) return this.quieta(); this.vivo = true; this.ult = 0; requestAnimationFrame(this.paso); };
+  /* Con el dedo leyendo un gráfico grande, la arena se posa y espera: todo el móvil es para la lectura */
+  L.pausar = function (si) { if (this.pausa === si) return; this.pausa = si; if (si) { this.vivo = false; this.quieta(); } else this.despertar(); };
+  L.despertar = function () { this.ultimo = performance.now(); if (this.pausa || this.vivo || document.hidden) return; if (quieto()) return this.quieta(); this.vivo = true; this.ult = 0; requestAnimationFrame(this.paso); };
   L.quieta = function () { var yo = this; this.cada(function (n) { n.t0 = yo.t - 9; if (n.fin) n.al = 0; }); this.sueltas = []; this.pintar(); };
   L.paso = function (ahora) {
     if (!this.vivo) return; if (this.perdido || document.hidden || !this.c.isConnected) { this.vivo = false; return; }
@@ -211,7 +222,7 @@ var ARENA = (function () {
     var freno = this.busca ? 1 : calma > 17000 ? cl(1 - (calma - 17000) / 3000) : 1; if (freno <= 0) { this.vivo = false; return; }
     this.mover(dt * freno); this.pintar(); requestAnimationFrame(this.paso);
   };
-  function tapada(l) { if (l.c.classList.contains("arena-cine")) return false; if (document.getElementById("hud") || document.getElementById("patio") || document.getElementById("mesaapp") || document.getElementById("cerrojo") || document.getElementById("visor")) return true; var f = document.getElementById("flujo"); return !!(f && !f.hidden && !f.contains(l.c) && !(l.host && l.host.id === "hoja")); }
+  function tapada(l) { if (l.c.classList.contains("arena-cine")) return false; if (l.host && l.host.id === "hud") return !!document.getElementById("cerrojo"); if (document.getElementById("hud") || document.getElementById("patio") || document.getElementById("mesaapp") || document.getElementById("cerrojo") || document.getElementById("visor")) return true; var f = document.getElementById("flujo"); return !!(f && !f.hidden && !f.contains(l.c) && !(l.host && l.host.id === "hoja")); }
   L.mover = function (dt) {
     var yo = this, e = 1 - Math.exp(-dt * 7); this.t += dt; this.en *= Math.exp(-dt * 2.4); var viva = 0;
     this.cada(function (n) {
@@ -242,7 +253,7 @@ var ARENA = (function () {
   function mio() { if (!uno) { uno = new Lienzo(); document.addEventListener("visibilitychange", function () { if (!document.hidden) uno.despertar(); }); window.addEventListener("resize", function () { ARENA.pintar(); }); ["touchstart", "click"].forEach(function (t) { document.addEventListener(t, function () { if (uno.host) uno.despertar(); }, { passive: true, capture: true }); }); } return uno; }
   /* Dónde está algo dentro de lo que se desplaza, sin contar animaciones */
   function sitio(el, host) { var x = 0, y = 0, e = el; while (e && e !== host) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; if (e && e !== host && e.contains(host)) break; if (e) { x += e.clientLeft; y += e.clientTop; } } return [x, y]; }
-  function anfitrion() { var h = document.getElementById("hoja"), f = document.getElementById("flujo"); if (h && !h.hidden && h.querySelector(".arena")) return h; if (f && !f.hidden && f.querySelector(".arena")) return f; return desplazador(); }
+  function anfitrion() { if (typeof HUD !== "undefined" && HUD && HUD.el) return HUD.el; var h = document.getElementById("hoja"), f = document.getElementById("flujo"); if (h && !h.hidden && h.querySelector(".arena")) return h; if (f && !f.hidden && f.querySelector(".arena")) return f; return desplazador(); }
   function colocar(l, forzar) { var s = l.host.scrollTop, alto = l.host.clientHeight + 2 * MG, max = Math.max(0, l.fondo - alto); var y = Math.max(0, Math.min(max, Math.round(s - MG))); scrollDe = s; if (forzar || Math.abs(y - l.arriba) > MG * .55 || (y === 0 && l.arriba)) { l.arriba = y; l.c.style.top = y + "px"; return true; } return false; }
   function alDesplazar() { var l = uno; if (!l || !l.host) return; if (colocar(l)) { l.pintar(); } scrollDe = l.host.scrollTop; if (!l.vivo && performance.now() - l.ultimo > 17000) { l.ultimo = performance.now() - 2700; l.vivo = true; l.ult = 0; if (quieto()) l.vivo = false; else requestAnimationFrame(l.paso); } }
   function firma(x, w, h, V) { return x.forma + "|" + Math.round(w) + "x" + Math.round(h) + "|" + (V ? 1 : 0) + JSON.stringify(x.d, function (k, v) { return k === "sel" ? undefined : typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v; }); }
