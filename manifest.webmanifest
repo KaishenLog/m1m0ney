@@ -1,13 +1,13 @@
 {
   "name": "M1M0NEY",
   "short_name": "M1M0NEY",
-  "description": "Control de finanzas personales",
+  "description": "Tu patrimonio, tus objetivos y tus ideas",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#06090c",
-  "theme_color": "#06090c",
+  "background_color": "#04060a",
+  "theme_color": "#04060a",
   "lang": "es",
   "icons": [
     {

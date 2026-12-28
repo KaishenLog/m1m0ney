@@ -23,10 +23,9 @@ ACC_EXTRA.lab = function (x) { ui.lab = x || "reparto"; pintar(); var d = despla
 var LAB_DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
 function colorGrupo(g) { return g && g.color ? "var(--c" + g.color + ")" : "var(--ink-3)"; }
 function labReparto(uc) {
-  var dim = ui.labDim || "familia", t = totales(S, uc), grupos = agrupar(S, uc, dim);
+  var dim = ui.agrupar || "familia", t = totales(S, uc), grupos = agrupar(S, uc, dim);
   var plan = S.planes && S.planes[0], obj = dim === "familia" && plan && plan.objetivo ? plan.objetivo : null;
-  var html = '<div class="chips mini lab-dims" aria-label="Repartir por">' + LAB_DIMS.map(function (d) {
-    return '<button type="button" class="chip' + (dim === d[0] ? " on" : "") + '" data-a="labDim:' + d[0] + '">' + d[1] + "</button>"; }).join("") + "</div>";
+  var html = ""; /* 2.27 · «Por familia ▾» va en la cabecera, como en Resumen, y es la misma elección */
   /* Hoy: anillo y tabla con peso, objetivo y desviación */
   var filas = grupos.slice();
   if (obj) Object.keys(obj).forEach(function (k) { if (obj[k] > 0 && !filas.some(function (g) { return g.grupo.id === k; })) { var f = porId(S.familias, k); if (f) filas.push({ grupo: { id: f.id, nombre: f.nombre, color: f.color }, val: 0, inv: 0, peso: 0, ben: 0 }); } });
@@ -34,12 +33,12 @@ function labReparto(uc) {
   var tabla = obj ? '<div class="panel lista lab-desvio">' + filas.map(function (g) {
       var o = obj[g.grupo.id] || 0, dpt = g.peso - o, deur = Math.round(o / 100 * t.val) - g.val, cls = Math.abs(dpt) < 2 ? "" : dpt > 0 ? "lab-sobra" : "lab-falta";
       return '<div class="fila"><i class="lab-punto" style="background:' + colorGrupo(g.grupo) + '"></i><span class="txt"><strong>' + esc(g.grupo.nombre) + '</strong><small class="num">' + eur(g.val) + " · " + pct(g.peso) + " de " + pct(o) + "</small></span>" +
-        '<span class="der num ' + cls + '">' + (dpt >= 0 ? "+" : "−") + Math.abs(dpt).toFixed(1).replace(".", ",") + " pt<small>" + (deur > 0 ? "faltan " + eur(deur) : deur < 0 ? "sobran " + eur(-deur) : "en su sitio") + "</small></span></div>";
+        '<span class="der num ' + cls + '">' + (dpt >= 0 ? "+" : "−") + Math.abs(dpt).toFixed(1).replace(".", ",") + " puntos<small>" + (deur > 0 ? "faltan " + eur(deur) : deur < 0 ? "sobran " + eur(-deur) : "en su sitio") + "</small></span></div>";
     }).join("") + "</div>"
     : '<table class="tabla lab-tabla"><tr><th>' + esc(LAB_DIMS.filter(function (d) { return d[0] === dim; })[0][1]) + '</th><th class="num">Vale</th><th class="num">Peso</th></tr>' +
       filas.map(function (g) { return '<tr><td><i class="lab-punto" style="background:' + colorGrupo(g.grupo) + '"></i>' + esc(g.grupo.nombre) + '</td><td class="num">' + eur(g.val) + '</td><td class="num">' + pct(g.peso) + "</td></tr>"; }).join("") + "</table>";
   html += bloque("Hoy", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, dim, obj, uc) + tabla +
-    (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + "</div>", mesaBoton());
+    (dim === "familia" && !obj ? '<p class="tiny" style="margin:10px 2px 0">Pon tu reparto objetivo en el <button type="button" class="textlink" data-a="plan">Planificador</button> y verás cuánto te desvías de él.</p>' : "") + (obj ? '<p class="tiny lab-nota">Un punto es un 1 % de todo lo que tienes (en finanzas, punto porcentual). Volver a los pesos que elegiste se llama rebalancear.</p>' : "") + "</div>", chipDim() + mesaBoton());
   /* Cómo volver a tu reparto solo con aportaciones */
   if (obj) html += bloque("Volver a tu reparto", labCorregir(uc, obj));
   /* En el tiempo */
@@ -48,7 +47,7 @@ function labReparto(uc) {
     (S.planes.length ? esc(resumenPlan()) : "Tu reparto objetivo por familia y cuánto meter cada mes") + "</small></span>" + icono("adelante", 18, "chev") + "</button>");
   return html;
 }
-ACC_EXTRA.labDim = function (x) { ui.labDim = x; pintar(); };
+ACC_EXTRA.labDim = function (x) { ui.agrupar = x; pintar(); };
 /* Reparte una aportación entre las familias que están por debajo de su objetivo (la misma regla que el plan del mes):
    primero tapa huecos en proporción; si sobra, en proporción al objetivo. Nunca vende. */
 function repartoCorrector(S, uc, obj, A) {
@@ -69,10 +68,11 @@ function labCorregir(uc, obj) {
   return '<div class="panel pad"><label class="lab-in"><span>Si este mes metes</span><input type="text" inputmode="decimal" class="num" data-lab="aport" value="' + esc(centTexto(A).replace(/,00$/, "")) + '" aria-label="Aportación a repartir"><small>€</small></label>' +
     '<div class="panel lista" style="margin-top:10px">' + r.ids.map(function (k) {
       var f = porId(S.familias, k), v = r.importe[k], antesP = t ? (r.antes[k] || 0) / t * 100 : 0, desp = ((r.antes[k] || 0) + v) / ((t + A) || 1) * 100;
-      return '<div class="fila"><i class="lab-punto" style="background:' + colorGrupo(f) + '"></i><span class="txt"><strong>' + esc(f.nombre) + '</strong><small class="num">' + pct(antesP) + " → " + pct(desp) + " · obj. " + pct(obj[k]) + '</small></span><span class="der num' + (v > 0 ? " pos" : "") + '">' + (v > 0 ? "+" + eur(v) : "—") + "</span></div>";
+      return '<div class="fila"><i class="lab-punto" style="background:' + colorGrupo(f) + '"></i><span class="txt"><strong>' + esc(f.nombre) + '</strong><small class="num">' + pct(antesP) + " → " + pct(desp) + " · meta " + pct(obj[k]) + '</small></span><span class="der num' + (v > 0 ? " pos" : "") + '">' + (v > 0 ? "+" + eur(v) : "nada") + "</span></div>";
     }).join("") + "</div>" +
     '<p class="tiny" style="margin:10px 2px 0">Te desvías ' + r.desvAntes.toFixed(1).replace(".", ",") + " puntos de tu reparto; con este reparto, " + r.desvDespues.toFixed(1).replace(".", ",") + ". " +
     (exacto > 0 ? "Para quedar justo en tu objetivo sin vender nada harían falta " + eur(exacto) + "." : "Ya estás en tu objetivo.") + " Solo con aportaciones: nunca propone vender ni elige productos.</p>" +
+    '<label class="lab-in"><span>Avísame en Inicio si me alejo más de</span><input type="text" inputmode="decimal" class="num" data-lab="margen" value="' + esc(numTexto(margenReparto())) + '" aria-label="Margen en puntos; 0 para no avisar"><small>puntos</small></label>' +
     '<div class="botonera" style="margin-top:12px"><button type="button" class="btn" data-a="plan">Ver el plan</button><button type="button" class="btn prim" data-a="planMes">Apuntar el plan del mes</button></div></div>';
 }
 ACC_EXTRA.planMes = function () { if (typeof hojaPlanMes === "function") hojaPlanMes(); };
@@ -94,7 +94,7 @@ function labEnElTiempo(dim, obj) {
     var o = obj && obj[k] ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(obj[k]).toFixed(1) + '" y2="' + y(obj[k]).toFixed(1) + '" stroke="' + colores[k] + '" stroke-dasharray="4 4" stroke-width="1.2" opacity=".75"/>' : "";
     return o + '<path d="' + d + '" fill="none" stroke="' + colores[k] + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
   }).join("");
-  var ley = '<div class="lab-ley">' + ids.map(function (k) { var u = series[k][cs.length - 1], p0 = series[k][0]; return '<span><i class="lab-punto" style="background:' + colores[k] + '"></i>' + esc(nombres[k]) + '&nbsp;<b class="num">' + pct(u) + "</b>" + (obj && obj[k] ? ' <small class="num">obj. ' + pct(obj[k]) + "</small>" : ' <small class="num">' + (u - p0 >= 0 ? "+" : "−") + Math.abs(u - p0).toFixed(1).replace(".", ",") + " pt</small>") + "</span>"; }).join("") + "</div>";
+  var ley = '<div class="lab-ley">' + ids.map(function (k) { var u = series[k][cs.length - 1], p0 = series[k][0]; return '<span><i class="lab-punto" style="background:' + colores[k] + '"></i>' + esc(nombres[k]) + '&nbsp;<b class="num">' + pct(u) + "</b>" + (obj && obj[k] ? ' <small class="num">objetivo ' + pct(obj[k]) + "</small>" : ' <small class="num">' + (u - p0 >= 0 ? "+" : "−") + Math.abs(u - p0).toFixed(1).replace(".", ",") + " puntos</small>") + "</span>"; }).join("") + "</div>";
   return '<div class="panel pad"><svg class="lab-tiempo" data-hudcmp="peso:' + dim + '" viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Peso de cada grupo en tus ' + cs.length + ' fotos">' + rejilla + lineas + fechas + "</svg>" + ley +
     (obj ? '<p class="tiny" style="margin:8px 2px 0">Línea discontinua: tu objetivo.</p>' : "") + "</div>";
 }
@@ -103,6 +103,7 @@ function labEnElTiempo(dim, obj) {
 function labRendimiento(uc) {
   var html = bloqueEvolucion(140, "rangoAnalisis");
   if (cortesOrdenados(S).length > 1) html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-hudcmp="mejor">' + insignia("grafica", "rombo", 1, 40) + '<span class="txt"><strong>¿Qué ha rendido mejor?</strong><small>Compara tus inversiones sin contar lo que metiste</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
+  html += bloqueAnios();
   html += analisisExtra(uc, { sinPlan: true });
   var porTipo = agrupar(S, uc, "tipo");
   html += bloque("Por tipo", '<div class="panel"><table class="tabla"><tr><th>Tipo</th><th class="num">Peso</th><th class="num">Beneficio</th><th class="num">Rent.</th></tr>' +
@@ -270,6 +271,7 @@ function montarLaboratorio() {
     f.onchange = f.oninput;
     var d = f.querySelector(".calc-mas"); if (d) d.ontoggle = function () { ui.calcMas = d.open; };
   }
+  var mg = $('[data-lab="margen"]'); if (mg) mg.onchange = function () { var v = parseNum(mg.value), y = desplazador().scrollTop; cambiar(function () { S.settings.margenReparto = v >= 0 && v <= 100 ? v : 5; }, v > 0 ? "Te aviso si te alejas más de " + numTexto(v) + " puntos" : "Sin aviso de reparto"); desplazador().scrollTop = y; };
   var a = $('[data-lab="aport"]');
   if (a) a.onchange = function () { var v = calcNum(a.value); if (isNaN(v) || v < 0) { avisar("Escribe el importe como 1.000 o 1.000,50"); return; } ui.labAport = v; pintar(); };
 }

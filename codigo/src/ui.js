@@ -21,6 +21,7 @@ function sgn(v) { return v > 0 ? "pos" : v < 0 ? "neg" : ""; }
 /* ---------- Guardar y cargar ---------- */
 
 function guardar() {
+  finRonda();
   S.updatedAt = new Date().toISOString();
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { avisar("No se ha podido guardar: el navegador no deja más espacio"); }
@@ -113,19 +114,7 @@ function fondoCielo(f, lugar) {
   var u = fotoLugar(lugar || (S && S.settings.fondo) || "sydney", f);
   return u ? "url(" + u + ")" : DEGRADADOS[f.id];
 }
-/* 2.4 · «Cielo arriba, lente abajo». Opacidad mínima de la lente para cada foto y franja (texto AA en el 95 % de los
-   píxeles, con 2 puntos de margen). Contraste extra suma .25 (máximo .92). Se calcula aquí y no con un var() que se
-   refiera a sí mismo: en CSS eso invalida la variable. */
-var ALFA_LENTE = { sydney: { amanecer: .59, dia: .59, atardecer: .53, noche: .42 }, manhattan: { amanecer: .58, dia: .58, atardecer: .54, noche: .42 },
-  santorini: { amanecer: .54, dia: .57, atardecer: .43, noche: .42 }, lauterbrunnen: { amanecer: .61, dia: .62, atardecer: .42, noche: .42 } };
 var FRANJA_CSS = { amanecer: "alba", dia: "dia", atardecer: "tarde", noche: "noche" };
-function alfaLente(f) {
-  var claro = f.id === "amanecer" || f.id === "dia", lugar = (S && S.settings.fondo) || "sydney", a;
-  if (lugar === "mias") { var al = (S.settings.fondoAlfa || {})[FRANJA_FOTO[f.id]]; a = al != null ? al : (claro ? .62 : .5); }
-  else a = ((ALFA_LENTE[lugar] || ALFA_LENTE.sydney)[f.id]) || (claro ? .57 : .42);
-  var extra = (S && S.settings.contraste) || (window.matchMedia && matchMedia("(prefers-contrast: more)").matches);
-  return Math.min(.92, a + (extra ? .25 : 0));
-}
 /* Opacidad mínima de la lente sobre una foto propia (§2.2): canvas 24×52, filas del 30 % al 100 %, luminancia WCAG
    y la A mínima que deja el texto (y el texto en tarjeta) a 4,5:1 en el 95 % de los píxeles. */
 function luzRel(r, g, b) { var f = function (c) { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }
@@ -160,29 +149,6 @@ function alfaDeFoto(url, claro) {
 /* La franja de abajo que iOS reserva en la app instalada (bajo la barra de inicio) no la cubre ningún elemento:
    la pinta el fondo de la página. Para que no se vea una barra lisa, se pinta del mismo color que tiene ahí la lente
    sobre la foto: la media de la parte de abajo de la foto, con el velo y la lente encima. */
-var _pieCache = {};
-function colorPie(fondo, html) {
-  if (!fondo) return;
-  var u = (fondo.style.backgroundImage || "").replace(/^url\(["']?/, "").replace(/["']?\)$/, "");
-  var tema = html.dataset.tema, A = parseFloat(html.style.getPropertyValue("--a-lente")) || .5, clave = u.slice(-64) + tema + A;
-  var poner = function (rgb) { html.style.backgroundColor = "rgb(" + rgb.join(",") + ")"; html.style.setProperty("--pie-rgb", rgb.join(",")); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "rgb(" + rgb.join(",") + ")"; };
-  if (_pieCache[clave]) return poner(_pieCache[clave]);
-  if (!u || u.indexOf("gradient") >= 0) return;
-  var img = new Image();
-  img.onload = function () {
-    try {
-      var cv = document.createElement("canvas"); cv.width = 24; cv.height = 52; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 24, 52);
-      var d = cx.getImageData(0, 46, 24, 6).data, s = [0, 0, 0];
-      for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
-      var n = d.length / 4, foto = s.map(function (x) { return x / n; });
-      var base = tema === "claro" ? [250, 249, 246] : [4, 6, 10], lente = tema === "claro" ? [250, 249, 246] : [14, 19, 26];
-      var velo = foto.map(function (c, k) { return .45 * base[k] + .55 * c; });
-      var rgb = velo.map(function (c, k) { return Math.round(A * lente[k] + (1 - A) * c); });
-      _pieCache[clave] = rgb; poner(rgb);
-    } catch (e) {}
-  };
-  img.src = u;
-}
 function aplicarTema() {
   var f = franja(), html = document.documentElement;
   /* Aspecto de antes (decisión de Joan, 27 nov 2026): oscuro a todas horas; el cielo de la foto da la luz de la franja. */
@@ -340,8 +306,29 @@ var BARRA = ["inicio", "patrimonio", "+", "objetivos", "imagine"];
 var VISTAS = {};
 var ACC_EXTRA = {}; /* acciones que añaden los módulos de Objetivos, Imagine, Plan…; flujos.js las une a ACC */
 
+/* 2.27 · Repintar solo lo que cambia. Si sigues en la misma pantalla, cada bloque que quedaría idéntico se deja como está
+   (no parpadea ni vuelve a animarse); los demás se sustituyen. Un bloque con cualquier cosa tocada a mano se sustituye siempre. */
+function ponerHTML(el, html, mismo) {
+  var foco = document.activeElement; /* con un campo en uso, como siempre: quitarlo puede disparar su propio cambio */
+  if (!mismo || !el.firstElementChild || (foco && foco !== el && el.contains(foco) && foco.matches("input, textarea, select"))) { el.innerHTML = html; return 0; }
+  var t = document.createElement("template"); t.innerHTML = html; var nuevos = Array.prototype.slice.call(t.content.childNodes), quedan = 0;
+  if (nuevos.some(function (n) { return n.nodeType !== 1; })) { el.innerHTML = html; return 0; }
+  var firma = function (n) { return n.outerHTML.replace(/ data-ar="\d+"/g, ""); };
+  var tocado = function (n) { return Array.prototype.some.call(n.querySelectorAll("input, textarea, select"), function (x) { return x.tagName === "SELECT" || (x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked : x.value !== x.defaultValue); }) || Array.prototype.some.call(n.querySelectorAll("*"), function (x) { return x.scrollLeft > 0; }); };
+  var viejos = Array.prototype.slice.call(el.childNodes), fv = viejos.map(function (n) { return n.nodeType === 1 ? firma(n) : null; }), p = 0, usados = [];
+  nuevos.forEach(function (n) {
+    var f = firma(n); for (var k = p; k < viejos.length; k++) if (fv[k] === f) break;
+    if (k < viejos.length && !tocado(viejos[k])) {
+      var a = viejos[k].matches("[data-ar]") ? [viejos[k]] : viejos[k].querySelectorAll("[data-ar]"), b = n.matches("[data-ar]") ? [n] : n.querySelectorAll("[data-ar]"); /* la arena, con sus datos de ahora */
+      Array.prototype.forEach.call(b, function (x, i) { a[i].dataset.ar = x.dataset.ar; }); usados.push(viejos[k]); p = k + 1; quedan++;
+    } else usados.push(n);
+  });
+  viejos.forEach(function (n) { if (usados.indexOf(n) < 0) n.remove(); });
+  usados.forEach(function (n, i) { if (el.childNodes[i] !== n) el.insertBefore(n, el.childNodes[i] || null); });
+  return quedan;
+}
 function pintar(animar) {
-  aplicarTema();
+  aplicarTema(); anotarLugar();
   var abierta = _rueda && _rueda.st.abierta;
   $("#tabbar").innerHTML = BARRA.map(function (id) {
     if (id === "+") return '<button type="button" class="mas' + (abierta ? " abierto" : "") + '" data-a="dime" aria-haspopup="dialog" aria-expanded="' + !!abierta + '" aria-label="' + (abierta ? "Cerrar" : "Apuntar") + '"><span class="mas-c">' + icono("mas", 26) + "</span></button>";
@@ -349,9 +336,9 @@ function pintar(animar) {
     return '<button type="button" data-a="tab:' + t.id + '" class="' + (ui.tab === t.id ? "on" : "") + '"' +
       (ui.tab === t.id ? ' aria-current="page"' : "") + ">" + icono(t.ic, 26) + "<span>" + t.nombre + "</span></button>";
   }).join("");
-  var v = VISTAS[ui.tab]();
+  var v = enRonda(function () { return VISTAS[ui.tab](); }), sitio = _lug.ahora && _lug.ahora.k, mismo = !animar && sitio === pintar.sitio; pintar.sitio = sitio;
   document.body.classList.toggle("con-lienzo", !!v.lienzo);
-  document.body.classList.toggle("en-inicio", !!v.inicio);
+  document.body.classList.toggle("en-inicio", !!v.inicio); document.body.classList.toggle("en-pagina", !!paginaAbierta());
   /* Patrimonio: al desplazar, la cabecera se pliega a una barra compacta bajo la isla, con la cifra a 20 px */
   var pl = $("#plegada"); if (!pl) { pl = document.createElement("div"); pl.id = "plegada"; pl.setAttribute("aria-hidden", "true"); $("#app").insertBefore(pl, $("#tabbar")); desplazador().addEventListener("scroll", function () { document.body.classList.toggle("plegada", !!$("#plegada").dataset.on && desplazador().scrollTop > 150); }, { passive: true }); }
   pl.dataset.on = v.plegable ? "1" : "";
@@ -361,9 +348,9 @@ function pintar(animar) {
   var cielo = $("#cielo");
   cielo.className = "cielo" + (v.cieloAlto ? " alto" : "");
   cielo.style.backgroundImage = "none";
-  cielo.innerHTML = v.cielo;
+  ponerHTML(cielo, v.cielo, mismo);
   var main = $("#vista");
-  main.innerHTML = v.html;
+  ponerHTML(main, v.html, mismo);
   if (animar) { main.classList.remove("entra"); void main.offsetWidth; main.classList.add("entra"); }
   if (v.despues) v.despues();
   cargarMiniaturas(main);
@@ -426,7 +413,7 @@ function vigilarHapticos() {
 /* C13 · Al tocar una pestaña, la pastilla se desliza hasta ella, igual que con el dedo */
 function pastillaViaja(de, a) {
   var bar = $("#tabbar"), q = function (t) { var b = bar.querySelector('[data-a="tab:' + t + '"]'); return b && { l: b.offsetLeft, t: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; }, x = q(de), y = q(a); if (!x || !y || quieto()) return;
-  setTimeout(function () { var p = document.createElement("i"); p.className = "pildora-movil"; p.style.cssText = "left:" + x.l + "px;top:" + x.t + "px;width:" + x.w + "px;height:" + x.h + "px"; bar.insertBefore(p, bar.firstChild); bar.classList.add("desliza"); void p.offsetWidth; p.style.transition = "transform .5s var(--c-muelle)"; p.style.transform = "translate3d(" + (y.l - x.l) + "px,0,0)"; setTimeout(function () { if (!p.isConnected) return; p.remove(); bar.classList.remove("desliza"); }, 470); }, 0);
+  setTimeout(function () { var p = document.createElement("i"); p.className = "pildora-movil"; p.style.cssText = "left:" + x.l + "px;top:" + x.t + "px;width:" + x.w + "px;height:" + x.h + "px"; bar.insertBefore(p, bar.firstChild); bar.classList.add("desliza"); void p.offsetWidth; p.style.transition = "transform .5s var(--c-muelle)"; p.style.transform = "translate3d(" + (y.l - x.l) + "px,0,0)"; setTimeout(function () { p.remove(); if (!bar.querySelector(".pildora-movil")) bar.classList.remove("desliza"); }, 470); }, 0);
 }
 function irA(tab, sub, op) {
   var antesTab = ui.tab, cambia = ui.tab !== tab, app = desplazador(), subAntes = ui.sub;
@@ -604,31 +591,32 @@ VISTAS.inicio = function () {
   var dia1 = hoyISO().slice(0, 8) + "01", ref = cs.filter(function (c) { return c.date < dia1; }).pop() || null, cambio = "";
   if (uc && ref) {
     var ch = cambioEntre(S, ref, uc);
-    cambio = '<div class="frase ini-cambio"><b class="num ' + sgn(ch.total) + '">' + eurS(ch.total) + "</b> desde la foto de " + MESES[fechaDe(ref.date).getMonth()] +
-      '<div class="ini-partes"><span><i class="pt-tuyo"></i><span class="num">' + eurS(ch.tuyo) + '</span> tuyos</span> · <span><i class="pt-mercado"></i><span class="num">' + eurS(ch.mercado) + "</span> del mercado</span></div></div>";
+    /* 2.27 · Una sola cifra de cambio. Las partes solo salen cuando hay dos; si todo es de un lado, se dice con palabras. */
+    var dosPartes = ch.tuyo && ch.mercado, unLado = !ch.total || dosPartes ? "" : ch.mercado ? ", del mercado" : ", dinero tuyo";
+    cambio = '<button type="button" class="frase ini-cambio" data-a="queCambio:foto" aria-label="Qué ha cambiado desde la foto de ' + MESES[fechaDe(ref.date).getMonth()] + '"><span><b class="num ' + sgn(ch.total) + '">' + eurS(ch.total) + "</b> desde la foto de " + MESES[fechaDe(ref.date).getMonth()] + unLado + " ›</span>" +
+      (dosPartes ? '<span class="ini-partes"><span><i class="pt-tuyo"></i><span class="num">' + eurS(ch.tuyo) + '</span> tuyos</span> · <span><i class="pt-mercado"></i><span class="num">' + eurS(ch.mercado) + "</span> del mercado</span></span>" : "") + "</button>";
   } else if (!uc) cambio = '<div class="frase">' + (S.posiciones.length ? "Aún no has apuntado lo que vale cada cosa." : "Empieza añadiendo lo primero que tienes.") + "</div>";
   else cambio = '<div class="frase">Tu primera foto. A partir de la siguiente verás cómo cambia.</div>';
   var cp = uc ? copilotoInicio() : null, visto = cp ? cifraAlAbrir(cp) : t.val, tareas = tareasInicio();
-  var estado = S.posiciones.length && uc ? '<div class="cp-estado"><i class="' + (tareas.length ? "hay" : "") + '"></i>Revisado ahora · ' + (tareas.length ? '<button type="button" class="cp-ponme" data-a="alDia">' + tareas.length + (tareas.length === 1 ? " cosa" : " cosas") + " para ti ›</button>" : "todo al día") + "</div>" : "";
+  var estado = S.posiciones.length && uc && !tareas.length ? '<div class="cp-estado"><i class="' + (tareas.length ? "hay" : "") + '"></i>Todo al día</div>' : "";
   var cielo = '<button type="button" class="ir-ajustes" data-a="tab:ajustes" aria-label="Ajustes' + (hayNovedades() ? ", hay novedades" : "") + '">' + icono("rueda", 22) + (hayNovedades() ? '<i class="punto-nuevo"></i>' : "") + '</button><div class="saludo"><span>' + fechaTxt + '</span></div><div class="hola">' + f.saludo + nombre + "</div>" + estado +
     '<div class="ini-cifra"><div class="k">Tu patrimonio hoy</div>' +
     (uc ? '<button type="button" class="cifra-grande" id="cifra" data-valor="' + t.val + '" data-a="desglose:patrimonio" aria-label="Tu patrimonio hoy, ' + esc(eur(t.val, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraONada(cifraPartida(visto)) + "</button>"
-      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + (cp ? '<div class="ini-chips">' + chipCambio(cp) + chipTuyo(uc, t) + "</div>" : "") + cambio + (uc ? lineaPrecios() : "") + "</div>" + miniTendencia();
+      : '<div class="cifra-grande" id="cifra" data-valor="' + t.val + '">' + cifraPartida(t.val) + "</div>") + chipIncognito() + cambio + (cp ? '<div class="ini-chips">' + chipTuyo(uc, t) + lineaPrecios() + "</div>" : "") + "</div>" + miniTendencia();
 
-  var html = cp ? tarjetaNuevo(cp) : "";
+  /* «Nuevo» solo aparece si cuenta algo distinto de la línea de arriba: varias causas u otra cifra */
+  var html = cp && !(uc && ref && cp.partes.length === 1 && cp.r.total === ch.total && !cp.r.movidos) ? tarjetaNuevo(cp) : "";
   if (tareas.length) {
-    var x0 = tareas[0];
-    /* «Lo que toca»: una tarjeta con borde del acento y una sola acción principal */
-    html += '<div class="lo-que-toca"><div class="k">Lo que toca</div><div class="lqt-fila"><span class="dot">' + icono(iconoTarea(x0), 20) + '</span><span class="txt"><b>' + esc(x0.texto) + "</b>" + (x0.sub ? "<small>" + esc(x0.sub) + "</small>" : "") + "</span></div>" +
-      (x0.tipo === "aportacion" ? botonesAportacion(x0.plId, "data-a") : x0.tipo === "cargo" ? botonesCargo(x0.posId, "data-a") :
-      '<button type="button" class="btn prim ancho" data-a="' + x0.accion + '">' + esc(x0.boton || "Ver") + "</button>") + "</div>";
-    var resto = tareas.slice(1, 3);
-    if (resto.length) html += '<div class="panel lista proximo">' + resto.map(function (x) { return filaTarea(x, "data-a"); }).join("") + "</div>";
-    if (tareas.length > 1) html += '<button type="button" class="btn ancho ini-aldia" data-a="alDia">' + icono("check", 18) + "Ponme al día · " + tareas.length + " cosas</button>";
-    if (tareas.length > 3) html += '<button type="button" class="textlink ver-todo" data-a="proximoTodo">Ver todo · ' + tareas.length + "</button>";
+    /* 2.27 · Una sola tarjeta para todo lo pendiente: se desliza de una tarea a la siguiente. «Todo seguido» las recorre de una en una. */
+    html += '<section class="lo-que-toca" aria-label="Lo que toca"><header class="lqt-cab"><span class="k">Lo que toca</span>' + (tareas.length > 1 ? '<button type="button" class="textlink" data-a="alDia" aria-label="Ponme al día, ' + tareas.length + ' cosas seguidas">Las ' + tareas.length + " seguidas ›</button>" : "") + '</header><div class="lqt-pista" data-desliza tabindex="-1">' +
+      tareas.map(function (x, k) {
+        return '<div class="lqt-una" role="group" aria-label="' + (k + 1) + " de " + tareas.length + '"><div class="lqt-fila"><span class="dot">' + icono(iconoTarea(x), 20) + '</span><span class="txt"><b>' + esc(x.texto) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span></div>" +
+          (x.tipo === "aportacion" ? botonesAportacion(x.plId, "data-a") : x.tipo === "cargo" ? botonesCargo(x.posId, "data-a") :
+          '<button type="button" class="btn prim ancho" data-a="' + x.accion + '">' + esc(x.boton || "Ver") + "</button>") + "</div>";
+      }).join("") + "</div>" + (tareas.length > 1 ? '<div class="lqt-puntos">' + tareas.map(function (x, k) { return '<button type="button" data-lqt="' + k + '" aria-label="Tarea ' + (k + 1) + ' de ' + tareas.length + '"' + (k ? "" : ' class="on"') + "><i></i></button>"; }).join("") + "</div>" : "") + "</section>";
   }
   html += filaCopiloto();
-  html += loQueNoSe(uc);
+  if (!tareas.some(function (x) { return x.accion === "corte"; })) html += loQueNoSe(uc); /* si toca la foto, ya lo arregla ella */
   var foco = objetivosEnFoco(3);
   if (foco.length) html += bloque("En foco", '<div class="panel lista">' + foco.map(function (o) {
     var tx = textosObjetivo(o), c = colorObj(o), frac = o.clase === "vida" && !o.repite && tx.p.meta;
@@ -638,20 +626,28 @@ VISTAS.inicio = function () {
   html += bloqueProximoMes();
   if (uc) { var r = racha(S); if (r >= 2) html += '<p class="racha ini-racha">' + icono("racha", 16) + '<span><b class="num">' + r + "</b> meses seguidos con tu foto</span></p>"; }
   if (!S.posiciones.length) html += vacioInicio();
-  return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { if (cp) copilotoMover(cp); } };
+  return { cielo: cielo, cieloAlto: false, inicio: true, html: html, despues: function () { montarPista(); if (cp) copilotoMover(cp); } };
 };
 /* C1 · Lo que sería tuyo si lo vendieras todo hoy, siempre junto a la cifra */
 function chipTuyo(uc, t) { var neto = t.val - impuestoLatente(S, uc).total - comisionSalida(S, uc); return neto === t.val ? "" : '<button type="button" class="chip chip-tuyo" data-a="desglose:hacienda" aria-label="Tuyo si vendieras hoy, ' + esc(eur(neto)) + '. Ver de dónde sale">tuyo <b class="num">' + eur(neto) + "</b></button>"; }
+/* Los puntos siguen al dedo; tocarlos lleva a esa tarea */
+function montarPista() {
+  var p = $(".lqt-pista"); if (!p || p._puesta) return; p._puesta = true; var pts = document.querySelectorAll(".lqt-puntos button"), k0 = Math.min(ui.lqt || 0, p.children.length - 1);
+  var marca = function (k) { ui.lqt = k; Array.prototype.forEach.call(pts, function (b, i) { b.classList.toggle("on", i === k); }); Array.prototype.forEach.call(p.children, function (c, i) { c.inert = i !== k; }); };
+  if (k0) p.scrollLeft = p.children[k0].offsetLeft - p.children[0].offsetLeft; marca(k0);
+  p.addEventListener("scroll", function () { var k = Math.round(p.scrollLeft / (p.clientWidth || 1)); if (k !== ui.lqt) marca(Math.max(0, Math.min(k, p.children.length - 1))); }, { passive: true });
+  Array.prototype.forEach.call(pts, function (b, i) { b.onclick = function () { p.scrollTo({ left: p.children[i].offsetLeft - p.children[0].offsetLeft, behavior: quieto() ? "auto" : "smooth" }); if (quieto()) marca(i); }; });
+}
 /* Minigráfico de 12 meses: «vale» continua, «pusiste» punteada y, entre ambas, lo del mercado al 16 %. */
 function tareasInicio() {
   var l = loProximo(S), tp = tareaPlan(), ta = tareaTuAnio(), mr = motivoPorRevisar(S);
   if (tp && !l.some(function (x) { return x.tipo === "aportacion"; })) { tp.prio = 25; l.push(tp); }
   if (ta) { ta.prio = 15; l.push(ta); }
-  var tr = tareaRenta(); if (tr) l.push(tr);
+  var tr = tareaRenta(); if (tr) l.push(tr); var rp = tareaReparto(); if (rp) l.push(rp);
   if (mr) l.push({ id: "motivo", prio: 90, texto: "¿Sigue valiendo tu motivo para " + mr.pos.name + "?", sub: "«" + mr.pos.motivo.slice(0, 60) + (mr.pos.motivo.length > 60 ? "…" : "") + "»", accion: "motivo:" + mr.pos.id });
   return ordenarProximo(l);
 }
-function iconoTarea(x) { return { cargoSi: "moneda", nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", planMes: "grafica", tuAnio: "estrella", borradorRenta: "moneda", motivo: "corazon", verObj: "diana", apoSi: "repetir", partidas: "editar", verPos: "aviso", tab: "aviso" }[x.accion.split(":")[0]] || "punto"; }
+function iconoTarea(x) { return { cargoSi: "moneda", nuevaPos: "mas", corte: "fotoMes", copia: "compartir", monedas: "moneda", plan: "grafica", verReparto: "grafica", planMes: "grafica", tuAnio: "estrella", borradorRenta: "moneda", motivo: "corazon", verObj: "diana", apoSi: "repetir", partidas: "editar", verPos: "aviso", tab: "aviso" }[x.accion.split(":")[0]] || "punto"; }
 /* C5 · Cuánto te ha acercado a tu meta lo que ha cambiado desde tu última visita (solo si la meta mide todo tu patrimonio) */
 function masCerca(o, cp) { var d = cp && o.clase !== "vida" && !o.repite && (o.fuente || {}).tipo === "total" && o.cuenta !== "aportado" ? cp.r.total : 0; return d > 0 ? " · " + eur(d) + " más cerca" : ""; }
 function filaTarea(x, attr) {
@@ -695,23 +691,6 @@ function objetivosEnFoco(n) {
     return { o: o, k: (o.repite ? 1 : 0) * 1e17 + l - p.pct * 1e8 };
   }).sort(function (a, b) { return a.k - b.k; }).slice(0, n).map(function (x) { return x.o; });
 }
-function ultimosMovimientos(n) {
-  var l = S.movimientos.map(function (m) { return { d: m.date, c: m.createdAt || "", m: m }; }).concat(S.ingresos.map(function (i) { return { d: i.date, c: i.createdAt || "", i: i }; }))
-    .sort(function (a, b) { return a.d !== b.d ? (a.d < b.d ? 1 : -1) : (a.c < b.c ? 1 : -1); }).slice(0, n);
-  return l.map(function (x) {
-    if (x.i) {
-      var f = porId(S.fuentes, x.i.sourceId) || { nombre: "Ingreso", icono: "ingreso" };
-      return '<button class="fila" data-a="editIng:' + x.i.id + '">' + insignia(f.icono, "circulo", 7, 36) + '<span class="txt"><strong>Ingreso · ' + esc(f.nombre) + "</strong><small>" + fechaCorta(x.i.date) + "</small>" + (x.i.note ? '<small class="nota-mov">' + esc(x.i.note) + "</small>" : "") + '</span><span class="der num pos">+' + eur(x.i.net, 2) + "</span></button>";
-    }
-    var m = x.m, p = porId(S.posiciones, m.posId), c = porId(S.posiciones, m.counterId);
-    var tit = (m.cargo ? "Comisión" : MOV[m.kind].nombre.replace("Moví de A a B", "Moví")) + " · " + (m.kind === "move" && c ? (c.name + " → " + (p ? p.name : "—")) : (p ? p.name : "—"));
-    var det = [fechaCorta(m.date), c && m.kind !== "move" ? (m.kind === "sell" ? "a " : "desde ") + c.name : null].filter(Boolean).join(" · ");
-    var imp = m.currency && m.currency !== base() && m.nat ? dinero(m.nat, m.currency, 2) : eur(m.amount, 2);
-    return '<button class="fila" data-a="editMov:' + m.id + '">' + insignia(MOV[m.kind].ic, "cuadrado", m.kind === "sell" || m.kind === "out" ? 8 : m.kind === "move" ? 7 : 2, 36) +
-      '<span class="txt"><strong>' + esc(tit) + "</strong><small>" + esc(det) + "</small>" + (m.note ? '<small class="nota-mov">' + esc(m.note) + "</small>" : "") + "</span>" +
-      '<span class="der num ' + (m.kind === "in" ? "pos" : "") + '">' + (m.kind === "in" ? "+" : m.kind === "out" ? "−" : "") + imp + "</span></button>";
-  });
-}
 function vacioInicio() {
   return '<div class="fantasmas bajos"><div class="fantasma linea" style="left:0;right:0;top:0;height:120px"><svg viewBox="0 0 320 100" preserveAspectRatio="none"><path d="M0 80 C60 70 90 40 150 50 S250 20 320 10" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="5 6"/></svg></div></div>' +
     '<div class="vacio-txt"><h3>Tu patrimonio, en un sitio</h3><p>Apunta qué tienes y dónde: una cuenta, un fondo, una cripto. Lo demás se calcula solo.</p>' + ejemploVacio("cuenta del banco, 1.200 €") + '<button class="btn prim" data-a="nuevaPos">' + icono("mas", 18) + "Añadir lo primero</button></div>";
@@ -726,11 +705,13 @@ function fig(k, v, s, que, sinDesglose) {
     : '<div class="fig"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + s + "</span></div>";
 }
 var EXPLICA = {
-  aportado: ["Aportado", "El dinero que has puesto tú en tus inversiones. Solo cambia cuando entra o sale dinero; comprar algo con tu propia liquidez lo mueve de un sitio a otro, no lo aumenta."],
-  beneficio: ["Beneficio", "Lo que vale hoy menos lo aportado. Todavía no lo has cobrado: si el mercado baja, baja con él."],
-  rentabilidad: ["Ganancia sobre lo aportado", "Lo que has ganado dividido entre lo aportado. Un +10 % significa que por cada 100 € aportados, hoy tienes 110 €."],
-  hacienda: ["Neto de impuestos", "Lo que te quedaría si lo vendieras todo hoy, descontando el impuesto estimado según la regla de cada posición y las comisiones de venta que hayas puesto. Es una estimación: no conoce tu declaración completa."]
+  /* El tercer texto es el nombre que usan los bancos: se aprende al leerlo */
+  aportado: ["Aportado", "El dinero que has puesto tú en tus inversiones. Solo cambia cuando entra o sale dinero; comprar algo con tu propia liquidez lo mueve de un sitio a otro, no lo aumenta.", "capital aportado o coste de adquisición"],
+  beneficio: ["Beneficio", "Lo que vale hoy menos lo aportado. Todavía no lo has cobrado: si el mercado baja, baja con él.", "plusvalía latente (si es negativa, minusvalía latente)"],
+  rentabilidad: ["Ganancia sobre lo aportado", "Lo que has ganado dividido entre lo aportado. Un +10 % significa que por cada 100 € aportados, hoy tienes 110 €.", "rentabilidad acumulada o ROI"],
+  hacienda: ["Neto de impuestos", "Lo que te quedaría si lo vendieras todo hoy, descontando el impuesto estimado según la regla de cada posición y las comisiones de venta que hayas puesto. Es una estimación: no conoce tu declaración completa.", "valor neto de impuestos"]
 };
+function nombreFinanciero(e) { return e && e[2] ? '<p class="en-finanzas"><b>En finanzas:</b> ' + esc(e[2]) + ".</p>" : ""; }
 /* ---------- Patrimonio ---------- */
 
 var RUEDA_CAMPO = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><defs><radialGradient id="rcFondo" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#5dffa0" stop-opacity=".28"/><stop offset="1" stop-color="#0b2a1c" stop-opacity=".55"/></radialGradient></defs>' +
@@ -751,13 +732,13 @@ VISTAS.patrimonio = function () {
   var cifra = '<button type="button" class="cifra-grande" id="cifraPat" data-a="desglose:' + (ui.hacienda ? "hacienda" : "patrimonio") + '" aria-label="Patrimonio, ' + esc(eur(mostrado, 2).replace("€", "euros")) + '. Ver de dónde sale">' + cifraONada(cifraPartida(mostrado)) + "</button>";
   var chipNeto = vacia ? "" : '<button type="button" class="chip chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda">' + (ui.hacienda ? "Con " + esc(perfilActivo(S).organismo || "Hacienda") + " descontada ✓" : "Si vendieras hoy ≈ " + eur(neto) + " ›") + "</button>";
   if (pag) return {
-    cielo: cabeceraPagina("sub:portada", "Patrimonio", PAGINAS[pag].t, pag === "resumen" ? "" : frasePagina(pag, uc)) + (pag === "resumen" ? cifra + chipIncognito() + chipNeto : chipIncognito()),
+    cielo: cabeceraPagina("sub:portada", "Patrimonio", PAGINAS[pag].t, frasePagina(pag, uc)) + chipIncognito(),
     html: ({ resumen: subResumen, posiciones: subPosiciones, movimientos: subMovimientos, analisis: subLaboratorio })[pag](),
     plegable: true, despues: pag === "movimientos" ? montarLibro : pag === "analisis" ? montarLaboratorio : null
   };
-  var cielo = '<div class="k">Patrimonio · hoy</div>' + cifra + chipIncognito() + chipNeto + (vacia ? "" : lineaPrecios()) +
+  var cielo = '<div class="k">Patrimonio · hoy</div>' + cifra + chipIncognito() + (vacia ? "" : '<div class="ini-chips">' + chipNeto + lineaPrecios() + "</div>") +
     /* 2.9 · El Campo: una rueda con una planta, arriba a la derecha, a la altura de la cifra */
-    (!vacia && window.PatioMotor ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
+    (!vacia ? '<button type="button" class="campo-rueda" data-a="campo" aria-label="Campo: el flujo de tu dinero">' + RUEDA_CAMPO + "<span>Campo</span></button>" : "");
   return { cielo: cielo, html: vacia ? subResumen() : portadaPatrimonio(uc), plegable: true };
 };
 
@@ -771,14 +752,13 @@ function subResumen() {
   var html = bloque("Tuyo y del mercado", '<div class="panel pad tuyo-mercado"><p class="conclusion">' + fraseTuyoMercado(t) + '</p><div class="barra-tm"><i class="tm-tuyo" style="width:' + wT.toFixed(1) + '%"></i><i class="tm-mercado" style="width:' + wM.toFixed(1) + '%"></i></div>' +
     '<div class="tm-ley"><button type="button" data-a="desglose:aportado"><i class="pt-tuyo"></i><span>Aportado</span><b class="num">' + eur(t.inv) + '</b></button><button type="button" data-a="desglose:beneficio"><i class="pt-mercado"></i><span>Del mercado</span><b class="num ' + sgn(ben) + '">' + eurS(ben) + "</b></button></div>" +
     (k || kc ? '<p class="tiny" style="margin:8px 0 0">Si vendieras hoy, ' + [k ? "Hacienda se llevaría ≈ " + eur(k) : "", kc ? "las comisiones de venta ≈ " + eur(kc) : ""].filter(Boolean).join(" y ") + ".</p>" : "") +
-    '<button type="button" class="textlink sl-ir" data-a="sale">De dónde sale lo tuyo ›</button></div>');
+    '<button type="button" class="textlink sl-ir" data-a="sale">De dónde sale lo tuyo ›</button></div>', '<button type="button" class="chip mini chip-neto' + (ui.hacienda ? " on" : "") + '" data-a="hacienda" aria-pressed="' + !!ui.hacienda + '">Con Hacienda</button>');
   var tir = tirAnual(S);
   html += '<div class="figs">' + fig("Rentabilidad anual", tir == null ? "—" : '<span class="' + sgn(tir) + '">' + pctSigno(tir) + "</span>", tir == null ? "necesito 2 meses de fotos" : "lo que rinde cada año", tir == null ? "tir" : "tir", tir == null) +
     fig("Ganancia sobre lo aportado", '<span class="' + sgn(t.rate) + '">' + pctSigno(t.rate) + "</span>", "desde el principio", "rentabilidad") + "</div>";
   /* Dónde está tu dinero, con el selector «Por familia ▾» */
-  var DIMS = { familia: "familia", tipo: "tipo", proveedor: "proveedor", moneda: "moneda", riesgo: "riesgo" };
   var grupos = agrupar(S, uc, ui.agrupar), obj = ui.agrupar === "familia" && S.planes[0] ? S.planes[0].objetivo : null;
-  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, ui.agrupar, obj, uc, S.cortes.length > 1 ? '<button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button>' : "") + "</div>", '<button type="button" class="chip mini" data-a="elegirDim">Por ' + DIMS[ui.agrupar] + " ▾</button>" + mesaBoton());
+  html += bloque("Dónde está tu dinero", '<div class="panel pad"><p class="conclusion">' + esc(frasePeso(grupos)) + "</p>" + anillo(grupos, ui.agrupar, obj, uc, S.cortes.length > 1 ? '<button type="button" class="textlink" data-hudcmp="peso:' + esc(ui.agrupar) + '">Ver en el tiempo</button>' : "") + "</div>", chipDim() + mesaBoton());
   if (obj) {
     var peor = null;
     Object.keys(obj).forEach(function (id) { var g = grupos.filter(function (x) { return x.grupo.id === id; })[0], falta = Math.round((obj[id] || 0) / 100 * t.val) - (g ? g.val : 0); if (falta > 0 && (!peor || falta > peor.falta)) peor = { id: id, falta: falta, nombre: g ? g.grupo.nombre : (porId(S.familias, id) || {}).nombre }; });
@@ -792,6 +772,7 @@ function subResumen() {
     '<span class="txt"><strong>Tus fotos (' + nc + ")</strong><small>Ver, corregir o borrar una que salió mal</small></span>" + icono("adelante", 18, "chev") + "</button></div>";
   return html;
 }
+function chipDim() { return '<button type="button" class="chip mini" data-a="elegirDim">Por ' + (ui.agrupar || "familia") + " ▾</button>"; }
 ACC_EXTRA.elegirDim = function () {
   var DIMS = [["familia", "Familia"], ["tipo", "Tipo"], ["proveedor", "Proveedor"], ["moneda", "Moneda"], ["riesgo", "Riesgo"]];
   abrirHoja("Ver el reparto por", '<div class="panel lista">' + DIMS.map(function (d) { return '<button type="button" class="fila" data-h="d:' + d[0] + '"><span class="txt"><strong>' + d[1] + "</strong></span>" + (ui.agrupar === d[0] ? icono("check", 18) : "") + "</button>"; }).join("") + "</div>",
@@ -806,7 +787,7 @@ function filaPos(uc, total) {
     return '<button type="button" class="fila' + (p.practica ? " practica" : "") + '" data-a="verPos:' + p.id + '">' + identidadPos(p) +
       '<span class="txt"><strong>' + esc(p.name) + (r.stale ? ' <span class="etiqueta">sin actualizar</span>' : "") + (p.practica ? ' <span class="etiqueta practica">práctica</span>' : "") + "</strong><small>" +
       (ap ? esc(ap.texto) : esc([t && t.nombre, prov && prov.nombre].filter(Boolean).join(" · ")) + natTxt) + "</small>" + lineaCuenta(p, uc) + "</span>" +
-      '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + (r.parado || esParado(S, p) ? "" : sgn(r.ben)) + '">' + (r.parado || esParado(S, p) ? "—" : eurS(r.ben)) + "</small>" +
+      '<span class="der"><span class="num">' + eur(r.val) + '</span><small class="num ' + (r.parado || esParado(S, p) ? "" : sgn(r.ben)) + '">' + (r.parado || esParado(S, p) ? "" : eurS(r.ben)) + "</small>" +
       (total ? '<span class="barra fina peso" title="' + pct(r.val / total * 100) + ' del total"><i style="width:' + Math.min(100, r.val / total * 100).toFixed(1) + '%"></i></span>' : "") + "</span></button>";
   };
 }
@@ -884,6 +865,18 @@ function filaLibro(m, uc) {
     (m.gain != null && (m.kind === "sell" || m.kind === "out") ? '<small class="num ' + sgn(m.gain) + '">' + eurS(m.gain, 2) + "</small>" : "") +
     (comisionDe(m) ? '<small class="num">comisión ' + eur(comisionDe(m), 2) + "</small>" : "") + hac + "</span></button>";
 }
+/* 2.27 · Las compras del mismo día y desde la misma cuenta van en una línea; tocarla las separa */
+function filasAgrupadas(ms, uc) {
+  var g = {}, orden = [], ab = ui.libroAb || (ui.libroAb = {});
+  ms.forEach(function (m) { var k = m.kind === "buy" && m.counterId && !m.note ? m.date + "|" + m.counterId : m.id; if (!g[k]) { g[k] = []; orden.push(k); } g[k].push(m); });
+  return orden.map(function (k) {
+    var l = g[k]; if (l.length < 2) return filaLibro(l[0], uc);
+    var c = porId(S.posiciones, l[0].counterId), t = l.reduce(function (a, m) { return a + m.amount; }, 0), com = l.reduce(function (a, m) { return a + comisionDe(m); }, 0), on = !!ab[k];
+    return '<button type="button" class="fila grupo-mov" data-a="libroGrupo:' + k + '" aria-expanded="' + on + '">' + insignia(MOV.buy.ic, "cuadrado", 2, 36) + '<span class="txt"><strong>' + l.length + ' compras</strong><small>' + esc(fecha(l[0].date) + " · desde " + (c ? c.name : "—")) + "</small><small>" + esc(l.map(function (m) { return (porId(S.posiciones, m.posId) || {}).name || "—"; }).join(", ")) + '</small></span><span class="der"><span class="num">' + eur(t, 2) + "</span>" + (com ? '<small class="num">comisión ' + eur(com, 2) + "</small>" : "") + "</span>" + icono("adelante", 16, "chev") + "</button>" +
+      (on ? '<div class="grupo-hijos">' + l.map(function (m) { return filaLibro(m, uc); }).join("") + "</div>" : "");
+  }).join("");
+}
+ACC_EXTRA.libroGrupo = function (k) { ui.libroAb[k] = !ui.libroAb[k]; $("#libroLista").innerHTML = htmlLibro(); vigilarFinal(); var b = Array.prototype.filter.call(document.querySelectorAll(".grupo-mov"), function (x) { return x.dataset.a === "libroGrupo:" + k; })[0]; if (b) b.focus({ preventScroll: true }); };
 /* Libro por meses [M10]: cabecera de cada mes con lo invertido. Buscar o filtrar mira en todos los años. */
 function htmlLibro() {
   var lista = filtrarLibro(), uc = ultimoCorte(S), L = ui.libro;
@@ -893,7 +886,7 @@ function htmlLibro() {
   lista.forEach(function (m) { var k = m.date.slice(0, 7); if (!porMes[k]) { porMes[k] = []; orden.push(k); } porMes[k].push(m); });
   var cab = '<div class="resumen-libro tiny"><span><b class="num">' + lista.length + "</b> de " + S.movimientos.length + " movimientos</span>" + (hay ? '<button class="textlink" data-a="libroLimpiar">Quitar filtros</button>' : "") + "</div>";
   if (!lista.length) return cab + '<p class="tiny" style="text-align:center;padding:24px 0">Ningún movimiento con estos filtros.</p>';
-  var tope = ui.libroTope || 150, n = 0;
+  var tope = ui.libroTope || 40, n = 0;
   return cab + orden.map(function (k) {
     if (n >= tope) return "";
     var ms = porMes[k], inv = 0;
@@ -904,8 +897,8 @@ function htmlLibro() {
     });
     var visibles = ms.slice(0, Math.max(0, tope - n)); n += visibles.length;
     return '<div class="mes-libro"><button type="button" class="mes-cab" data-a="mesLibro:' + k + '" aria-label="Qué entró, salió y se movió en ' + MESES[Number(k.slice(5, 7)) - 1] + " de " + k.slice(0, 4) + '"><b>' + MESES[Number(k.slice(5, 7)) - 1] + " " + k.slice(0, 4) + '</b><span class="tiny">' + (inv ? 'invertido <b class="num ' + sgn(inv) + '">' + eurS(inv) + "</b>" : '<span class="num">' + ms.length + "</span> " + (ms.length === 1 ? "movimiento" : "movimientos")) + " ›</span></button>" +
-      '<div class="panel lista">' + visibles.map(function (m) { return filaLibro(m, uc); }).join("") + "</div></div>";
-  }).join("") + (lista.length > tope ? '<button type="button" class="btn ancho" data-a="libroMas" style="margin-top:12px">Ver más</button>' : "");
+      '<div class="panel lista">' + filasAgrupadas(visibles, uc) + "</div></div>";
+  }).join("") + (lista.length > tope ? '<button type="button" class="btn ancho" data-a="libroMas" id="libroMas" style="margin-top:12px">Ver más</button>' : "");
 }
 /* 2.23 · Un mes por dentro: lo que entró, lo que salió y lo que cambió de sitio */
 ACC_EXTRA.mesLibro = function (k) {
@@ -917,7 +910,10 @@ ACC_EXTRA.mesLibro = function (k) {
     '<div class="panel pad">' + f(ARENA_CSS[16], "Entró", "dinero nuevo", en) + f(ARENA_CSS[15], "Salió", "ya no está en tus cosas", sa) + f(ARENA_CSS[14], "Se movió", "de un sitio tuyo a otro", mv) + "</div>" +
     '<p class="tiny">' + n + (n === 1 ? " movimiento" : " movimientos") + ". Mover dinero no cambia lo que tienes.</p>", {});
 };
-ACC_EXTRA.libroMas = function () { ui.libroTope = (ui.libroTope || 150) + 300; $("#libroLista").innerHTML = htmlLibro(); };
+/* 2.27 · Por tramos: 40 al abrir; los siguientes se añaden solos antes de llegar al final */
+ACC_EXTRA.libroMas = function () { ui.libroTope = (ui.libroTope || 40) + 60; $("#libroLista").innerHTML = htmlLibro(); vigilarFinal(); };
+var _finLibro = null;
+function vigilarFinal() { if (_finLibro) _finLibro.disconnect(); var b = $("#libroMas"); if (!b || typeof IntersectionObserver === "undefined") return; _finLibro = new IntersectionObserver(function (e) { if (e[0].isIntersecting) ACC_EXTRA.libroMas(); }, { root: null, rootMargin: "900px 0px" }); _finLibro.observe(b); }
 var TIPOS_FILTRO = [["in", "Entró"], ["out", "Salió"], ["buy", "Compra"], ["sell", "Venta"], ["move", "Traspaso"], ["ing", "Ingresos"]];
 function subMovimientos() {
   var L = ui.libro, soloIng = L.tipos.length === 1 && L.tipos[0] === "ing";
@@ -946,10 +942,9 @@ ACC_EXTRA.libroFiltrar = function () {
   });
 };
 function montarLibro() {
-  var b = $("#buscaLibro"); if (b) b.oninput = function () { ui.libro.q = b.value; var l = $("#libroLista"); if (l) l.innerHTML = htmlLibro(); };
+  var b = $("#buscaLibro"); if (b) b.oninput = function () { ui.libro.q = b.value; ui.libroTope = 40; var l = $("#libroLista"); if (l) l.innerHTML = htmlLibro(); vigilarFinal(); };
+  vigilarFinal();
 }
-ACC_EXTRA.libroTipo = function (k) { var t = ui.libro.tipos, i = t.indexOf(k); if (i >= 0) t.splice(i, 1); else t.push(k); pintar(); };
-ACC_EXTRA.libroFechas = function (k) { ui.libro.fechas = k; pintar(); };
 ACC_EXTRA.libroLimpiar = function () { ui.libro = { tipos: [], pos: "", fechas: "todo", q: "" }; pintar(); };
 
 function subIngresos() {
@@ -1034,7 +1029,8 @@ function hojaDesglose(clave, extra) {
     pie = "Solo cuenta lo invertido: el dinero parado no es inversión, así que ni la nómina ni el gasto la mueven. Es la cifra que se compara con la de un fondo o un banco.";
   }
   var expl = EXPLICA[clave] || (clave === "tir" ? EXPLICA.tir : null);
-  abrirHoja(titulo, (expl ? '<p class="quiet" style="margin:0 2px 14px">' + esc(expl[1]) + "</p>" : "") + cuerpo + '<p class="tiny" style="margin:10px 2px 0">' + pie + "</p>" + final, { alAccion: irDeHoja });
+  if (clave === "tir") final = bloqueAnios();
+  abrirHoja(titulo, (expl ? '<p class="quiet" style="margin:0 2px 14px">' + esc(expl[1]) + "</p>" + nombreFinanciero(expl) : "") + cuerpo + '<p class="tiny" style="margin:10px 2px 0">' + pie + "</p>" + final, { alAccion: irDeHoja });
 }
 ACC_EXTRA.desglose = function (x) { var p = x.split(":"); hojaDesglose(p[0], p[1]); };
 
@@ -1120,7 +1116,7 @@ VISTAS.ajustes = function () {
     item("recordatorio", "reloj", "Recordatorio mensual", S.settings.recordatorio ? "Día " + S.settings.recordatorio.dia + " · " + S.settings.recordatorio.hora : "No") + "</div>");
   G.seguridad = '<div class="panel lista">' + item("cerrojo", "candado", "Cerrojo", conf ? (conf.bio ? "PIN y Face ID" : "PIN") : "No") + inter("incogAhora", "ojo", "circulo", "Ocultar las cifras", INCOG.on) + "</div>";
   G.copias += bloque("Zona delicada", '<div class="panel lista">' + item("vaciar", "borrar", "Vaciar todos los datos", "") + item("borrarTodo", "borrar", "Borrar todo de este móvil", "") + "</div>");
-  G.acerca = '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>" +
+  G.acerca = '<div class="panel lista">' + item("novedades", "estrella", "Novedades de la " + APP_VERSION, hayNovedades() ? '<i class="punto-nuevo en-linea" aria-label="sin ver"></i>' : "") + item("chuleta", "grafica", "Gestos y teclas del gráfico", "") + item("medirFluidez", "reloj", "Medir la fluidez", "") + item("queEsAjustes", "info", "¿Qué es cada ajuste?", "") + "</div>" +
     '<p class="tiny" style="text-align:center">M1M0NEY ' + APP_VERSION + " · tus datos no salen de este móvil</p>";
   if (ui.aj && G[ui.aj]) return { cielo: cabeceraPagina("aj:", "Ajustes", PAG_AJ[ui.aj].t, esc(PAG_AJ[ui.aj].x)), html: G[ui.aj] };
   /* 2.21 · Portada: seis tarjetas; cada una dice qué hay y cómo está ahora */

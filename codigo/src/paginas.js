@@ -70,6 +70,7 @@ ACC_EXTRA.aj = function (x) { pasarPagina(!!x, function () { ui.aj = PAG_AJ[x] ?
 /* ---------- Patrimonio: la portada está en portadas.js ---------- */
 /* Lo que dice cada página bajo su título */
 function frasePagina(sub, uc) {
+  if (sub === "resumen") { var neto = totales(S, uc).val - impuestoLatente(S, uc).total - comisionSalida(S, uc); return '<b class="num">' + eur(ui.hacienda ? neto : totales(S, uc).val) + "</b> " + (ui.hacienda ? "si vendieras hoy, con Hacienda descontada" : "hoy · " + '<b class="num">' + eur(neto) + "</b> si vendieras"); }
   if (sub === "posiciones") { var n = filasVisibles(S, uc).length; return plural(n, "posición", "posiciones") + ' · <b class="num">' + eur(totales(S, uc).val) + "</b>"; }
   if (sub === "movimientos") {
     var ds = S.movimientos.concat(S.ingresos).map(function (m) { return m.date; }).sort();

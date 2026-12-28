@@ -2,10 +2,6 @@
    M1M0NEY 2.16 · Probar sin tocar (Imagine): «¿Y si…?», Máquina del tiempo y Meses de vida.
    Y en Hacienda, el borrador para la renta. Ninguna de estas pantallas apunta nada.
    ========================================================================= */
-function herramientasFuturo() {
-  var t = function (accion, ic, titulo, sub) { return '<button type="button" class="fut" data-a="' + accion + '">' + icono(ic, 22) + "<strong>" + titulo + "</strong><small>" + sub + "</small></button>"; };
-  return '<div class="fut-tools">' + t("ysi", "repetir", "¿Y si…?", "Vender, meter más, una caída") + t("maquina", "reloj", "Máquina del tiempo", "Dentro de 1, 5, 10 años") + t("vida", "corazon", "Meses de vida", "Sin ingresar nada") + "</div>";
-}
 function filaRes(k, v, fuerte) { return '<div class="yr' + (fuerte ? " fuerte" : "") + '"><span>' + k + '</span><b class="num">' + v + "</b></div>"; }
 var NADA_SE_GUARDA = '<p class="tiny" style="margin:12px 2px 0">Es una prueba: no se apunta ni cambia nada.</p>';
 

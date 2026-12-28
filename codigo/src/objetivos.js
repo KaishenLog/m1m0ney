@@ -64,6 +64,7 @@ function textosObjetivo(o) {
   if (o.repite) {
     t.sub = periodoTexto(o.repite) + ": " + eur(p.actual) + " de " + eur(p.meta);
     t.ritmo = p.pct >= 100 ? "Cumplido este periodo" : "Faltan " + eur(p.falta) + " " + periodoTexto(o.repite).toLowerCase();
+    if (p.salio) t.ritmo += ". Aparte, sacaste " + eur(p.salio);
     return t;
   }
   t.sub = (p.falta > 0 ? "faltan " + eur(p.falta) : "meta alcanzada") + lim;
@@ -347,16 +348,15 @@ function guardarPronto() { clearTimeout(_gT); _gT = setTimeout(guardar, 400); }
 
 function hojaDetalleObjetivo(id) {
   var o = porId(S.objetivos, id); if (!o) return;
-  var t = textosObjetivo(o), c = colorObj(o), foto = (o.fotos || [])[0], p = t.p;
+  var t = textosObjetivo(o), c = colorObj(o), foto = (o.fotos || [])[0], p = t.p, tarro = o.clase === "dinero" && !o.repite;
   var cuerpo = (foto ? '<div class="portada"><img' + fotoSrcAttr(foto, "full") + ' alt="" style="object-position:' + (o.fp || "50% 50%") + '"><span class="emoji-portada">' + esc(o.emoji || "🎯") + "</span></div>" : "") +
-    '<div class="det-cab">' + anilloObj(t.pct, c, 76) + '<div><div class="k">' + (o.clase === "vida" ? "Objetivo de vida" : "Objetivo de dinero") + (o.repite ? " · se repite" : "") + "</div>" +
-    '<div class="det-sub">' + esc(t.sub) + "</div>" + etiquetasObj(o) + (o.pausa ? '<span class="etiqueta neutra">En pausa</span>' : "") + (t.estado && !o.logrado ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</div></div>";
+    '<div class="det-cab' + (tarro ? " con-tarro" : "") + '">' + (tarro ? arena("tarro", { partes: partesMeta(o), pct: p.pct / 100 }, { k: "tarro-h", principal: true, clase: "ar-tarro-h" }) : anilloObj(t.pct, c, 76)) + "<div>" + (tarro ? '<b class="num meta-pct">' + t.pct + " %</b>" : "") + '<div class="k">' + (o.clase === "vida" ? "Objetivo de vida" : "Objetivo de dinero") + (o.repite ? " · se repite" : "") + "</div>" +
+    '<div class="det-sub">' + esc(t.sub) + "</div>" + etiquetasObj(o) + (o.pausa ? '<span class="etiqueta neutra">En pausa</span>' : "") + (t.estado && !o.logrado ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</div>" + (o.clase === "dinero" && !o.repite && hudFuenteObjetivo(o) && S.cortes.length > 1 ? hudBoton("obj:" + o.id, "este objetivo en el gráfico") : "") + "</div>";
   if (o.clase === "dinero") {
-    cuerpo += '<div class="panel pad"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num t2">' + esc(t.meta) + '</span></div><span class="barra"><i style="width:' + t.pct + "%;background:" + c + '"></i></span>' +
+    cuerpo += '<div class="panel pad"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num t2">' + esc(t.meta) + "</span></div>" + (o.repite ? '<span class="barra"><i style="width:' + t.pct + "%;background:" + c + '"></i></span>' : "") +
       '<p class="ritmo" style="color:' + c + '">' + icono("subir", 14) + esc(t.ritmo) + "</p>" +
       (usoObjetivo(o) === "manual" ? '<p class="tiny">Cuenta ' + esc(fuenteTexto(o)) + ". No suma en tu patrimonio: lo actualizas tú.</p>" + '<button type="button" class="btn ancho" data-h="llevo" style="margin-top:8px">' + icono("editar", 18) + "Actualizar lo que llevo</button></div>" :
-      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo aportado" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada foto.") + "</p>" +
-      (!o.repite && hudFuenteObjetivo(o) && S.cortes.length > 1 ? '<div class="det-hud">' + hudBoton("obj:" + o.id, "este objetivo en el gráfico") + "</div>" : "") + "</div>");
+      '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo aportado" : "lo que vale") + " en " + esc(fuenteTexto(o)) + (o.repite ? ": el dinero que pasa a inversiones en el periodo." : ". Avanza solo con cada foto.") + "</p></div>");
     avisosApartados(S).forEach(function (av) {
       if (av.conflicto && av.objetivo.id === o.id) cuerpo += '<div class="nota aviso">' + icono("aviso", 16) + " " + esc(av.pos.name) + " ya es entera para " + esc(av.de.titulo) + ". Este objetivo no cuenta nada de ella: edítalo y aparta una parte.</div>";
       else if (!av.conflicto && av.objetivos.indexOf(o.id) >= 0) cuerpo += '<div class="nota aviso">' + icono("aviso", 16) + " Has apartado " + eur(av.importes) + " pero " + esc(av.pos.name) + " tiene " + eur(av.val) + ". Tus objetivos cuentan la parte proporcional.</div>";

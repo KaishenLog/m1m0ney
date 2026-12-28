@@ -21,7 +21,7 @@ CONF = {"on": True, "url": PUENTE, "clave": ""}
 async def nueva(b, puente=CONF, prep=None):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.26.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.27.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107
@@ -83,19 +83,19 @@ async def main():
         t = await J("document.querySelector('#hoja').innerText.replace(/\\s+/g,' ')")
         ok("11 · la ficha ya no avisa y enseña el coste medio con decimales (65,00 €)", "No cuadra" not in t and "coste medio 65,00 €" in t, re.findall(r"participaciones[^·]*·[^\n]{0,40}", t))
         # ---------- Editar: precio medio y participaciones ----------
-        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
+        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         t = await J("[document.querySelector('#hoja').innerText.replace(/\\s+/g,' '), document.querySelector('#hoja input[name=precio]').value, document.querySelector('#hoja input[name=units]').value]")
         ok("12 · la ficha pregunta «¿Quién lleva la cuenta?» y el precio pasa a ser «Precio medio de compra» (65)", "¿Quién lleva la cuenta?" in t[0] and "Precio medio de compra" in t[0] and t[1] == "65,00" and t[2] == "493,3107", t[1:])
         await pg.screenshot(path=SHOT + "3-editar.png", full_page=True)
         await pg.fill('#hoja input[name="precio"]', "70"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(700)
         e3 = await J(E)
         ok("13 · cambiar el precio medio a 70 € cambia lo aportado a 493,3107 × 70 = 34.531,75 € (patrimonio igual)", e3["inv"] == 3453175 and e3["tv"] == e["tv"], e3)
-        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
+        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         await pg.fill('#hoja input[name="precio"]', "1"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
         t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), !document.getElementById('hoja').hidden, estadoAlDia(S).v['p-msci'].inv]")
         ok("14 · tope contra erratas: un precio de 1 € cuando cotiza a 80 € pide confirmación y no guarda", "¿Seguro?" in t[0] and t[1] and t[2] == 3453175, t)
         await J("cerrarHoja(); 0"); await pg.wait_for_timeout(400)
-        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
+        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         await pg.fill('#hoja input[name="units"]', "500"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(700)
         e4 = await J(E)
         ok("15 · cambiar las participaciones a 500: vale 500 × 80,12345 = 40.061,73 € y sigue aportado 34.531,75 €", e4["units"] == 500 and e4["val"] == 4006173 and e4["inv"] == 3453175, e4)
@@ -135,7 +135,7 @@ async def main():
         await J("flujoCorte(['p-btc']); 0"); await pg.wait_for_timeout(900)
         t = await J("document.getElementById('flujo').innerText")
         ok("21e · en la foto ya no está «Escribir el total» en las que van por participaciones", "Escribir el total" not in t and "Corregir" in t, t[:160])
-        await J("cerrarFlujo(); hojaPosicion(S.posiciones.find(p=>p.id==='p-sp')); 0"); await pg.wait_for_timeout(500)
+        await J("cerrarFlujo(); hojaPosicion(S.posiciones.find(p=>p.id==='p-sp')); 0"); await pg.wait_for_timeout(500); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         await pg.fill('#hoja input[name="precio"]', "12"); await pg.click('#hoja button[type=submit]'); await pg.wait_for_timeout(500)
         t = await J("[((document.getElementById('aviso')||{}).innerText||'')+' '+((document.querySelector('.falta-txt')||{}).innerText||''), S.posiciones.find(p=>p.id==='p-sp').precio||null]")
         ok("21f · en una posición en importes, un precio de compra sin participaciones no se guarda", "pon también tus participaciones" in t[0] and t[1] is None, t)
@@ -162,7 +162,7 @@ async def main():
         ok("23 · tras su primera foto, lo aportado queda en 500 € y el precio de compra ya sale de ahí (sin dos verdades)", r == [52500, 50000, True, None], r)
         await J("cerrarFlujo(); 0")
         # Otra moneda
-        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-btc')); 0"); await pg.wait_for_timeout(300)
+        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-btc')); 0"); await pg.wait_for_timeout(300); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         await J("(()=>{const h=document.querySelector('#hoja');return 0})()")
         r = await J("(()=>{const p=S.posiciones.find(x=>x.id==='p-btc');p.mercado={s:'USDX',n:'x',m:'USD',x:''};guardarPreciosVivos({a:{p:10,m:'USD',f:'2026-12-17',s:'USDX'}});const ci=cuentaInfo(S,p);return [autoDe(S,p,ultimoCorte(S)).falta, ci.corto, estadoAlDia(S).v['p-btc'].val]})()")
         ok("24 · si Yahoo la da en otra moneda, no la toca: sigue con su foto y lo dice («Yahoo · otra moneda»)", r[0] == "otra moneda" and r[1] == "Yahoo · otra moneda" and r[2] == 204085, r)

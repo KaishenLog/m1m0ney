@@ -8,7 +8,7 @@ SHOT = "/home/claude/rev/f214/"
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:400] if det != "" else ""))
 def datos(reducido=False):
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.26.0"; d["settings"]["reducirMovimiento"] = reducido
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.27.0"; d["settings"]["reducirMovimiento"] = reducido
     for pl in d["plantillas"]: pl.pop("dia", None)
     return d
 async def abre(b, reducido=False, fecha="2026-11-20T10:00:00", movimiento="no-preference"):
@@ -34,9 +34,9 @@ async def main():
         b = await p.chromium.launch()
         c, pg, errs = await abre(b)
         v0 = await pg.evaluate(TOTAL)
-        ok("primera visita: sin tarjeta ni chip", await pg.evaluate("!document.querySelector('.cp-nuevo') && !document.querySelector('.chip-cambio')"))
+        ok("primera visita: sin tarjeta ni chip", await pg.evaluate("!document.querySelector('.cp-nuevo')"))
         ok("primera visita: la cifra es el total", cent(await pg.evaluate(CIFRA)) == v0, (await pg.evaluate(CIFRA), v0))
-        ok("estado «Revisado»", "Revisado ahora" in await pg.evaluate("document.querySelector('.cp-estado').innerText"))
+        ok("con cosas pendientes no dice «Todo al día»", await pg.evaluate("tareasInicio().length>0&&!document.querySelector('.cp-estado')"))
         await pg.screenshot(path=SHOT + "1-primera.png")
         # pasan cosas: un ingreso de 31 € y una compra con 1 € de comisión
         await pg.evaluate("""(()=>{const cta=S.posiciones.find(p=>esParado(S,p)&&p.currency==='EUR'), f=S.posiciones.find(p=>p.id==='p-msci');
@@ -56,8 +56,8 @@ async def main():
         fin = await pg.evaluate(CIFRA); filas = await pg.evaluate(FILAS)
         ok("la cifra termina en el total de hoy", cent(fin) == v1 and 2800 < v1 - v0 <= 3000, (fin, v0, v1))
         ok("las filas suman el cambio", sum(cent(f[2]) for f in filas) == v1 - v0 and not any(f[1] for f in filas), filas)
-        chip = await pg.evaluate("document.querySelector('.chip-cambio').innerText")
-        ok("chip con el cambio", "+28,81" in chip, chip)
+        chip = await pg.evaluate("document.querySelector('.cp-nuevo').innerText")
+        ok("la tarjeta dice desde cuándo", "RATO" in chip.upper(), chip)
         await pg.screenshot(path=SHOT + "4-final.png")
         await pg.evaluate("irA('patrimonio')"); await pg.wait_for_timeout(300); await pg.evaluate("irA('inicio')"); await pg.wait_for_timeout(150)
         filas = await pg.evaluate(FILAS)
@@ -65,7 +65,7 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(700); await pg.clock.run_for(1800); await pg.wait_for_timeout(100)
         filas = await pg.evaluate(FILAS)
         ok("al reabrir en la misma visita: ya vista, quieta", cent(await pg.evaluate(CIFRA)) == v1 and filas and not any(f[1] for f in filas), filas)
-        await pg.click(".chip-cambio"); await pg.wait_for_timeout(300); await pg.clock.run_for(1500); await pg.wait_for_timeout(900)
+        await pg.click(".cp-nuevo"); await pg.wait_for_timeout(300); await pg.clock.run_for(1500); await pg.wait_for_timeout(900)
         txt = await pg.evaluate("document.querySelector('#hoja').innerText")
         ok("cascada desde la última visita", "Qué ha cambiado" in txt and "En total" in txt and "+28,81" in txt, txt[:300])
         await pg.screenshot(path=SHOT + "5-cascada.png")
@@ -81,7 +81,7 @@ async def main():
         await pg.evaluate("(()=>{const cta=S.posiciones.find(p=>esParado(S,p)&&p.currency==='EUR');S.movimientos.push({id:'t1',date:'2026-11-20',createdAt:new Date().toISOString(),kind:'in',amount:3100,posId:cta.id,counterId:null,currency:'EUR'});guardar();})()")
         await pg.evaluate("pintar()"); await pg.wait_for_timeout(100)
         filas = await pg.evaluate(FILAS)
-        ok("reducir movimiento: todo quieto y correcto", cent(await pg.evaluate(CIFRA)) == v0 + 3100 and filas and not any(f[1] for f in filas), filas)
+        ok("reducir movimiento: todo quieto y correcto", cent(await pg.evaluate(CIFRA)) == v0 + 3100 and not any(f[1] for f in filas) and await pg.evaluate("document.querySelector('.ini-cambio').innerText.includes('+31')"), filas)
         ok("sin errores (reducido)", not errs, errs); await c.close()
         await b.close()
     print("\n%d bien, %d mal" % (sum(1 for r in res if r[1]), sum(1 for r in res if not r[1])))

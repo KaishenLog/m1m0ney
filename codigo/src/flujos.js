@@ -1956,7 +1956,7 @@ function arrancar() {
   aplicarTema();
   /* Tocar fuera de una hoja con algo escrito no la cierra: avisa, y la ✕ o Cancelar sí la cierran. */
   $("#velo").onclick = function () { if (Date.now() - (window._hojaAbiertaEn || 0) < 450) return; /* el clic del mismo toque que abrió la hoja no la cierra */ if ($("#hoja").dataset.sucio) { vibrar("ligero"); return avisar("Tienes algo sin guardar. Para salir sin guardar, toca la ✕"); } cerrarHoja(); };
-  montarVolverAjustes(); montarDeslizarPestanas();
+  montarVolverAjustes(); montarDeslizarPestanas(); montarBordes(); montarDeslizFilas(); montarFoco();
   montarArrastre();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */
@@ -1987,7 +1987,7 @@ function arrancar() {
     setTimeout(function () { refrescarPreciosVivos(true); }, 900);
     if (window._datosRescatados) setTimeout(function () { avisar("No pude leer tus datos guardados. Los he apartado intactos; restaura tu última copia en Ajustes › Copias y datos › Copia"); }, 1200);
   };
-  vigilarCerrojo(); vigilarHapticos(); montarToqueLargo();
+  vigilarCerrojo(); vigilarHapticos(); vigilarSelects(); montarToqueLargo();
   /* Entrada corta (0,25 s) los días normales; la cinemática, solo la primera vez, tras una actualización o el día de un logro. */
   mostrar();
 

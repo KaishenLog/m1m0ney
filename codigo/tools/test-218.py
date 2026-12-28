@@ -11,7 +11,7 @@ async def main():
         c, pg, errs = await abrir(b, d); J = pg.evaluate
         async def paso(ms=500): await pg.clock.run_for(ms); await pg.wait_for_timeout(300)
         antes = await J("JSON.stringify([S.posiciones,S.cortes,S.movimientos,S.ingresos,S.objetivos])")
-        await J("irA('patrimonio','resumen')"); await paso()
+        await J("irA('patrimonio')"); await paso()
         await pg.click("#cifraPat"); await paso()
         h = await J(HOJA)
         ok("1 · tocar la cifra de Patrimonio dice de dónde sale", h and "104.641 € = 87.608 € aportados + 17.033 € del mercado, en" in h.replace("\n", " "), h and h[:300])
@@ -68,7 +68,7 @@ async def main():
         c, pg, errs = await abrir(b, con_yahoo(datos()), precio=pr); J = pg.evaluate
         await J("irA('patrimonio')"); await paso(300)
         t = await J("document.querySelector('.precios-linea')?.innerText")
-        ok("16 · dice de cuándo son los precios", t and "Actualizar precios" in t and "Yahoo, ahora mismo" in t, t)
+        ok("16 · dice de cuándo son los precios", t and "Yahoo, ahora mismo" in t and await J("document.querySelector('.precios-btn').getAttribute('aria-label')") == "Actualizar los precios", t)
         await pg.clock.run_for(5 * 60000); await J("pintar()"); t = await J("document.querySelector('.precios-linea').innerText")
         ok("17 · y va contando", "hace 5 min" in t, t); await pg.screenshot(path=SHOT + "5-precios.png")
         v0 = await J("totales(S,estadoAlDia(S)).val"); u = await J("estadoAlDia(S).v['p-msci'].units"); pr["v"] = 77.0; n0 = len(pg.pedidos)

@@ -4,7 +4,7 @@ Servir /home/claude/site en :8765."""
 import asyncio, json, os
 from playwright.async_api import async_playwright
 URL = "http://localhost:8765/m1m0ney/v2/index.html"
-DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.26.0"
+DEMO = json.load(open("/home/claude/demo/demo.json")); DEMO["settings"]["entradaVista"] = "2.27.0"
 FECHA = os.environ.get("FECHA", "2026-12-08T10:00:00")
 res = []
 def ok(n, cond, det=""): res.append((n, bool(cond), det)); print(("✓ " if cond else "✗ ") + n + (" · " + str(det)[:220] if det != "" else ""))
@@ -49,7 +49,7 @@ async def main():
         ok("5 · cambiar lo que metes (2.000) rehace el reparto", r[0] == 200000 and r[1] == "2.000", r)
         r = await J("[document.querySelectorAll('.bloque svg path[stroke-width=\"2\"]').length, agrupar(S,ultimoCorte(S),'familia').length, document.querySelectorAll('.bloque svg line[stroke-dasharray]').length]")
         ok("6 · «En el tiempo»: una línea por familia y su objetivo en discontinua", r[0] == r[1] and r[2] >= 3, r)
-        await J("document.querySelector('[data-a=\"labDim:proveedor\"]').click()"); await pg.wait_for_timeout(400)
+        await J("ACC.labDim('proveedor')"); await pg.wait_for_timeout(400)
         r = await J("[document.querySelector('.lab-tabla th').textContent, document.querySelectorAll('.lab-tabla tr').length-1, agrupar(S,estadoAlDia(S),'proveedor').length, !!document.querySelector('.lab-desvio')]")
         ok("7 · por proveedor: tabla con lo que vale y pesa cada uno (sin objetivo, sin desvío)", r[0] == "Proveedor" and r[1] == r[2] and not r[3], r)
         # Calculadora

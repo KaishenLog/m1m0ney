@@ -130,8 +130,8 @@ function datosPatio(S, e) {
   return { clave: clave, entra: entra, ingresos: Object.keys(porFuente).map(function (k) { return [k, porFuente[k]]; }), gasto: gasto, gastoAnterior: gastoDe(S, claveMasMeses(clave, -1)),
     abono: abono, pozo: queda == null ? 0 : queda - abono, agua: agua, intereses: Object.keys(intereses).map(function (k) { return [k, intereses[k]]; }) };
 }
-function patioDisponible() { return !!(S && S.onboarded && window.PatioMotor && cortesOrdenados(S).length); }
-function aplicarAjustesPatio() { var c = patioConf(S); if (window.PatioMotor) PatioMotor.ajustes(c.aj || PatioMotor.ajustesPorDefecto()); }
+function patioDisponible() { return !!(S && S.onboarded && cortesOrdenados(S).length); }
+function aplicarAjustesPatio() { var c = patioConf(S); if (motorPatio()) PatioMotor.ajustes(c.aj || PatioMotor.ajustesPorDefecto()); }
 
 /* =========================================================================
    Vista Campo

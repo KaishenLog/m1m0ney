@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.26.0";
+var APP_VERSION = "2.27.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -98,7 +98,7 @@ function estadoVacio() {
     perfiles: [perfilEspana()],
     familias: [], tipos: [], proveedores: [], posiciones: [],
     cortes: [], movimientos: [], ingresos: [], fuentes: [], plantillas: [],
-    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], gastos: {}, dibujos: {}
+    planes: [], areas: [], objetivos: [], ideas: [], trazos: [], lienzo: [], mezclas: [], gastos: {}, dibujos: {}
   };
 }
 
@@ -178,17 +178,14 @@ function impuestoTramos(gananciaCent, tramos) {
 
 /* ---------- Cortes ---------- */
 
-function cortesOrdenados(S) {
+function cortesOrdenados(S) { return _ronda ? deRonda(S, "cortes", function () { return cortesOrdenadosYa(S); }).slice() : cortesOrdenadosYa(S); }
+function cortesOrdenadosYa(S) {
   return S.cortes.slice().sort(function (a, b) {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
     return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
   });
 }
 function ultimoCorte(S) { var c = cortesOrdenados(S); return c[c.length - 1] || null; }
-function corteAnterior(S, corte) {
-  var c = cortesOrdenados(S), i = c.indexOf(corte);
-  return i > 0 ? c[i - 1] : null;
-}
 function cortePrevioA(S, fecha, excluirId) {
   var c = cortesOrdenados(S).filter(function (x) { return x.date <= fecha && x.id !== excluirId; });
   return c[c.length - 1] || null;
@@ -346,7 +343,14 @@ function flujosDesde(S, corte, hasta, excluirId, corteFin) {
 /* El patrimonio de hoy: la última foto más lo que has apuntado después. Si compras un fondo desde el banco,
    el banco baja y el fondo sube al momento, sin esperar a la foto del mes. Es una estimación hasta la próxima foto
    (el mercado no se mueve: cada cosa vale lo de la foto más lo que entró o salió). Sin movimientos nuevos, es la foto. */
-function estadoAlDia(S) {
+/* 2.27 · Mientras se pinta una pantalla los datos no cambian: lo que ya se ha calculado se aprovecha hasta que termina.
+   Fuera de esa ronda (o en cuanto se guarda algo) se calcula siempre de nuevo. */
+var _ronda = null;
+function enRonda(hace) { if (_ronda) return hace(); _ronda = {}; try { return hace(); } finally { _ronda = null; } }
+function finRonda() { _ronda = null; }
+function deRonda(S, clave, calcula) { if (!_ronda) return calcula(); if (_ronda.S !== S) { _ronda = { S: S }; } return clave in _ronda ? _ronda[clave] : (_ronda[clave] = calcula()); }
+function estadoAlDia(S) { return deRonda(S, "estado", function () { return estadoAlDiaYa(S); }); }
+function estadoAlDiaYa(S) {
   var uc = ultimoCorte(S); if (!uc) return null;
   var pend = movimientosPendientes(S).filter(function (m) { return m.date <= hoyISO(); });
   var hoy = hoyISO() < uc.date ? uc.date : hoyISO(), autos = autosDe(S, uc, hoy), cambia = 0;
@@ -1289,7 +1293,7 @@ function limpiarCom(x) {
 function sanear(S) {
   if (!S || typeof S !== "object" || Array.isArray(S)) throw new Error("formato");
   /* Listas y números con el tipo que toca: una copia dañada o editada a mano no puede dejar cifras como «0abc». */
-  var LISTAS = ["familias", "tipos", "proveedores", "posiciones", "cortes", "movimientos", "ingresos", "fuentes", "plantillas", "planes", "areas", "objetivos", "ideas", "trazos", "lienzo", "perfiles"];
+  var LISTAS = ["familias", "tipos", "proveedores", "posiciones", "cortes", "movimientos", "ingresos", "fuentes", "plantillas", "planes", "areas", "objetivos", "ideas", "trazos", "lienzo", "mezclas", "perfiles"];
   LISTAS.forEach(function (k) { if (S[k] != null && !Array.isArray(S[k])) S[k] = []; if (Array.isArray(S[k])) S[k] = S[k].filter(function (x) { return x && typeof x === "object"; }); });
   /* 2.12 · Aportación periódica: día del mes (1–31) y respuestas por mes. */
   (S.plantillas || []).forEach(function (pl) {
@@ -1348,6 +1352,13 @@ function sanear(S) {
   });
   S.ideas.forEach(function (d) { if (!d.etapa) d.etapa = "semilla"; if (!d.fotos) d.fotos = []; if (!d.sim) d.sim = null; });
   if (!S.trazos) S.trazos = []; if (!S.lienzo) S.lienzo = [];
+  /* 2.27 · Mezclas de la mesa con nombre: { id, n, g: [[posición, …], …], fuera: [posición, …], luz, forma }. Solo referencias, ninguna cifra. */
+  var idsOk = function (l) { return Array.isArray(l) ? l.filter(function (x) { return typeof x === "string" && x.length < 60; }).slice(0, 60) : []; };
+  if (S.settings.margenReparto != null) { var mr = Number(S.settings.margenReparto); if (isFinite(mr) && mr >= 0 && mr <= 100) S.settings.margenReparto = mr; else delete S.settings.margenReparto; }
+  S.mezclas = (S.mezclas || []).filter(function (m) { return m.n && Array.isArray(m.g); }).slice(0, 30).map(function (m) {
+    return { id: String(m.id || uid("mz")).replace(/[^\w\-]/g, "").slice(0, 40), n: String(m.n).slice(0, 30), g: m.g.map(idsOk).filter(function (g) { return g.length; }), fuera: idsOk(m.fuera),
+      luz: /^(familia|mercado|hacienda|moneda|sitio)$/.test(m.luz) ? m.luz : "familia", forma: /^(piezas|anillo|columnas)$/.test(m.forma) ? m.forma : "piezas" };
+  });
   /* 2.6 · El patio: el gasto de cada mes (un número tecleado por mes, en céntimos) y los ajustes del patio */
   var gs = {}; if (S.gastos && typeof S.gastos === "object" && !Array.isArray(S.gastos)) Object.keys(S.gastos).forEach(function (k) { var v = Math.round(Number(S.gastos[k])); if (/^\d{4}-\d{2}$/.test(k) && isFinite(v) && v >= 0) gs[k] = v; }); S.gastos = gs;
   if (S.settings.patio && typeof S.settings.patio !== "object") delete S.settings.patio;
@@ -1381,7 +1392,6 @@ function numES(v, dec) {
   var neg = v < 0, s = Math.abs(v).toFixed(dec), p = s.split(".");
   return (neg ? "-" : "") + agrupar3(p[0]) + (dec ? "," + p[1] : "");
 }
-var SIMBOLOS_ANTES = { USD: "$", AUD: "A$", GBP: "£", CAD: "C$" };
 /* 2.9.2 · Modo incógnito (decisión de Joan, 16 dic 2026): se enciende en la pantalla del cerrojo y cada importe de dinero
    sale como «****». Los porcentajes, las participaciones y las fechas se ven. Solo afecta a la pantalla: la copia, la mudanza
    y los CSV salen siempre con las cifras reales (sinIncognito). */
@@ -1424,7 +1434,8 @@ function fechaLarga(iso) { var p = iso.slice(0, 10).split("-"); return Number(p[
 
 if (typeof module !== "undefined") {
   module.exports = {
-    SCHEMA: SCHEMA, estadoVacio: estadoVacio, perfilEspana: perfilEspana, parseNum: parseNum, aCent: aCent,
+    rentaTramo: rentaTramo, rentaAnios: rentaAnios, rentaAnioPorPosicion: rentaAnioPorPosicion, rentaCompras: rentaCompras,
+    enRonda: enRonda, finRonda: finRonda, SCHEMA: SCHEMA, estadoVacio: estadoVacio, perfilEspana: perfilEspana, parseNum: parseNum, aCent: aCent,
     impuestoTramos: impuestoTramos, cortesOrdenados: cortesOrdenados, ultimoCorte: ultimoCorte,
     flujosDesde: flujosDesde, propuestaCorte: propuestaCorte, construirCorte: construirCorte, totales: totales,
     impuestoLatente: impuestoLatente, comisionDe: comisionDe, pagaAparte: pagaAparte, flujoMov: flujoMov, llegaMov: llegaMov, saleMov: saleMov,
@@ -1562,16 +1573,17 @@ function valorFuente(S, o, corte) {
 }
 /* Ritmo de un objetivo: lo que le ha entrado en un tramo. Con apartados, los movimientos marcados para él; si no hay,
    los de sus posiciones en la misma proporción que su parte. */
-function flujoObjetivo(S, o, desde, hasta) {
+/* solo: "entra" o "sale" cuentan por separado lo que metes y lo que sacas; sin él, la diferencia. */
+function flujoObjetivo(S, o, desde, hasta, solo) {
   var practica = idsFuente(o).some(function (id) { return esPractica(S, id); });
-  if ((o.fuente || {}).tipo !== "apartados") return invertidoEntre(S, desde, hasta, function (p) { return !p.id || enFuente(S, o, p); }, practica);
+  if ((o.fuente || {}).tipo !== "apartados") return invertidoEntre(S, desde, hasta, function (p) { return !p.id || enFuente(S, o, p); }, practica, solo);
   var marcados = S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (m.objetivoId === o.id || m.objetivoSale === o.id); });
-  if (marcados.length) return marcados.reduce(function (a, m) { return a + (m.objetivoId === o.id ? m.amount : 0) - (m.objetivoSale === o.id ? m.amount : 0); }, 0);
+  if (marcados.length) return marcados.reduce(function (a, m) { return a + (m.objetivoId === o.id && solo !== "sale" ? m.amount : 0) - (m.objetivoSale === o.id && solo !== "entra" ? m.amount : 0); }, 0);
   var uc = ultimoCorte(S), t = 0;
   partesFuente(o).forEach(function (pt) {
     var e = uc && uc.v[pt.posId], val = e ? e.val || 0 : 0;
     var parte = pt.modo === "porcentaje" ? (pt.valor || 0) / 100 : val ? Math.min(1, (pt.valor || 0) / val) : 0;
-    t += Math.round(invertidoEntre(S, desde, hasta, function (p) { return p.id === pt.posId; }, practica) * parte);
+    t += Math.round(invertidoEntre(S, desde, hasta, function (p) { return p.id === pt.posId; }, practica, solo) * parte);
   });
   return t;
 }
@@ -1611,13 +1623,13 @@ function avisosApartados(S) {
   return out;
 }
 /* Dinero que pasó a inversiones en un tramo de fechas: entradas nuevas y compras desde dinero parado, menos ventas que vuelven a él. */
-function invertidoEntre(S, desde, hasta, filtro, conPractica) {
+function invertidoEntre(S, desde, hasta, filtro, conPractica, solo) {
   var parado = function (id) { var p = porId(S.posiciones, id); return !!(p && esParado(S, p)); };
   return S.movimientos.filter(function (m) { return m.date >= desde && m.date <= hasta && (conPractica || !esPractica(S, m.posId)) && (!filtro || filtro(porId(S.posiciones, m.posId) || {})); })
     .reduce(function (a, m) {
-      if (m.kind === "in" && !parado(m.posId)) return a + flujoMov(S, m);
-      if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return a + flujoMov(S, m);
-      if (m.kind === "sell" && !parado(m.posId) && parado(m.counterId)) return a - flujoMov(S, m);
+      if (m.kind === "in" && !parado(m.posId)) return solo === "sale" ? a : a + flujoMov(S, m);
+      if ((m.kind === "buy" || m.kind === "move") && !parado(m.posId) && (!m.counterId || parado(m.counterId))) return solo === "sale" ? a : a + flujoMov(S, m);
+      if (m.kind === "sell" && !parado(m.posId) && parado(m.counterId)) return solo === "entra" ? a : a - flujoMov(S, m);
       return a;
     }, 0);
 }
@@ -1636,7 +1648,8 @@ function progresoObjetivo(S, o) {
   if (o.repite) {
     var ini = periodoInicio(o.repite, hoy);
     r.neto = flujoObjetivo(S, o, ini, hoy);
-    r.actual = Math.max(0, r.neto); /* si este mes sacaste más de lo que metiste, el objetivo va a 0, no a negativo */
+    /* 2.27 · «Invertir X al mes» mide tu constancia: cuenta lo que metes. Lo que sale se enseña aparte y no lo baja. */
+    r.actual = Math.max(0, flujoObjetivo(S, o, ini, hoy, "entra")); r.salio = Math.max(0, -flujoObjetivo(S, o, ini, hoy, "sale"));
   } else r.actual = valorFuente(S, o, ultimoCorte(S));
   r.pct = r.meta ? Math.max(0, Math.min(100, r.actual / r.meta * 100)) : 0;
   r.falta = Math.max(0, r.meta - r.actual);
@@ -1886,6 +1899,52 @@ function serieAnio(S, Y) {
 }
 /* Referencia de inflación: (1 + infl)^(meses/12) − 1, en %. */
 function inflacionAcumulada(infl, meses) { return (Math.pow(1 + (infl || 0) / 100, meses / 12) - 1) * 100; }
+
+/* 2.27 · Rentabilidad de cada año por separado (Dietz modificado): lo que ganó tu dinero ese año, dividido entre lo que
+   tuviste trabajando de media. Un euro que entró en julio cuenta la mitad que uno que estaba desde enero.
+   Solo inversiones: ni dinero parado ni práctica. Cada año va de la última foto del anterior a la última suya (el actual, hasta hoy). */
+function rentaTramo(S, ids, a, b) {
+  var v = function (c) { return Object.keys(ids).reduce(function (s, id) { return s + (c && c.v[id] ? c.v[id].val : 0); }, 0); };
+  var v0 = v(a), v1 = v(b), F = [], cobrado = 0;
+  S.movimientos.forEach(function (m) {
+    if (m.cargo || !esPosterior(m, a) || (!b.provisional && esPosterior(m, b))) return;
+    var sv = m.kind === "sell" || m.kind === "out", entra = sv ? null : m.posId, sale = sv ? m.posId : m.counterId, f = flujoMov(S, m);
+    if (ids[entra] && !ids[sale]) F.push([m.date, f]); else if (ids[sale] && !ids[entra]) F.push([m.date, -f]);
+  });
+  (S.ingresos || []).forEach(function (i) { if (ids[i.posId] && esFuenteAhorro(S, i.sourceId) && i.date > a.date && i.date <= b.date) { var n = brutoIngreso(i); cobrado += n; F.push([i.date, -n]); } });
+  F.sort(function (x, y) { return x[0] < y[0] ? -1 : 1; });
+  var neto = F.reduce(function (s, x) { return s + x[1]; }, 0), gana = v1 - v0 - neto;
+  if (!v0 && !v1 && !F.length) return null;
+  /* Si no lo tenías al empezar, cuenta desde que entró; si ya no lo tienes, hasta que salió */
+  var ini = v0 || !F.length ? a.date : F[0][0], fin = v1 || !F.length ? b.date : F[F.length - 1][0], dias = Math.max(1, diasEntre(ini, fin));
+  var media = v0 + F.reduce(function (s, x) { return s + x[1] * Math.min(1, Math.max(0, diasEntre(x[0], fin) / dias)); }, 0);
+  return { gana: gana, cobrado: cobrado, media: media, pct: media > 0 && dias >= 15 ? gana / media * 100 : null, v0: v0, v1: v1, neto: neto, desde: ini, hasta: fin };
+}
+function idsInversion(S) { var o = {}; S.posiciones.forEach(function (p) { if (!esPractica(S, p) && !p.candidata && !esParado(S, p)) o[p.id] = 1; }); return o; }
+function rentaAnios(S, posId) {
+  var cs = cortesOrdenados(S), uc = estadoAlDia(S); if (cs.length < 2 || !uc) return [];
+  var ids = {}; if (posId) ids[posId] = 1; else ids = idsInversion(S);
+  var anios = {}; cs.forEach(function (c) { anios[c.date.slice(0, 4)] = 1; }); anios[uc.date.slice(0, 4)] = 1;
+  return Object.keys(anios).sort().reverse().map(function (y) {
+    var a = cs.filter(function (c) { return c.date.slice(0, 4) < y; }).pop(), primera = !a; a = a || cs.filter(function (c) { return c.date.slice(0, 4) === y; })[0];
+    var b = y === uc.date.slice(0, 4) ? uc : cs.filter(function (c) { return c.date.slice(0, 4) === y; }).pop();
+    if (!a || !b || a === b || a.date === b.date) return null;
+    var r = rentaTramo(S, ids, a, b); if (!r) return null;
+    r.anio = y; r.parcial = primera || b === uc; r.primera = primera; r.a = a; r.b = b; return r;
+  }).filter(Boolean);
+}
+/* Un año por dentro: cada inversión. La suma de lo que ganó cada una es lo que ganó el año. */
+function rentaAnioPorPosicion(S, anio) {
+  var y = rentaAnios(S).filter(function (x) { return x.anio === String(anio); })[0]; if (!y) return null;
+  var l = Object.keys(idsInversion(S)).map(function (id) { var o = {}; o[id] = 1; var r = rentaTramo(S, o, y.a, y.b); if (r) r.pos = porId(S.posiciones, id); return r; }).filter(function (r) { return r && (r.v0 || r.v1 || r.neto || r.gana); });
+  return { anio: y, filas: l.sort(function (a, b) { return b.gana - a.gana; }) };
+}
+/* Cada compra que aún tienes: lo que pagaste, lo que vale hoy y lo que ha rendido. Necesita participaciones. */
+function rentaCompras(S, posId) {
+  var uc = estadoAlDia(S), e = uc && uc.v[posId], l = lotes(S, posId, hoyISO()), u = l.reduce(function (a, x) { return a + x.u; }, 0);
+  if (!e || !(e.val > 0) || !(u > 0)) return [];
+  return l.filter(function (x) { return x.u > 1e-6; }).map(function (x) { var vale = Math.round(e.val * x.u / u), pago = Math.round(x.c); return { date: x.date, uds: x.u, pago: pago, vale: vale, gana: vale - pago, pct: pago > 0 ? (vale / pago - 1) * 100 : null, semilla: !!x.semilla, dias: diasEntre(x.date, uc.date) }; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+}
 
 /* «Tu año en M1M0NEY»: el resumen de un año, todo derivado de cortes, movimientos y objetivos. */
 function resumenAnio(S, anio) {

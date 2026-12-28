@@ -23,7 +23,7 @@ async def nueva(b, puente=CONF, prep=None):
     # 2.15 · estas pruebas meten cifras «raras» a propósito: el guardián se confirma solo
     await c.add_init_script("new MutationObserver(function(){var b=document.querySelector('#hoja.on .guardian ~ .botonera [data-h=si]');if(b&&!b.dataset.x){b.dataset.x=1;window.__guardian=(window.__guardian||0)+1;setTimeout(function(){b.click()},60);}}).observe(document,{subtree:true,childList:true,attributes:true});")
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.26.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.27.0"
     if puente: d["settings"]["puente"] = puente
     for p in d["posiciones"]:
         if p["id"] == "p-msci": p["mercado"] = {"s": "NDQ.F", "n": "Fondo Nasdaq de prueba", "m": "EUR", "x": "Frankfurt"}; p["precio"] = 6500; p["units"] = 493.3107
@@ -68,7 +68,7 @@ async def main():
         l = await J("tareasInicio().map(x=>x.id)")
         ok("1 · Lo próximo ordena: foto, aportaciones, …, copia", l[0] == "corte" and l[1:3] == ["apopl-msci", "apopl-sp"] and "copia" in l and l.index("copia") > 2, l)
         ini = await J(txt("#vista"))
-        ok("2 · Inicio enseña 3 y «Ver todo»", "VER TODO" in ini.upper() and await J("document.querySelectorAll('.lo-que-toca, .proximo .tarea').length") == 3, l)
+        ok("2 · Inicio las enseña todas en una tarjeta (2.27)", await J("[document.querySelectorAll('.lo-que-toca').length, document.querySelectorAll('.lqt-una').length]") == [1, len(l)], l)
         await pg.screenshot(path=SHOT + "1-inicio.png", full_page=True)
         t = await J("tareasInicio()[0]")
         ok("3 · el tiempo de la foto cuenta solo las de teclear", re.search(r"^\d+ a mano · \d+ minutos? · 1 con Yahoo$", t["sub"]), t["sub"])

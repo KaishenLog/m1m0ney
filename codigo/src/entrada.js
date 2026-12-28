@@ -259,7 +259,8 @@ function pantallaLogo(ms, conToque, seguir) {
   var p = document.getElementById("puerta") || document.createElement("div");
   p.id = "puerta"; p.className = ""; p.innerHTML = LOGO_M + '<div class="pide-m"><span class="anillo-p"></span><span class="txt-p">Toca para entrar</span></div>';
   if (!p.parentNode) document.body.appendChild(p);
-  try { prepararAudio(); } catch (e) {}
+  /* 2.27 · Primero se pinta el logo; el sonido se prepara justo después (antes retrasaba la primera imagen) */
+  requestAnimationFrame(function () { setTimeout(function () { try { prepararAudio(); } catch (e) {} }, 0); });
   var corta = ms <= 300, hecho = false;
   p.classList.toggle("corta", corta);
   var salir = function () { p.classList.add("fuera"); setTimeout(function () { p.remove(); }, corta ? 320 : 450); };

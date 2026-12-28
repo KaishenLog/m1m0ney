@@ -163,6 +163,41 @@ function hojaPosicion(p, borrador) {
       }, nuevo ? "Posición añadida: " + x.name : cu.mensaje || "Guardado");
     }
   });
+  if (!nuevo) porPartes($("#hoja form"), p.id);
+}
+/* Si a una parte escondida le falta algo, se enseña antes de avisar */
+function mostrarParte(el) { var c = el.closest(".campo"), d = el.closest(".dos"); [c, d].forEach(function (x) { if (x) x.hidden = false; }); var p = c && c.querySelector(":scope > .pp-fila"); if (p) p.click(); }
+/* 2.27 · Editar por partes: lo que ya está puesto, en una línea que se abre al tocarla; lo vacío, detrás de «Añadir».
+   Los campos siguen todos en el formulario: solo cambia lo que se ve. */
+var _partes = {}; /* qué has abierto en esta edición; se olvida al cerrar */
+function porPartes(form, clave) {
+  if (!form) return; if (_partes.id !== clave || !hojaActual) _partes = { id: clave, ab: {} };
+  var det = form.querySelector(".mas-campos"), anade = [], caja = document.createElement("div"); if (det) { det.open = true; det.classList.add("sin-cabecera"); }
+  var vacio = function (c) {
+    var g = c.querySelector("[data-valor]"), t = c.querySelectorAll("input:not([type=checkbox]), textarea, select"), k = c.querySelector("input[type=checkbox]");
+    if (k) return !k.checked; if (c.querySelector(".fotos")) return !c.querySelector(".ft"); if (g && g.dataset.valor) return false;
+    return Array.prototype.every.call(t, function (x) { return !String(x.value || "").trim() && x.placeholder !== "Hacen falta"; });
+  };
+  var dice = function (g) { var b = g.querySelector("button.on"); return b ? (b.textContent.trim() || (b.innerHTML.indexOf("<svg") >= 0 || g.classList.contains("paleta") ? b.outerHTML.replace(/<button[^>]*style="([^"]*)"[^>]*>.*<\/button>/, '<i class="pp-color" style="$1"></i>').replace(/<\/?button[^>]*>/g, "") : "")) : "Sin elegir"; };
+  Array.prototype.forEach.call(form.querySelectorAll(".campo"), function (c, n) {
+    var et = c.querySelector(":scope > span"), nombre = et ? et.textContent.trim() : "", g = c.querySelector(":scope > [data-nombre]"), k = nombre || "c" + n; if (!nombre || c.querySelector('[name="name"]')) return;
+    /* Precio y participaciones van juntos: o los dos, o ninguno */
+    var dos = c.closest(".dos"); if (dos) { if (c !== dos.querySelector(".campo") || Array.prototype.some.call(dos.querySelectorAll(".campo"), function (x) { return !vacio(x); })) return; c = dos; k = "compra"; nombre = "Precio y participaciones"; }
+    if (vacio(c) && !_partes.ab[k]) { c.hidden = true; anade.push([k, nombre.replace(/^De práctica.*/, "Es de práctica").replace(/^Aún no la tengo.*/, "Aún no la tengo"), c]); return; }
+    if (g && !_partes.ab[k]) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "pp-fila"; b.innerHTML = "<span>" + esc(nombre) + "</span><b>" + (/^(<|&)/.test(dice(g)) ? dice(g) : esc(dice(g))) + "</b>" + icono("adelante", 16); b.setAttribute("aria-expanded", "false");
+      c.classList.add("pp-plegado"); c.insertBefore(b, c.firstChild);
+      b.onclick = function () { _partes.ab[k] = 1; c.classList.remove("pp-plegado"); c.classList.add("entra"); b.remove(); };
+    }
+  });
+  if (!anade.length) return;
+  caja.className = "campo pp-anade"; caja.innerHTML = '<span>Añadir</span><div class="selector">' + anade.map(function (x, i) { return '<button type="button" data-pp="' + i + '">' + icono("mas", 14) + esc(x[1]) + "</button>"; }).join("") + "</div>";
+  form.insertBefore(caja, form.querySelector(".botonera"));
+  caja.onclick = function (e) {
+    var b = e.target.closest("[data-pp]"); if (!b) return; e.stopPropagation(); var x = anade[+b.dataset.pp], c = x[2]; _partes.ab[x[0]] = 1; c.hidden = false; c.classList.add("entra"); b.remove(); if (!caja.querySelector("[data-pp]")) caja.remove();
+    var k = c.querySelector("input[type=checkbox]"), i = c.querySelector("textarea, input:not([type=checkbox])"); if (k) { k.checked = true; $("#hoja").dataset.sucio = "1"; } else if (i) i.focus({ preventScroll: true });
+    c.scrollIntoView({ block: "center", behavior: quieto() ? "auto" : "smooth" });
+  };
 }
 /* ---------- 2.13 · Comisiones de una posición ----------
    Reglas de compra y venta (fijo, %, mínimo y máximo), cobro periódico (custodia, mantenimiento) y el coste del fondo,
@@ -431,10 +466,6 @@ function hojaVerPos(id) {
       (cf ? (mz.sinUds.length ? "t" : "T") + "u ficha dice " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) + "</b> y tus fotos, <b class=\"num\">" + eur(cf.fotos, 2) + "</b>. " : "") +
       "Fija una vez tu punto de partida con lo que dice tu bróker y desde ahí todo irá con participaciones." +
       '<div class="botones" style="margin-top:8px"><button type="button" class="btn prim" data-h="partida">Fijar punto de partida</button></div></div></div>';
-    if (false) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>No cuadra lo que pagaste.</b> Tu ficha: " + numTexto(cf.units) + " × " + esc(precioTxt(cf.precio, mon)) + " = <b class=\"num\">" + eur(cf.ficha, 2) +
-      "</b>. Tus fotos: <b class=\"num\">" + eur(cf.fotos, 2) + "</b>. ¿Cuál es el bueno? El patrimonio no cambia, solo lo aportado y el beneficio.<div class=\"botones\" style=\"margin-top:8px\">" +
-      '<button type="button" class="btn" data-h="conf:ficha">' + eur(cf.ficha) + " (ficha)</button>" + '<button type="button" class="btn" data-h="conf:fotos">' + eur(cf.fotos) + " (fotos)</button>" +
-      '<button type="button" class="btn" data-h="editar">Otra cifra</button></div></div></div>';
     return h;
   }
   var cuerpo = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">' + identidadPos(p) + '<div><div class="tiny">' +
@@ -451,6 +482,7 @@ function hojaVerPos(id) {
   if (p.fotos && p.fotos.length) cuerpo += '<div class="portada"><img data-foto="' + p.fotos[0] + '" data-tam="full" data-h="visor:' + p.fotos[0] + '" alt=""></div>';
   if (udsP && udsP.unidades > 0 && udsP.cambio) cuerpo += '<p class="tiny" style="margin:-4px 2px 12px">Tienes <b class="num">' + numTexto(udsP.unidades) + "</b> participaciones" + (udsP.cambio ? " (" + numTexto(udsP.antes) + " en la última foto " + (udsP.cambio > 0 ? "+ " : "− ") + numTexto(Math.abs(udsP.cambio)) + " de tus movimientos" + (udsP.estimadas ? ", alguno estimado por no tener participaciones" : "") + ")" : "") + ".</p>";
   if (e && e.stale) cuerpo += '<div class="nota aviso">No se actualizó en la última foto: el valor es el de la foto anterior.</div>';
+  if (e && !esParado(S, p)) cuerpo += bloqueAnios(p.id) + bloqueCompras(p.id);
   if (p.motivo) cuerpo += bloque("Por qué la tienes", '<div class="panel pad">' + esc(p.motivo) + "</div>");
   if (p.desc) cuerpo += bloque("Descripción", '<div class="panel pad quiet">' + esc(p.desc) + "</div>");
   if (!esParado(S, p) || p.com) cuerpo += bloque("Comisiones", resumenComisiones(p, e));
@@ -458,17 +490,18 @@ function hojaVerPos(id) {
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
-    return '<div class="fila"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? " (contrapartida)" : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
+    return '<div class="fila"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? (m.kind === "sell" ? " · entró aquí" : " · salió de aquí") : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
   }).join("") + "</div>");
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
   var puedeVender = p.active && !p.candidata && e && e.val > 0;
   cuerpo += '<div class="ficha-barra"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + "Editar</button>" +
-    '<button type="button" class="btn prim" data-h="actualizar">' + icono("fotoMes", 18) + "Actualizar valor</button>" +
+    '<button type="button" class="btn prim" data-h="actualizar">' + icono("fotoMes", 18) + "Actualizar</button>" +
     (puedeVender ? '<button type="button" class="btn" data-h="vender">' + icono(esParado(S, p) ? "sacar" : "vender", 18) + (esParado(S, p) ? "Sacar" : "Vender") + "</button>" :
       !p.active ? '<button type="button" class="btn" data-h="reabrir">Volver a tenerla</button>' : "") + "</div>";
   abrirHoja(p.name, cuerpo, {
     alAccion: function (a) {
       if (a === "deposicion") return hojaDePosicion(p.id);
+      if (a === "comprasTodas") { ui.comprasTodas = p.id; return hojaVerPos(p.id); }
       if (a === "editar") return hojaPosicion(p);
       if (a === "comisiones") return hojaComisiones(p);
       if (a === "cuenta") {
@@ -480,11 +513,6 @@ function hojaVerPos(id) {
         return hojaVerPos(p.id);
       }
       if (a === "partida") return hojaPartida(p, function () { hojaVerPos(p.id); });
-      if (a === "conf:ficha" || a === "conf:fotos") {
-        var cf = conflictoCuenta(S, p); if (!cf) return hojaVerPos(p.id);
-        cambiar(function () { if (a === "conf:ficha") fijarAportado(S, p.id, cf.ficha); delete p.precio; }, "Aportado de " + p.name + ": " + eur(a === "conf:ficha" ? cf.ficha : cf.fotos));
-        return hojaVerPos(p.id);
-      }
       if (a === "actualizar") { cerrarHoja(); return flujoCorte([p.id]); }
       if (a === "vender") { cerrarHoja(); var nat = e.nat != null ? e.nat : e.val; return flujoMovimiento(esParado(S, p) ? "out" : "sell", { posId: p.id, buf: centTexto(nat).replace(/\./g, ""), total: nat, units: e.units || null }); }
       if (a === "reabrir") { cerrarHoja(); return cambiar(function () { p.active = true; }, "Posición activa de nuevo: " + p.name); }
@@ -1086,7 +1114,7 @@ function hojaTema() {
     return '<button type="button" class="fila" data-h="t:' + o[0] + '"><span class="txt"><strong>' + o[1] + "</strong><small>" + o[2] + "</small></span>" + (S.settings.tema === o[0] ? icono("check", 20) : "") + "</button>";
   }).join("") + "</div>", { alAccion: function (a) { S.settings.tema = a.slice(2); guardar(); cerrarHoja(); pintar(); } });
 }
-function hojaQue(k) { var e = EXPLICA[k]; if (e) abrirHoja(e[0], '<p style="font-size:16px;line-height:1.55">' + e[1] + '</p><button type="button" class="btn ancho" data-h="__cerrar">Entendido</button>'); }
+function hojaQue(k) { var e = EXPLICA[k]; if (e) abrirHoja(e[0], '<p style="font-size:16px;line-height:1.55">' + e[1] + '</p>' + nombreFinanciero(e) + '<button type="button" class="btn ancho" data-h="__cerrar">Entendido</button>'); }
 function hojaOtrasMonedas() {
   var t = totales(S, ultimoCorte(S));
   var otras = S.settings.monedas.filter(function (m) { return m !== base() && cambioActual(S, m); });
@@ -1225,4 +1253,39 @@ function hojaNombre() {
     foco: '[name="nombre"]',
     alEnviar: function (v) { S.settings.nombre = (v.nombre || "").trim(); guardar(); cerrarHoja(); pintar(); }
   });
+}
+
+/* ---------- 2.27 · Desplegables propios ----------
+   El <select> sigue guardando el valor (los formularios no cambian); encima, un botón de la app abre la lista. */
+function vestirSelects(raiz) {
+  raiz.querySelectorAll("select:not(.desp-ok)").forEach(function (s) {
+    s.classList.add("desp-ok"); s.tabIndex = -1; s.setAttribute("aria-hidden", "true");
+    var c = document.createElement("span"), b = document.createElement("button"), et = s.getAttribute("aria-label") || ((s.closest(".campo") || document.createElement("i")).querySelector("span") || {}).textContent || "Elegir"; c.className = "desp"; s.parentNode.insertBefore(c, s); c.appendChild(s); b.type = "button"; b.className = "desp-btn"; b.setAttribute("aria-haspopup", "listbox");
+    var pon = function () { var o = s.options[s.selectedIndex]; b.innerHTML = "<span>" + esc(o ? o.textContent : "Elegir") + "</span>" + icono("adelante", 16); b.setAttribute("aria-label", et.trim() + ": " + (o ? o.textContent : "sin elegir")); b.disabled = s.disabled; };
+    pon(); c.appendChild(b); s.addEventListener("change", pon); s.addEventListener("input", pon);
+    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); pon(); abrirDesplegable(s, et.trim(), b); };
+  });
+}
+function abrirDesplegable(s, titulo, boton) {
+  var v = document.createElement("div"), fuera = false; v.id = "desp"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", titulo);
+  v.innerHTML = '<div class="desp-caja"><div class="k">' + esc(titulo) + '</div><div class="desp-lista" role="listbox" aria-label="' + esc(titulo) + '">' + Array.prototype.map.call(s.options, function (o, k) {
+    return '<button type="button" role="option" aria-selected="' + (k === s.selectedIndex) + '" data-k="' + k + '"' + (o.disabled ? " disabled" : "") + "><span>" + esc(o.textContent) + "</span>" + (k === s.selectedIndex ? icono("check", 18) : "") + "</button>"; }).join("") + "</div></div>";
+  document.body.appendChild(v);
+  var cierra = function () { if (fuera) return; fuera = true; v.classList.remove("on"); document.removeEventListener("keydown", tecla, true); setTimeout(function () { v.remove(); }, quieto() ? 0 : 240); if (boton.isConnected) boton.focus({ preventScroll: true }); };
+  var tecla = function (e) {
+    var l = Array.prototype.slice.call(v.querySelectorAll("[data-k]:not([disabled])")), i = l.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cierra(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Tab") { e.preventDefault(); var n = l[(i + (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1) + l.length) % l.length]; if (n) n.focus(); }
+  };
+  v.onclick = function (e) {
+    e.stopPropagation(); var b = e.target.closest("[data-k]"); if (!b) { if (!e.target.closest(".desp-caja")) cierra(); return; }
+    var k = +b.dataset.k, cambia = k !== s.selectedIndex; cierra(); if (!cambia) return;
+    s.selectedIndex = k; ["input", "change"].forEach(function (t) { s.dispatchEvent(new Event(t, { bubbles: true })); });
+  };
+  document.addEventListener("keydown", tecla, true); void v.offsetWidth; v.classList.add("on");
+  var act = v.querySelector('[aria-selected="true"]') || v.querySelector("[data-k]"); if (act) { act.focus({ preventScroll: true }); act.scrollIntoView({ block: "center" }); }
+}
+function vigilarSelects() {
+  var pend = false; new MutationObserver(function () { if (pend) return; pend = true; Promise.resolve().then(function () { pend = false; vestirSelects(document.body); }); }).observe(document.body, { childList: true, subtree: true });
+  vestirSelects(document.body);
 }

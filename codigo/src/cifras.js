@@ -8,7 +8,7 @@
 function avisarCampo(nombre, texto) {
   var f = $("#hoja form"), el = f && (f.querySelector('[name="' + nombre + '"]') || f.querySelector('[data-nombre="' + nombre + '"]'));
   if (!el || $("#hoja").hidden) return avisar(texto);
-  var det = el.closest("details"); if (det) det.open = true;
+  var det = el.closest("details"); if (det) det.open = true; mostrarParte(el);
   f.querySelectorAll(".campo-falta").forEach(quitarFalta);
   var caja = el.closest(".campo") || el.parentNode;
   caja.classList.add("campo-falta");
@@ -66,9 +66,9 @@ function hojaDePosicion(id) {
 /* ---------- 11 · De cuándo es cada precio, y traer los de hoy ---------- */
 function lineaPrecios() {
   var x = puenteConf() ? preciosTraidos(S) : null; if (!x) return "";
-  /* 2.20.1 · un botón de verdad, en Inicio y en Patrimonio */
-  return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios">' + icono("repetir", 16) + '<span>Actualizar precios</span></button><small role="status">' +
-    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Aún sin precios") + "</small></div>";
+  /* 2.27 · tocar la hora de Yahoo la pone al día: el mismo gesto en Inicio y en Patrimonio */
+  return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios" aria-label="Actualizar los precios">' + icono("repetir", 16) + '<small role="status">' +
+    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Traer precios") + "</small></button></div>";
 }
 var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {

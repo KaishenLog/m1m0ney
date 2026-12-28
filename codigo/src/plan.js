@@ -38,8 +38,8 @@ function resumenPlan() {
   var p = S.planes[0]; if (!p) return "";
   return Object.keys(p.objetivo).filter(function (k) { return p.objetivo[k] > 0 && porId(S.familias, k); }).map(function (k) { return porId(S.familias, k).nombre + " " + p.objetivo[k] + " %"; }).join(" · ");
 }
-EXPLICA.tir = ["Rentabilidad anual", "Lo que rinde tu dinero cada año, teniendo en cuenta cuándo metiste cada euro."];
-EXPLICA.inflacion = ["Tras la inflación", "La rentabilidad anual menos la subida de precios que pusiste en Parámetros. Si sale positiva, tu dinero compra más cosas que antes."];
+EXPLICA.tir = ["Rentabilidad anual", "Lo que rinde tu dinero cada año, teniendo en cuenta cuándo metiste cada euro.", "TIR, tasa interna de retorno"];
+EXPLICA.inflacion = ["Tras la inflación", "La rentabilidad anual menos la subida de precios que pusiste en Parámetros. Si sale positiva, tu dinero compra más cosas que antes.", "rentabilidad real (la otra, sin descontar precios, es la nominal)"];
 EXPLICA.colchon = ["Colchón", "Cuántos meses podrías vivir con tu dinero parado (cuentas y efectivo), según el gasto mensual que tecleaste. No es un control de gastos: el gasto lo pones tú."];
 EXPLICA.concentracion = ["Concentración", "Qué parte de todo está en tu posición más grande. Por encima del 40 %, lo que le pase a esa posición pesa mucho en tu patrimonio."];
 

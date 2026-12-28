@@ -21,7 +21,7 @@ BUSCAR = {"IE00B4L5Y983": [{"s": "IWDA.L", "n": "iShares Core MSCI World", "x": 
 async def nueva(b, puente=None, caido=False):
     c = await b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES", has_touch=True, device_scale_factor=2)
     await c.clock.install(time=FECHA)
-    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.26.0"
+    d = json.loads(json.dumps(DEMO)); d["settings"]["entradaVista"] = "2.27.0"
     if puente: d["settings"]["puente"] = puente
     await c.add_init_script("if(!sessionStorage.getItem('t')){sessionStorage.setItem('t',1);localStorage.setItem('m1m0ney2.v1', " + json.dumps(json.dumps(d)) + ");localStorage.setItem('m1m0ney2.ultimaApertura','" + FECHA[:10] + "');}")
     pedidas = []
@@ -77,7 +77,7 @@ async def main():
         # ---------- Ficha: buscar y vincular ----------
         c, pg, errs, ped = await nueva(b, conf); J = pg.evaluate
         antes = await J(TOT)
-        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500)
+        await J("hojaPosicion(S.posiciones.find(p=>p.id==='p-msci')); 0"); await pg.wait_for_timeout(500); await J("document.querySelectorAll('#hoja [data-pp]').forEach(b=>/práctica|no la tengo/.test(b.innerText)||b.click());document.querySelectorAll('#hoja .pp-fila').forEach(b=>b.click());0")
         await J("document.querySelector('#hoja details').open=true; 0")
         r = await J("document.querySelector('#hoja [data-h=mercado]').innerText")
         ok("7 · la ficha tiene «Precio de mercado · Buscar por ISIN o ticker»", "Buscar por ISIN" in r, r)

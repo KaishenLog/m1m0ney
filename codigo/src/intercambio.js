@@ -154,7 +154,7 @@ function exportarCSVs(S) {
   filasAj.push(["Nombre", st.nombre || ""], ["Vibración", cSiNo(st.vibracion !== false)], ["Sonido de la entrada", cSiNo(st.sonidoEntrada !== false)], ["Zona horaria", st.zona || ""], ["Recordatorio", st.recordatorio ? st.recordatorio.dia + " · " + st.recordatorio.hora : ""], ["Cinemática vista", st.entradaVista || ""], ["Tamaño del texto", st.texto || ""], ["Novedades vistas", st.novedadesVista || ""]);
   if (st.fondoMias && Object.keys(st.fondoMias).length) filasAj.push(["datos:fondoMias", JSON.stringify(st.fondoMias)]);
   /* Lo decorativo del lienzo y el planificador viajan como texto estructurado: no tienen sentido en una hoja de cálculo. */
-  ["planes", "areas", "lienzo", "trazos"].forEach(function (k) { if ((S[k] || []).length) filasAj.push(["datos:" + k, JSON.stringify(S[k])]); });
+  ["planes", "areas", "lienzo", "trazos", "mezclas"].forEach(function (k) { if ((S[k] || []).length) filasAj.push(["datos:" + k, JSON.stringify(S[k])]); });
   if (st.cruzar) filasAj.push(["datos:cruzar", JSON.stringify(st.cruzar)]);
   if (S.gastos && Object.keys(S.gastos).length) filasAj.push(["datos:gastos", JSON.stringify(S.gastos)]);
   if (st.patio) filasAj.push(["datos:patio", JSON.stringify(st.patio)]);

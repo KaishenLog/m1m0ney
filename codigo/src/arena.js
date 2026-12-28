@@ -5,7 +5,6 @@
    La mueve la tarjeta gráfica (WebGL, sin librerías); si no hay, un lienzo normal con menos granos.
    Reglas: siempre agrupada, cada movimiento con un motivo, se frena sola y a los 20 s se para.
    ========================================================================= */
-var ARENA_COL = { perla: 13, celeste: 14, ambar: 15, verde: 16, coral: 17, violeta: 18, azul: 19 };
 /* Los mismos colores para lo sólido que acompaña a la arena */
 var ARENA_CSS = { 13: "#b8c6d8", 14: "#46acf0", 15: "#f8a030", 16: "#1cba86", 17: "#f45a66", 18: "#be70f4", 19: "#3a80ff" };
 var _arenas = [], _arenaN = 0;

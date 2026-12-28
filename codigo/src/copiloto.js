@@ -8,7 +8,6 @@ var _cp = null;
 function quieto() { return !!(S && S.settings.reducirMovimiento) || matchMedia("(prefers-reduced-motion: reduce)").matches; }
 function leerVisita() { try { var x = JSON.parse(localStorage.getItem(KEY_VISITA) || "null"); return x && x.base && x.base.p && x.ult && x.ult.p && x.base.o === S.createdAt ? x : null; } catch (e) { return null; } }
 function guardarVisita() { try { localStorage.setItem(KEY_VISITA, JSON.stringify({ base: _cp.base, ult: _cp.ult, visto: _cp.visto, mostrado: _cp.mostrado })); } catch (e) {} }
-function idVisto(p) { return p.id + "|" + p.cent; }
 
 /* Lo que Inicio va a enseñar: qué ha cambiado desde tu última visita y cuánto de ello no has visto aún. */
 function copilotoInicio() {
@@ -30,14 +29,8 @@ function cuandoFue(iso) {
   return d <= 0 ? "hace un rato" : d === 1 ? "desde ayer" : d < 7 ? "desde hace " + d + " días" : "desde el " + fechaCorta(iso);
 }
 var COLOR_CAUSA = { "pt-mercado": 18, "pt-comision": 17, "pt-tuyo": 16 };
-var ICONO_PARTE = { aportado: "moneda", intereses: "moneda", comisiones: "moneda", cuentas: "banco", nuevas: "mas", quitadas: "cerrar", correcciones: "editar", divisa: "repetir", mercado: "grafica" };
 function claseParte(p) { return p.id === "mercado" || p.id === "divisa" ? "pt-mercado" : p.id === "comisiones" ? "pt-comision" : "pt-tuyo"; }
 
-/* El chip bajo la cifra y la tarjeta «Nuevo»: la cifra arranca donde la dejaste. */
-function chipCambio(cp) {
-  if (!cp.partes.length) return "";
-  return '<button type="button" class="chip chip-cambio" data-a="queCambio"><b class="num ' + sgn(cp.r.total) + '">' + (cp.r.total ? eurS(cp.r.total, 2) : "Sin cambio en el total") + "</b> " + cuandoFue(cp.r.desde) + " ›</button>";
-}
 function tarjetaNuevo(cp) {
   if (!cp.partes.length) return "";
   return '<div class="cp-nuevo" data-a="queCambio" role="button" tabindex="0" aria-label="Qué ha cambiado ' + esc(cuandoFue(cp.r.desde)) + '"><div class="k">Nuevo ' + esc(cuandoFue(cp.r.desde)) + "</div>" +
@@ -134,7 +127,7 @@ function hojaCambio(cual) {
   abrirHoja("Qué ha cambiado", '<div class="cas-refs">' + refs.map(function (x) { return '<button type="button" class="chip' + (x.id === ref.id ? " on" : "") + '" data-h="r:' + x.id + '">' + esc(x.nombre) + "</button>"; }).join("") + "</div>" + cascadaHTML(ref),
     { alAccion: function (a) { if (a.indexOf("r:") === 0) hojaCambio(a.slice(2)); } });
 }
-ACC_EXTRA.queCambio = function () { hojaCambio(); };
+ACC_EXTRA.queCambio = function (x) { hojaCambio(x || undefined); };
 
 /* Las animaciones se paran con la app en segundo plano. */
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () { document.documentElement.classList.toggle("en-pausa", document.hidden); });

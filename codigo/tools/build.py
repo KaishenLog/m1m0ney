@@ -40,7 +40,13 @@ def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
     css = escala_texto(css)
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "arrastre.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "hud.js", "dibujo.js", "mezcla.js", "entrada.js", "arena.js", "cerrojo.js", "patio-motor.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "mesa.js", "flujos.js"))
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "puertas.js", "arrastre.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "entrada.js", "arena.js", "cerrojo.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "atajos.js", "mesa.js", "flujos.js"))
+    # 2.27 · Lo que solo se usa a pantalla completa va aparte, sin ejecutar: puertas.js lo carga al abrirlo
+    modulos = ""
+    for mid, partes in (("mod-graficos", ("hud.js", "dibujo.js", "mezcla.js")), ("mod-mesa", ("mesa-motor.js",)), ("mod-patio", ("patio-motor.js",))):
+        t = "\n".join((SRC / n).read_text(encoding="utf8") for n in partes)
+        assert "</script" not in t.lower() and "<!--" not in t, mid
+        modulos += '<script type="text/plain" id="%s">\n%s\n</script>\n' % (mid, t)
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
     # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
     lugares = {}
@@ -55,6 +61,7 @@ def main():
     import json as _json
     if lugares: fotos = "{}"  # los 4 cielos antiguos solo hacen falta si no hay fondos por lugar
     out = (html.replace("/*@CSS*/", fuentes + css)
+               .replace("<!--@MODULOS-->", modulos)
                .replace("/*@JS*/", "var CIELO = " + fotos + ";\nvar FONDOS = " + _json.dumps(lugares) + ";\n" + js))
     DIST.mkdir(exist_ok=True)
     (DIST / "index.html").write_text(out, encoding="utf8")
