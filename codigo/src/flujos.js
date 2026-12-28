@@ -1736,17 +1736,22 @@ function aportacionHecha(plId) {
   var x = { id: uid("m"), createdAt: new Date().toISOString(), date: d.fecha, kind: d.pl.counterId ? (esParado(S, origen) && !esParado(S, d.p) ? "buy" : "move") : "in",
     posId: d.pl.posId, counterId: d.pl.counterId || null, amount: d.pl.amount, currency: d.mon, nat: d.mon !== base() ? d.nat : null, units: null, gain: null, note: d.pl.nombre || "" };
   if (d.pl.fee > 0) x.fee = d.pl.fee;
+  /* 2.26 · Si después del día de la aportación ya hiciste una foto tecleando lo que vale, ese valor ya la contaba:
+     el movimiento queda antes de la foto y solo sube lo aportado. Las que lleva Yahoo siguen igual: su foto no la conocía. */
+  var uc = ultimoCorte(S), yaEsta = !!(uc && d.fecha <= uc.date && uc.v[d.p.id] && !uc.v[d.p.id].stale && !cuentaYahoo(S, d.p) && (!origen || (esParado(S, origen) && uc.v[origen.id] && !uc.v[origen.id].stale)));
+  if (yaEsta) x.createdAt = d.fecha + "T00:00:00.000Z"; var sube = yaEsta && !esParado(S, d.p) ? x.amount + comisionDe(x) : 0;
+  var aFoto = function (c) { var e = S.cortes.filter(function (q) { return q.id === uc.id; })[0]; if (e && e.v[d.p.id]) e.v[d.p.id].inv = Math.max(0, e.v[d.p.id].inv + c); };
   var guardarlo = function (xx, entrada) {
     var ids = [xx.id].concat(entrada ? [entrada.id] : []);
-    cambiar(function () { if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); responderAportacion(S, d.pl.id, d.mes, "hecha"); }, null, true);
+    cambiar(function () { if (entrada) S.movimientos.push(entrada); S.movimientos.push(xx); if (sube) aFoto(sube); responderAportacion(S, d.pl.id, d.mes, "hecha"); }, null, true);
     var nuevos = revisarLogros(S); if (nuevos.length) guardar();
     pintar(); vibrar("exito");
-    avisar("Apuntada: " + eur(xx.amount, 2) + " a " + d.p.name + (xx.fee ? " · comisión " + eur(xx.fee, 2) : ""), function () {
-      cambiar(function () { S.movimientos = S.movimientos.filter(function (m) { return ids.indexOf(m.id) < 0; }); responderAportacion(S, d.pl.id, d.mes, null); }, "Deshecho");
+    avisar("Apuntada: " + eur(xx.amount, 2) + " a " + d.p.name + (xx.fee ? " · comisión " + eur(xx.fee, 2) : "") + (yaEsta ? ". Tu foto del " + fechaCorta(uc.date) + " ya la contaba" : ""), function () {
+      cambiar(function () { S.movimientos = S.movimientos.filter(function (m) { return ids.indexOf(m.id) < 0; }); if (sube) aFoto(-sube); responderAportacion(S, d.pl.id, d.mes, null); }, "Deshecho");
     });
     if (nuevos.length) celebrarLogro(nuevos[0]);
   };
-  var prob = comprobarSaldo(S, x);
+  var prob = yaEsta ? null : comprobarSaldo(S, x);
   if (prob) return hojaSaldo(prob, x, guardarlo);
   guardarlo(x);
 }

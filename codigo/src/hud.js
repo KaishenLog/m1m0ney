@@ -726,7 +726,7 @@ function hudGestos() {
     if (n() === 1 && dibDown(ptr[e.pointerId])) { gesto = { tipo: "dib" }; return; }
     if (n() === 2 && gesto && gesto.tipo === "dib") { dibCancelar(); gesto = null; }
     if (n() === 1) {
-      var ahora = performance.now(), p = ptr[e.pointerId];
+      var ahora = e.timeStamp, p = ptr[e.pointerId];
       if (ahora - ultimoToque < 300 && ultimoXY && Math.abs(p.x - ultimoXY.x) < 30 && Math.abs(p.y - ultimoXY.y) < 30) {
         HUD.libre = false; HUD.win = hudVentanaRango(HUD.rango); HUD.sel = null; HUD.med = null; ultimoToque = 0; gesto = null; hudDibujar(); hudLectura(); hudPintarCab(); return;
       }
@@ -1362,7 +1362,8 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["expandir", "Todos los gráficos se abren igual", "Mismo fondo, mismos colores y la misma arena, que viaja de la tarjeta a la pantalla completa. Mantén pulsado o separa dos dedos sobre cualquier gráfico para verlo en grande. Se cierra con la «✕», arriba a la derecha, o deslizando la cabecera hacia abajo."],
+  var n = [["puntos", "La mesa, más a mano", "Gira el anillo: la pieza de arriba es la que lees. Al viajar en el tiempo, un aro enseña lo que vale hoy cada pieza; toca la fecha y comparas dos momentos. Mantén pulsada una pieza para llevarla a un objetivo, actualizarla o probar «¿Y si…?». En el vacío, la foto del mes."],
+    ["expandir", "Todos los gráficos se abren igual", "Mismo fondo, mismos colores y la misma arena, que viaja de la tarjeta a la pantalla completa. Mantén pulsado o separa dos dedos sobre cualquier gráfico para verlo en grande. Se cierra con la «✕», arriba a la derecha, o deslizando la cabecera hacia abajo."],
     ["puntos", "Desmonta los gráficos", "Un toque en el aro aparta ese sector y enseña sus posiciones. Dos toques lo desmontan entero o lo montan. Mantener pulsado abre la mesa."],
     ["patrimonio", "La mesa, por familias", "Doble toque en el vacío junta tus piezas en renta variable, renta fija y las demás; con otra luz, por moneda o por sitio. Doble toque en un grupo lo abre. En el anillo, tira de un sector para sacarlo de la cuenta."],
     ["puntos", "La mesa", "En Patrimonio › Resumen, mantén pulsado el aro o separa dos dedos sobre él. Junta, corta, quita o amplía tus piezas y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],

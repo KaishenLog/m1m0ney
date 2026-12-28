@@ -1,0 +1,62 @@
+"""2.26 · Mesa: girar, comparar dos momentos, objetivos, foto, lo que ha cambiado. Y «Sí, hecha». Uso: test-226.py [ancho alto [texto]]"""
+import sys,asyncio,time,math,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from base_ui import *
+W=int(sys.argv[1]) if len(sys.argv)>1 else 390; H=int(sys.argv[2]) if len(sys.argv)>2 else 844; EX=sys.argv[3] if len(sys.argv)>3 else ""; SH=os.environ.get("CAPTURAS")
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]); c,pg,e=await abrir(b,con_yahoo(datos(gastoMensual=185000,**({"texto":"enorme"} if EX else {}))),w=W,h=H,precio={"v":76.0}); J=pg.evaluate; cdp=await c.new_cdp_session(pg); T=[time.time()]; r=Res(); ok=r.ok; n=[0]
+        async def esp(ms): await pg.clock.run_for(ms); await pg.wait_for_timeout(110)
+        async def foto():
+            if SH: n[0]+=1; await pg.screenshot(path="%s/f%02d.png"%(SH,n[0]))
+        async def t(k,P): T[0]+=.012; await cdp.send('Input.dispatchTouchEvent',{'type':k,'timestamp':T[0],'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(P)]})
+        async def senda(P,lento=0):
+            T[0]=max(T[0],time.time()); await t('touchStart',[P[0]])
+            for q in P[1:]: await t('touchMove',[q]); await pg.clock.run_for(20)
+            T[0]+=lento; await t('touchEnd',[]); await esp(1500)
+        async def rad(P,que):
+            T[0]=max(T[0],time.time()); await t('touchStart',[P]); await esp(520); o=await J("[...document.querySelectorAll('#ms-rad button')].map(x=>x.textContent)"); await foto(); await t('touchEnd',[]); await pg.wait_for_timeout(60); await esp(450)
+            if que: await J("q=>[...document.querySelectorAll('#ms-rad button')].find(x=>x.textContent===q).click()",que); await esp(1200)
+            return o
+        pos=lambda n:J("n=>{const r=document.querySelector('#ms-mesa').getBoundingClientRect(),g=_mesa.G.find(g=>_mesa.nomG(g)===n),c=_mesa.C[g[0]];return[c.x+r.left,c.y+r.top]}",n)
+        vac=lambda:J("(()=>{const r=document.querySelector('#ms-mesa').getBoundingClientRect(),m=_mesa;let b=[0,0,-1];for(let x=12;x<r.width-12;x+=10)for(let y=12;y<r.height-12;y+=10){let d=1e9;m.G.forEach(g=>{const v=g.reduce((a,k)=>a+m.val(k),0);if(v)d=Math.min(d,Math.hypot(m.C[g[0]].x-x,m.C[g[0]].y-y)-Math.max(24,m.radio(v)))});if(d>b[2])b=[x,y,d]}return[r.left+b[0],r.top+b[1]]})()")
+        cab=lambda:J("['#ms-tit','#ms-tot','#ms-sub'].map(q=>document.querySelector(q).innerText.replace(/[\\u202f\\u00a0]/g,' '))")
+        s0=await J("JSON.stringify([S.posiciones,S.cortes,S.movimientos])"); v0=await J("totales(S,estadoAlDia(S)).val")
+        # Lo que ha cambiado, al abrir
+        await J("abrirMesa()"); await esp(1500); q=await J("(()=>{const m=_mesa,v=m.vista;return[v.length,v.every(k=>m.C[k].ts>1),m.TODAS.filter(k=>m.val(k)&&!v.includes(k)).every(k=>m.C[k].ta<.5)]})()"); k=await cab(); ok("al abrir se levanta lo que más ha cambiado",0<q[0]<=3 and q[1] and q[2] and k[0]=="Desde tu última foto",[q,k]); await foto()
+        await esp(3300); ok("y se posa solo",await J("!_mesa.vista&&_mesa.TODAS.every(k=>_mesa.C[k].ts===1)") and (await cab())[0]=="Tu dinero, por piezas"); ok("sin tocar tu total",await J("_mesa.total()")==v0)
+        # Dos momentos
+        async def viaja(m): await J("m=>{const t=document.querySelector('#ms-tiempo');t.value=m;t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}))}",m); await esp(1300)
+        T2=lambda m:J("m=>{const c=cortesOrdenados(S)[m];const t=totales(S,c);return[t.val,t.inv]}",m)
+        await viaja(4); a=await T2(4); h=await J("(()=>{const t=totales(S,estadoAlDia(S));return[t.val,t.inv]})()"); k=await cab(); fi=await J("document.querySelector('#ms-ficha').innerText.replace(/[\\u202f\\u00a0]/g,' ')"); E=lambda x:J("x=>(x>0?'+':'')+eur(x,0).replace(/[\\u202f\\u00a0]/g,' ')",x)
+        ok("viajar compara con hoy, con cifras de la app",await E(h[0]-a[0]) in k[2] and "hasta hoy" in k[2] and await E(h[1]-a[1]) in fi and await E(h[0]-a[0]-h[1]+a[1]) in fi,[k,fi])
+        q=await J("(()=>{const m=_mesa,s=[...document.querySelectorAll('#ms-so circle')],G=m.G.filter(g=>m.P[g[0]].v[m.P[0].v.length-1]>0);return[s.length,G.length,s.every((c,i)=>Math.abs(+c.getAttribute('r')-m.radio(m.P[G[i][0]].v.at(-1)))<.5&&Math.abs(+c.getAttribute('cx')-m.C[G[i][0]].x)<2)]})()"); ok("un aro sólido por pieza, del tamaño de hoy",q[0]==q[1] and q[2],q); await foto()
+        SOL="(()=>{const e=[...document.querySelectorAll('.ms-e')].filter(x=>x.innerText.trim()&&x.style.opacity!=='0').map(x=>x.getBoundingClientRect()),m=document.querySelector('#ms-mesa').getBoundingClientRect();let n=0;for(let i=0;i<e.length;i++)for(let j=i+1;j<e.length;j++)if(e[i].left<e[j].right-3&&e[j].left<e[i].right-3&&e[i].top<e[j].bottom-4&&e[j].top<e[i].bottom-4)n++;return[n,e.filter(x=>x.left<m.left-2||x.right>m.right+2||x.bottom>m.bottom+3).length]})()"
+        q=await J(SOL); ok("nombres sin pisarse",q==[0,0],q); q=await J("(()=>{const a=document.querySelector('#ms-cab').getBoundingClientRect(),s=document.querySelector('#ms-sub').getBoundingClientRect(),m=document.querySelector('#ms-mesa').getBoundingClientRect();return s.bottom<=Math.max(a.bottom,m.top)+4||innerWidth>innerHeight})()"); ok("la cabecera cabe",q)
+        await J("document.querySelector('#ms-cuando').click()"); await esp(500); await viaja(10); z=await T2(10); k=await cab(); ok("tocar la fecha compara dos momentos cualesquiera",await J("_mesa.refK")==4 and await E(z[0]-a[0]) in k[2] and "entre" in k[2],k); await foto()
+        await J("document.querySelector('#ms-cuando').click()"); await esp(400); ok("otra vez, vuelve a comparar con hoy",await J("_mesa.refK===_mesa.P[0].v.length-1")); await J("document.querySelector('#ms-limp').click()"); await esp(1200); ok("limpiar quita los aros",await J("!document.querySelector('#ms-so').innerHTML&&document.querySelector('#ms-limp').disabled"))
+        # Girar
+        await J("document.querySelector('[data-f=anillo]').click()"); await esp(1400); g=await J("(()=>{const r=document.querySelector('#ms-mesa').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height*.47,Math.min(r.width*.31,r.height*.32)]})()"); arc=lambda a0,a1,n=10:[(g[0]+math.cos(a0+(a1-a0)*i/n)*g[2],g[1]+math.sin(a0+(a1-a0)*i/n)*g[2]) for i in range(n+1)]
+        await senda(arc(0,-1.2),.3); arriba="(()=>{const m=_mesa,q=m.medios().find(q=>q[0]===m.sel),x=q?q[1]+m.gir:9;return[m.sel?m.nomG(m.sel):null,Math.abs(Math.atan2(Math.sin(x),Math.cos(x)))]})()"; q=await J(arriba); ok("girar deja una pieza justo arriba y la lee",q[0] and q[1]<.02 and await J("Math.abs(_mesa.gir)>.4") and await J("_mesa.fuera.length")==0,q); await foto()
+        ok("la tarjeta es la de esa pieza",await J("document.querySelector('#ms-ficha h2').textContent===_mesa.P[_mesa.sel[0]].n"))
+        q=await J("(()=>{const m=_mesa,e=[...document.querySelectorAll('.ms-e')],s=m.P[m.sel[0]].s,x=e.find(x=>x.innerText.startsWith(s));if(!x)return null;const r=x.getBoundingClientRect(),z=document.querySelector('#ms-mesa').getBoundingClientRect();return[Math.abs(r.left+r.width/2-z.left-z.width/2),r.bottom-z.top-z.height*.47]})()"); ok("su nombre queda arriba y centrado",q is None or (q[0]<60 and q[1]<0),q)
+        # el dedo toca donde se ve
+        q=await J("(()=>{const m=_mesa,q=m.medios()[0],a=q[1]-Math.PI/2+m.gir;return[a,m.nomG(q[0])]})()"); T[0]=max(T[0],time.time()); P=(g[0]+math.cos(q[0])*g[2],g[1]+math.sin(q[0])*g[2]); await t('touchStart',[P]); await t('touchEnd',[]); await esp(700); s=await J("_mesa.sel&&_mesa.nomG(_mesa.sel)"); ok("girado, el toque acierta",s==q[1] or s is None and (await J(arriba))[0] is None,[s,q])
+        g1=await J("_mesa.gir"); await senda([(g[0]+math.cos(-1.57)*g[2],g[1]-g[2]),(g[0],g[1]-g[2]-25),(g[0],max(2,g[1]-g[2]-75))]) if H>500 else None
+        if H>500: ok("tirar hacia fuera sigue sacando la pieza",await J("_mesa.fuera.length")>=1)
+        await J("document.querySelector('#ms-limp').click()"); await esp(1200); ok("al limpiar, el giro vuelve a cero",await J("_mesa.gir")==0 and await J("_mesa.total()")==v0)
+        # Radial y ¿Y si…?
+        big=await J("_mesa.nomG(_mesa.G.find(g=>_mesa.P[g[0]].id&&_mesa.P[g[0]].v.at(-1)===Math.max(...S.posiciones.filter(p=>!p.practica).map(p=>(estadoAlDia(S).v[p.id]||{}).val||0))))")
+        o=await rad(await pos(big),"¿Y si…?"); ok("atajos de una pieza",o==[x for x in o if x] and "Objetivo" in o and "Actualizar" in o and len(o)<=7,o); await J("document.querySelector('[data-cr=\"-20\"]').click()"); await esp(700); k=await cab(); ok("¿Y si cae? desde la misma tarjeta",k[0].startswith("Si cae"),k); await J("document.querySelector('[data-cr=\"5\"]').click()"); await esp(500); await foto(); q=await J("[...document.querySelectorAll('#ms-pan button')].every(b=>{const r=b.getBoundingClientRect(),p=document.querySelector('#ms-pan').getBoundingClientRect();return r.bottom<=p.bottom+1&&(r.right<=innerWidth||!!b.closest('.ms-f'))})"); ok("todo a la vista, sin cortarse",q); ok("o crece",await J("/10 años/.test(document.querySelector('#ms-ficha').textContent)&&_mesa.caida==null"))
+        # Objetivos
+        await J("document.querySelector('#ms-limp').click()"); await esp(900); await rad(await pos(big),"Objetivo"); await foto(); q=await J("(()=>{const f=document.querySelector('#ms-ficha');return[f.innerText,[...f.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.height>=36&&r.right<=innerWidth})]})()"); ok("la pieza frente a tus objetivos","objetivos" in q[0] and "%" in q[0] and q[1],q)
+        await J("(()=>{const id=_mesa.P[_mesa.sel[0]].id;window._o=uid('o');S.objetivos.push({id:_o,clase:'dinero',titulo:'Prueba',emoji:'🎯',meta:100000000,cuenta:'valor',fuente:{tipo:'posiciones',ids:[]},plazo:'sin',createdAt:'2026-01-01T00:00:00Z'});document.querySelector('[data-a=obno]').click()})()"); await esp(300); await rad(await pos(big),"Objetivo"); hay=await J("!!document.querySelector('[data-ob=\"'+_o+'\"]')"); await J("document.querySelector('[data-ob=\"'+_o+'\"]').click()"); await esp(700); ok("«Contar con ella» la une al objetivo y sigue en la mesa",hay and await J("S.objetivos.some(o=>o.id===_o&&o.fuente.ids.includes(_mesa.P[_mesa.sel[0]].id))") and await J("!!document.querySelector('#mesaapp')"))
+        await J("S.objetivos=S.objetivos.filter(o=>o.id!==_o);guardar()")
+        o=await rad(await vac(),None); ok("en el vacío, la foto del mes","Foto del mes" in o and len(o)==6,o); await J("[...document.querySelectorAll('#ms-rad button')].find(x=>x.textContent==='Foto del mes').click()"); await esp(1100); ok("y la abre",await J("!document.querySelector('#mesaapp')&&!document.querySelector('#flujo').hidden")); await J("cerrarFlujo();borrarBorradorFoto();0"); await esp(400)
+        ok("tus datos no han cambiado",await J("JSON.stringify([S.posiciones,S.cortes,S.movimientos])")==s0 and await J("totales(S,estadoAlDia(S)).val")==v0)
+        # «Sí, hecha» después de una foto que ya la contaba
+        q=await J("""(()=>{const hoy=hoyISO(),uc=ultimoCorte(S),cta=S.posiciones.find(p=>!p.practica&&esParado(S,p)&&uc.v[p.id]&&uc.v[p.id].val>50000&&!uc.v[p.id].stale),inv=S.posiciones.find(p=>!p.practica&&p.active&&!esParado(S,p)&&!cuentaYahoo(S,p)&&!porParticipaciones(S,p)&&uc.v[p.id]&&uc.v[p.id].val>0&&!uc.v[p.id].stale&&(p.currency||'EUR')==='EUR');if(!cta||!inv)return'faltan datos';
+          const viejo=JSON.stringify(S),dia=1,mes=hoy.slice(0,7);const c=clone(uc);c.id='cx';c.date=hoy;c.createdAt=hoy+'T00:00:01.000Z';S.movimientos=S.movimientos.filter(m=>!(m.posId===inv.id&&m.date.slice(0,7)===mes));S.cortes.push(c);S.plantillas=[{id:'plx',posId:inv.id,counterId:cta.id,amount:30000,dia:dia,desde:mes+'-01',meses:{},nombre:''}];
+          const T=()=>{const e=estadoAlDia(S);return[totales(S,e).val,e.v[inv.id].val,e.v[inv.id].inv,e.v[cta.id].val]},a=T();aportacionHecha('plx');const d=T(),n=S.movimientos.length;const b=[...document.querySelectorAll('#aviso button')].pop();b&&b.click();const u=T();S=sanear(JSON.parse(viejo));guardar();pintar();return[a,d,u]})()""")
+        ok("«Sí, hecha» no suma otra vez lo que la foto ya contaba",q!='faltan datos' and q[1][0]==q[0][0] and q[1][1]==q[0][1] and q[1][3]==q[0][3] and q[1][2]==q[0][2]+30000,q); ok("y se deshace del todo",q!='faltan datos' and q[2]==q[0],q)
+        ok("sin errores",not e,e); r.fin(); await b.close()
+asyncio.run(main())

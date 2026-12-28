@@ -41,7 +41,7 @@ async def main():
         z=await J("(()=>{const r=document.querySelector('#ms-rad [data-r=\"1\"]').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()"); 
         for q in rec(a,z,6)[1:]: await t('touchMove',[q]); await pg.clock.run_for(16)
         await t('touchEnd',[]); await esp(1300); await foto(); r.ok("mantener y deslizar: cortar",await J("Object.values(_mesa.corte).some(x=>x)"))
-        await J("document.querySelector('#ms-limp').click();0"); await esp(900); a=await pos(pp); SYNC[0]=1; await cam([a]); SYNC[0]=0; await cam([a]); SYNC[0]=1; await esp(1200); await foto(); r.ok("doble toque: ampliar",await J("_mesa.cam.z")>1.5)
+        await J("document.querySelector('#ms-limp').click();0"); await esp(900); a=await pos(pp); T[0]=max(T[0],__import__('time').time()); await t('touchStart',[a]); await t('touchEnd',[]); await t('touchStart',[a]); await t('touchEnd',[]); await esp(1400); await foto(); r.ok("doble toque: ampliar",await J("_mesa.cam.z")>1.5)
         await J("document.querySelector('#ms-limp').click();document.querySelector('[data-l=hacienda]').click();document.querySelector('#ms-formas [data-f=anillo]').click();0"); await esp(1500); await foto()
         await J("document.querySelector('#ms-formas [data-f=columnas]').click();0"); await esp(1500); await foto()
         await J("document.querySelector('#ms-esc [data-e=nomina]').click();0"); await esp(1200); await J("document.querySelector('[data-a=ncomo]').click();0"); await esp(1200); await foto(); r.ok("Repartir propone el último mes",await J("_mesa.echado.reduce((a,b)=>a+b,0)")==50000,await J("JSON.stringify([_mesa.echado,_mesa.CUB])"))
