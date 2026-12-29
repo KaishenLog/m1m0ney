@@ -70,13 +70,26 @@ function porPlazo(l) {
   l.forEach(function (o) { if (o.pausa) return G.pausa.push(o); var z = fechaLimite(o); (o.repite || (z && z <= en12) ? G.anio : z ? G.luego : G.sin).push(o); });
   return [["anio", "Este año"], ["luego", "Más adelante"], ["sin", "Sin plazo"], ["pausa", "En pausa"]].map(function (g) { return G[g[0]].length ? bloque(g[1], '<div class="panel lista">' + G[g[0]].map(filaObjLista).join("") + "</div>") : ""; }).join("");
 }
+/* 2.28 · Una raya en el tarro: hasta dónde deberías llegar hoy para cumplir tu fecha. Las medidas son las del dibujo (arena.js, «tarro») */
+function conMarca(o, w, h, tarro) {
+  var d = deberiaIr(S, o); if (!d) return tarro; var k = Math.min(w / 2 - 3, h * .36) / 62;
+  return '<span class="tarro-con">' + tarro + '<i class="tarro-marca" style="bottom:' + (7 * k + (h - 34 * k - 3) * Math.min(1, d.pct / 100)).toFixed(1) + "px;left:" + (w / 2 - 62 * k - 7).toFixed(1) + "px;right:" + (w / 2 - 62 * k - 7).toFixed(1) + 'px" role="img" aria-label="Hoy deberías llevar ' + esc(eur(d.val)) + '"><b>hoy</b></i></span>';
+}
+function fraseDeberia(o) {
+  var d = deberiaIr(S, o); if (!d) return ""; var a = Math.abs(d.dif);
+  /* La raya mira lo que llevas; la etiqueta («en camino», «atrasado»), lo que metes ahora. Si no dicen lo mismo, se explica. */
+  var e = progresoObjetivo(S, o).estado, mal = e === "atrasado" || e === "justo", h = "Para llegar a tu fecha, hoy deberías llevar " + eur(d.val);
+  if (a < 100) return h + ": vas justo por donde toca.";
+  if (d.dif > 0) return h + " y llevas " + eur(a) + " más." + (mal ? " Lo que se queda corto es lo que metes ahora al mes." : "");
+  return h + " y te faltan " + eur(a) + "." + (e === "en camino" ? " Con lo que metes ahora lo recuperas." : "");
+}
 function paginaDinero() {
   var l = metasTarro(), o = porId(l, ui.metaSel) || l[0], h = "";
   if (o) {
     var p = progresoObjetivo(S, o), t = textosObjetivo(o);
-    h += '<div class="meta-tarro">' + arena("tarro", { partes: partesMeta(o), pct: p.pct / 100 }, { k: "tarro", principal: true, clase: "ar-tarro-g" }) + '<div aria-live="polite"><b class="num meta-pct">' + Math.floor(p.pct) + ' %</b><span>' + (p.falta > 0 ? "Te faltan" : "Meta alcanzada") + '</span><b class="num meta-falta">' + (p.falta > 0 ? eur(p.falta) : eur(p.meta)) + "</b></div></div>";
+    h += '<div class="meta-tarro">' + conMarca(o, 146, 220, arena("tarro", { partes: partesMeta(o), pct: p.pct / 100 }, { k: "tarro", principal: true, clase: "ar-tarro-g" })) + '<div aria-live="polite"><b class="num meta-pct">' + Math.floor(p.pct) + ' %</b><span>' + (p.falta > 0 ? "Te faltan" : "Meta alcanzada") + '</span><b class="num meta-falta">' + (p.falta > 0 ? eur(p.falta) : eur(p.meta)) + "</b></div></div>";
     if (l.length > 1) h += '<div class="chips scroll meta-chips" role="group" aria-label="Tus metas">' + l.map(function (x) { return '<button type="button" class="chip' + (x === o ? " on" : "") + '" aria-pressed="' + (x === o) + '" data-a="metaSel:' + x.id + '">' + esc(tituloVisible(x.titulo)) + "</button>"; }).join("") + "</div>";
-    h += '<div class="panel pad meta-ficha"><h3>' + esc(tituloVisible(o.titulo)) + "</h3>" + filaRes("Llevas", eur(p.actual)) + filaRes("La meta", eur(p.meta)) + (p.llegada ? filaRes("A tu ritmo, llegas en", mesAnioL(p.llegada)) : "") + (p.limite ? filaRes("Tu fecha", mesAnioL(p.limite)) : "") + (p.necesarioMes != null && p.falta > 0 ? filaRes("Necesitas al mes", eur(p.necesarioMes)) : "") +
+    h += '<div class="panel pad meta-ficha"><h3>' + esc(tituloVisible(o.titulo)) + "</h3>" + filaRes("Llevas", eur(p.actual)) + filaRes("La meta", eur(p.meta)) + (p.llegada ? filaRes("A tu ritmo, llegas en", mesAnioL(p.llegada)) : "") + (p.limite ? filaRes("Tu fecha", mesAnioL(p.limite)) : "") + (deberiaIr(S, o) ? filaRes("Hoy deberías llevar", eur(deberiaIr(S, o).val)) : "") + (p.necesarioMes != null && p.falta > 0 ? filaRes("Necesitas al mes", eur(p.necesarioMes)) : "") +
       '<p class="tiny">Cuenta ' + (o.cuenta === "aportado" ? "lo aportado" : "lo que vale") + " en " + esc(fuenteTexto(o)) + ". Un tarro lleno son " + eur(p.meta) + '.</p><button type="button" class="btn ancho" data-a="verObj:' + o.id + '">Abrir la ficha</button></div>';
   }
   var din = objDe("dinero"); h += porPlazo(din);

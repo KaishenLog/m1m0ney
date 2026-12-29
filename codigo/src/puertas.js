@@ -76,7 +76,17 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["atras", "Vuelve y avanza desde los bordes", "Desliza desde el borde izquierdo y vuelves a la pantalla anterior; desde el derecho, a la siguiente. También cierra lo que tengas abierto."],
+  var n = [["copiaDerecha", "Tablas para Excel", "En Ajustes › Copias y datos eliges qué tablas sacar, de qué fechas y con qué columnas. Salen en CSV."],
+    ["estrella", "Informe del año, en PDF", "Tu año en una o dos hojas: evolución, cada inversión, reparto y lo que verá Hacienda. También desde Laboratorio › Rendimiento, al tocar un año."],
+    ["reloj", "Versiones anteriores", "Tus datos de los tres últimos días en que cambiaste algo, guardados solos. Y cada copia se vuelve a abrir para comprobar que está bien."],
+    ["mas", "Suma al teclear", "«+» y «−» junto a los números: 200 + 150 sin salir a la calculadora."],
+    ["lupa", "Busca desde el «+»", "Escribe en Dime el nombre de una posición, un ajuste o un movimiento y ve directo."],
+    ["objetivos", "¿Vas por donde toca?", "Una raya en el tarro marca dónde deberías ir hoy para cumplir tu fecha. En la ficha, prueba cuánto adelantas con 50 € más al mes."],
+    ["grafica", "Más cuentas claras", "Tu mayor caída y cuánto tardó en recuperarse, lo que tus comisiones te restarían en diez años, lo que metes marcado bajo la línea y, en la Máquina del tiempo, si acertaste hace un año."],
+    ["patrimonio", "Posiciones a tu gusto", "Ordénalas por valor, ganancia o lo que rinden este año, y pasa de una ficha a la siguiente deslizando."],
+    ["movi", "Historial", "El mes se queda arriba mientras bajas y, al buscar o filtrar, ves cuánto suma."],
+    ["editar", "Corregir una foto antigua", "Antes de guardar ves qué cambia: esa foto y tu patrimonio de hoy."],
+    ["atras", "Vuelve y avanza desde los bordes", "Desliza desde el borde izquierdo y vuelves a la pantalla anterior; desde el derecho, a la siguiente. También cierra lo que tengas abierto."],
     ["patrimonio", "Mantén el dedo en una posición", "Se aparta lo demás y ves lo suyo, con tres atajos. Deslizar una fila a la izquierda enseña dos más: actualizar y comprar, o repetir y borrar un movimiento."],
     ["grafica", "Rentabilidad año a año", "En Laboratorio › Rendimiento, cada año por separado y, al tocarlo, lo que rindió cada inversión. En la ficha, también cada compra que hiciste."],
     ["check", "Lo que toca, en una tarjeta", "Todo lo pendiente está junto: desliza de una cosa a la siguiente. Tocar la hora de Yahoo actualiza los precios."],
@@ -89,7 +99,7 @@ ACC_EXTRA.novedades = function () {
     ["puntos", "La mesa", "En Patrimonio › Resumen, mantén pulsado el aro o separa dos dedos sobre él. Junta, corta, quita o amplía tus piezas y viaja a cualquier foto. En «?» están los gestos. Jugar no cambia nada."],
     ["entro", "Repartir, Sacar y Futuro", "Echa tu nómina en cada destino y apúntalo todo de una vez. Tira de una pieza y mira cuánto te llega. Dibuja la línea que quieres y te digo cuánto poner al mes."],
     ["mas", "Arrastra desde el «+»", "Sin soltar, ve a Foto, Entró, Salió o Moví; te enseño los dos apuntes que más repites y quedan rellenos. Sustituye a la rueda que salía tirando hacia abajo."],
-    ["grafica", "Gráficos de arena y línea", "La arena azul es lo que has puesto y la violeta, lo del mercado. Encima, una línea sólida que se lee bien. En «Tu camino», el peor tramo va marcado."],
+    ["grafica", "Gráficos de arena y línea", "La arena azul es lo que has puesto y la violeta, lo del mercado. Encima, una línea sólida que se lee bien. En «Tu camino», tu mayor caída va marcada."],
     ["fotoMes", "La foto corta", "Si solo faltan tres cifras o menos, salen todas en una pantalla."],
     ["patrimonio", "La arena", "Miles de granos dibujan tu dinero, con el color de cada familia. La misma arena cambia de forma al pasar de una pantalla a otra. Se calma sola y se para a los 20 segundos."],
     ["mas", "Dime, en el «+»", "Escribe o dicta «Metí 200 en MSCI ayer» y te lo dejo relleno para que lo repases. También contesta preguntas y guarda ideas. Todo dentro del móvil."],

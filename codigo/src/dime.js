@@ -76,23 +76,24 @@ function dimeHTML(o) {
   return '<div class="dm-piezas">' + pieza("Qué", (o.desde && o.hacia && esParado(S, porId(S.posiciones, o.desde)) && !esParado(S, porId(S.posiciones, o.hacia)) ? "Compra" : 0) || DIME_QUE[o.dicho] || DIME_QUE[o.verbo]) + pieza("Cuánto", o.cent ? '<span class="num">' + eur(o.cent, o.cent % 100 ? 2 : 0) + "</span>" : "", "¿Cuánto?") + pieza("De dónde", de, "¿De dónde?") + pieza("A dónde", a, "¿A dónde?") + pieza("Cuándo", esc(o.cuando)) + '</div><p class="tiny">' + txt + "</p>" + b(o.faltan.length ? "Seguir" : "Repasar y apuntar");
 }
 function hojaDime(frase) {
-  var n = S.posiciones.length ? tareasInicio().length : 0, ult = null, hay = S.posiciones.some(function (p) { return p.active; }), uc = estadoAlDia(S), tm = null;
+  var n = S.posiciones.length ? tareasInicio().length : 0, ult = null, halla = [], hay = S.posiciones.some(function (p) { return p.active; }), uc = estadoAlDia(S), tm = null;
   var boton = function (a, ic, t) { return '<button type="button" class="cop-btn" data-h="dmr:' + a + '">' + icono(ic, 20) + "<span>" + t + "</span></button>"; };
-  abrirHoja("Dime", '<div class="dm-caja">' + arena("collar", { partes: partesFamilia(uc) }, { k: "collar", principal: true, clase: "ar-todo" }) + '<input name="dime" type="text" placeholder="Escribe o dicta…" aria-label="Escribe o dicta qué ha pasado" autocomplete="off" autocapitalize="sentences" enterkeyhint="go" maxlength="140" value="' + esc(frase || "") + '"></div>' +
+  abrirHoja("Dime", '<div class="dm-caja">' + arena("collar", { partes: partesFamilia(uc) }, { k: "collar", principal: true, clase: "ar-todo" }) + '<input name="dime" type="text" placeholder="Escribe, dicta o busca…" aria-label="Escribe o dicta qué ha pasado, o busca algo" autocomplete="off" autocapitalize="sentences" enterkeyhint="go" maxlength="140" value="' + esc(frase || "") + '"></div>' +
     '<div id="dimeRes" aria-live="polite"></div><div id="dimeEj"><div class="k">Por ejemplo</div>' + dimeEjemplos().map(function (x) { return '<button type="button" class="dm-ej" data-h="dme:' + esc(x) + '">«' + esc(x) + "»</button>"; }).join("") + "</div>" +
     (n ? '<button type="button" class="tarea dm-dia" data-h="dmr:dia"><span class="dot">' + icono("check", 18) + "</span><span><b>Ponme al día</b><small>" + n + (n === 1 ? " cosa te espera" : " cosas te esperan, una detrás de otra") + "</small></span>" + icono("adelante", 18, "chev") + "</button>" : "") +
     '<div class="k" style="margin:16px 2px 8px">O elige tú</div><div class="cop-fila dm-verbos">' + RUEDA.map(function (r) { return boton(r.id, r.ic, r.corto); }).join("") + '</div><p class="tiny" style="margin-top:12px">Lo entiendo dentro del móvil: lo que escribes no sale de aquí.</p>', {
     foco: matchMedia("(pointer:fine)").matches ? '[name="dime"]' : null,
     alAccion: function (a) {
+      if (a.indexOf("bq:") === 0) return irTarea(a.slice(3));
       if (irDeHoja(a)) return;
       if (a.indexOf("dme:") === 0) { var i = document.querySelector('#hoja [name="dime"]'); i.value = a.slice(4); return leer(true); }
       if (a.indexOf("dmr:") === 0) { var r = a.slice(4); cerrarHoja(); return setTimeout(function () { r === "dia" ? ponmeAlDia() : accionRueda(r); }, 260); }
       if (a.indexOf("dm:") === 0) hacer();
     },
     alCambiar: function (ev) { if (ev.target.name === "dime") { ARENA.pulso(.3); clearTimeout(tm); tm = setTimeout(leer, 140); } },
-    alEnviar: function () { leer(); if (ult && ult.tipo !== "pregunta") hacer(); else if (document.activeElement) document.activeElement.blur(); }
+    alEnviar: function () { leer(); if (ult && ult.tipo !== "pregunta") hacer(); else if (!ult && halla.length) irTarea(halla[0].a); else if (document.activeElement) document.activeElement.blur(); }
   });
-  function leer(yo) { var i = document.querySelector('#hoja [name="dime"]'); if (!i) return; var v = i.value.trim(), o = v ? entenderFrase(S, v) : null; ult = o; $("#dimeRes").innerHTML = v.length > 5 || o ? dimeHTML(o) : ""; $("#dimeEj").hidden = v.length > 5 || !!o; ARENA.pintar(); if (yo) i.blur(); }
+  function leer(yo) { var i = document.querySelector('#hoja [name="dime"]'); if (!i) return; var v = i.value.trim(), o = v ? entenderFrase(S, v) : null; ult = o; halla = v && !(o && o.tipo === "mov") ? buscarTodo(v) : []; $("#dimeRes").innerHTML = (o || (v.length > 5 && !halla.length) ? dimeHTML(o) : "") + buscaHTML(halla); $("#dimeEj").hidden = v.length > 5 || !!o || halla.length > 0; ARENA.pintar(); if (yo) i.blur(); }
   function hacer() {
     var o = ult; if (!o || o.tipo === "pregunta") return; var luego = function (f) { cerrarHoja(); setTimeout(f, 260); };
     if (o.tipo === "idea") return luego(function () { nuevaIdea(o.titulo); });

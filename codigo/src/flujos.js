@@ -103,7 +103,8 @@ function limpiarFotos() {
     var fm = (st.settings && st.settings.fondoMias) || {}; Object.keys(fm).forEach(function (k) { usadas[fm[k]] = 1; }); };
   marca(S);
   try { var d = localStorage.getItem(KEY_DESHACER); if (d) marca(JSON.parse(d)); } catch (e) {}
-  fotoIds().then(function (ids) { ids.forEach(function (id) { if (!usadas[id]) fotoBorrar(id); }); }).catch(function () {});
+  /* Las de las versiones anteriores también se guardan; si no se pueden leer, no se borra nada */
+  versionesLista().then(function (l) { l.forEach(function (v) { marca(JSON.parse(v.json)); }); return fotoIds(); }).then(function (ids) { ids.forEach(function (id) { if (!usadas[id]) fotoBorrar(id); }); }).catch(function () {});
 }
 function fotosUsadas() {
   var ids = [], pon = function (f) { if (f && f.indexOf("lugar:") !== 0 && ids.indexOf(f) < 0) ids.push(f); };
@@ -265,7 +266,7 @@ function flujoCorte(soloIds) {
   /* Lo tecleado, en céntimos de la moneda de la posición (con participaciones: precio × participaciones). */
   function tecleado(r) {
     if (!F.buf || !r) return null;
-    var v = aCent(F.buf); if (F.fase === "valor" && porUnidad(r)) v = Math.round(v * r.unidades); return v;
+    var v = centBuf(F.buf); if (F.fase === "valor" && porUnidad(r)) v = Math.round(v * r.unidades); return v;
   }
   /* Fuera de lo normal: se compara con lo propuesto con tus movimientos, no con el valor anterior a secas. */
   function fueraDeUmbral(r, v) {
@@ -291,13 +292,10 @@ function flujoCorte(soloIds) {
       (soloIds || F.post ? '<span class="fm-hueco"></span>' : '<button type="button" class="fm-lista" data-f="lista">Lista</button>') + "</div>";
   }
   function teclado() {
-    return '<div class="teclado">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"].map(function (k) {
-      return '<button type="button" data-f="k:' + k + '" aria-label="' + (k === "⌫" ? "Borrar (mantén para borrar todo)" : k === "," ? "Coma" : k) + '">' + k + "</button>";
-    }).join("") + "</div>";
+    return tecladoSumas(F.fase === "fx");
   }
   function figura(sufijo) {
-    var s = F.buf || "0", ent = s.split(",")[0].replace(/\B(?=(\d{3})+(?!\d))/g, "."), dec = s.indexOf(",") >= 0 ? "," + s.split(",")[1] : "";
-    return '<span class="' + (F.buf ? "" : "quiet") + '">' + ent + dec + '</span><span class="cursor"></span> <span class="quiet fm-suf">' + esc(sufijo) + "</span>";
+    return cifraTecleada(F.buf, sufijo);
   }
   function sufijoActual(r) {
     if (F.fase === "unidades") return "part.";
@@ -643,7 +641,7 @@ function flujoCorte(soloIds) {
   function guardarActual(nat) {
     var r = filaActual(), mon = monDe(r);
     var e = { nat: nat, rate: mon !== base() ? (F.fx[mon] || cambioActual(S, mon)) : undefined };
-    if (porUnidad(r) && F.fase === "valor" && F.buf) { e.unitPrice = aCent(F.buf); e.units = r.unidades; e.nat = Math.round(e.unitPrice * r.unidades); }
+    if (porUnidad(r) && F.fase === "valor" && F.buf) { e.unitPrice = centBuf(F.buf); e.units = r.unidades; e.nat = Math.round(e.unitPrice * r.unidades); }
     F.entradas[r.pos.id] = Object.assign(F.entradas[r.pos.id] || {}, e, { saltada: false });
   }
   function siguiente() { F.fase = "valor"; F.i++; prefijar(); pintarF(); }
@@ -792,7 +790,7 @@ function flujoCorte(soloIds) {
     if (F.fase === "aportado") {
       /* El aportado se pregunta y se guarda en la moneda base: es lo que salió de tu bolsillo. */
       var en = F.entradas[r.pos.id];
-      en.inv = F.buf ? aCent(F.buf) : aBase(en.nat, en.rate || 1);
+      en.inv = F.buf ? centBuf(F.buf) : aBase(en.nat, en.rate || 1);
       return siguiente();
     }
     if (!F.buf) {
@@ -810,13 +808,11 @@ function flujoCorte(soloIds) {
       if (r.inv > 0) { F.entradas[r.pos.id] = { nat: r.natSugerido, rate: mon !== base() ? (F.fx[mon] || cambioActual(S, mon)) : undefined, saltada: false, inv: r.inv }; return siguiente(); }
       F.entradas[r.pos.id] = { saltada: true }; return siguiente();
     }
-    guardarActual(aCent(F.buf)); return avanzar();
+    guardarActual(centBuf(F.buf)); return avanzar();
   }
   function tecla(k) {
     vibrar("ligero");
-    if (k === "⌫") F.buf = F.buf.slice(0, -1);
-    else if (k === ",") { if (F.buf.indexOf(",") < 0) F.buf = (F.buf || "0") + ","; }
-    else { var dec = F.buf.split(",")[1]; if (dec && dec.length >= decimales()) return; if (F.buf.replace(",", "").length >= 13) return; F.buf = (F.buf === "0" ? "" : F.buf) + k; }
+    F.buf = teclaEn(F.buf, k, decimales(), 13, F.fase === "fx");
     refrescar();
   }
   /* Teclado físico */
@@ -825,6 +821,7 @@ function flujoCorte(soloIds) {
     if (paso() && !F.post) {
       if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
       else if (e.key === "," || e.key === ".") { tecla(","); e.preventDefault(); }
+      else if (e.key === "+" || e.key === "-") { tecla(e.key === "+" ? "+" : "−"); e.preventDefault(); }
       else if (e.key === "Backspace") { tecla("⌫"); e.preventDefault(); }
       else if (e.key === "Enter") { accion("sig"); e.preventDefault(); }
     }
@@ -876,7 +873,7 @@ function flujoCorte(soloIds) {
     if (a === "salir") return accion("salir");
     if (a === "ctUna") { F.unaAuna = true; prefijar(); return pintarF(); }
     if (a !== "ctListo") return; var l = faltanCorta(), mal = null;
-    var leidas = l.map(function (r) { var i = document.querySelector('#flujo [name="ct:' + r.pos.id + '"]'), t = i.value.trim(), limpio = t.replace(/\s|€/g, ""); if (t && !/^-?[\d.]*(,\d{0,2})?$/.test(limpio)) mal = mal || i; return t ? aCent(limpio) : r.natSugerido; });
+    var leidas = l.map(function (r) { var i = document.querySelector('#flujo [name="ct:' + r.pos.id + '"]'), t = i.value.trim(), limpio = t.replace(/\s|€/g, ""); if (t && !esSuma(limpio) && !/^-?[\d.]*(,\d{0,2})?$/.test(limpio)) mal = mal || i; return t ? aCent(limpio) : r.natSugerido; });
     if (mal) { mal.focus(); return avisar("Escribe la cifra como 1.808,50"); }
     var sube = l.filter(function (r, k) { return document.querySelector('#flujo [name="ct:' + r.pos.id + '"]').value.trim() && fueraDeUmbral(r, leidas[k]); })[0];
     var clave = JSON.stringify(leidas); if (sube && F.ctOk !== clave) { F.ctOk = clave; var ii = document.querySelector('#flujo [name="ct:' + sube.pos.id + '"]'); ii.closest(".ct-fila").classList.add("aviso"); ii.focus(); return avisar(sube.pos.name + " cambia mucho. Si es correcto, pulsa Listo otra vez"); }
@@ -1011,11 +1008,13 @@ function guardarCopia(conFotos) {
     var nombre = "M1M0NEY " + (conFotos ? "mudanza " : "copia ") + hoyISO() + ".zip";
     var archivo = new File([zip], nombre, { type: "application/zip" });
     var mb = (zip.length / 1048576);
+    return comprobarCopia(zip, fotos ? Object.keys(fotos).length : 0).then(function (cc) {
     ocultarAviso();
     abrirHoja(conFotos ? "Mudanza lista" : "Copia lista",
       '<div class="vacio" style="padding:8px 0 4px"><div class="ilus">' + icono(conFotos ? "avion" : "compartir", 34) + "</div><h3>" + esc(nombre) + "</h3>" +
       "<p>" + (mb < 0.1 ? Math.max(1, Math.round(zip.length / 1024)) + " KB" : mb.toFixed(1).replace(".", ",") + " MB") + (conFotos ? " · " + Object.keys(fotos).length + (Object.keys(fotos).length === 1 ? " foto" : " fotos") : " · sin fotos") +
       ". Dentro van tus datos en tablas CSV que se abren con Excel, Numbers o Google Sheets.</p></div>" +
+      (cc.ok ? '<div class="nota copia-ok">' + icono("check", 16) + "<span>Comprobada: la he vuelto a abrir y están tus " + S.posiciones.length + " posiciones, " + S.cortes.length + " fotos del mes y " + S.movimientos.length + " movimientos, con las mismas cifras.</span></div>" : '<div class="nota mal"><b>Esta copia no ha vuelto igual:</b> ' + esc(cc.mal.join(", ")) + ". Guárdala si quieres, pero no borres nada y avísame.</div>") +
       (conFotos ? '<div class="nota">En el móvil nuevo: abre la app, instálala en la pantalla de inicio y toca «Tengo una copia o mudanza». El cerrojo se configura de nuevo allí.</div>' : "") +
       '<div class="nota aviso">' + icono("candado", 16) + " El archivo lleva todo tu patrimonio. Al enviarlo sale de este móvil y queda en manos de esa app. Para guardarlo, mejor envíatelo a ti mismo o a tu nube.</div>" +
       (conFotos && mb > 50 ? '<div class="nota aviso">Pesa más de 50 MB: puede que WhatsApp o el correo no la acepten. AirDrop o Drive sí.</div>' : "") +
@@ -1029,6 +1028,7 @@ function guardarCopia(conFotos) {
       }
     });
     function hecho() { S.lastBackup = new Date().toISOString(); guardar(); cerrarHoja(); pintar(); avisar(conFotos ? "Mudanza enviada" : "Copia guardada"); }
+    });
   }).catch(function () { avisar("No se ha podido preparar el archivo"); });
 }
 
@@ -1095,21 +1095,22 @@ function previsualizarImport(imp) {
   } catch (e) { return avisar("Ese archivo está dañado o no es una copia de M1M0NEY. No he cambiado nada"); }
   var t = totales(N, ultimoCorte(N));
   var hayDatos = S.posiciones.length || S.cortes.length;
-  var masViejo = hayDatos && N.updatedAt && S.updatedAt && N.updatedAt < S.updatedAt;
+  var ver = imp.tipo === "version", pierde = ver ? perdidasDesde(N) : [], masViejo = !ver && hayDatos && N.updatedAt && S.updatedAt && N.updatedAt < S.updatedAt;
   var nf = imp.fotos ? Object.keys(imp.fotos).length : 0;
   var cuerpo = '<div class="panel"><table class="tabla">' +
-    [["Patrimonio de la última foto", eur(t.val)], ["Posiciones", N.posiciones.length], ["Fotos", N.cortes.length], ["Movimientos", N.movimientos.length], ["Ingresos", N.ingresos.length], ["Fotos", nf],
+    [["Patrimonio de la última foto", eur(t.val)], ["Posiciones", N.posiciones.length], ["Fotos del mes", N.cortes.length], ["Movimientos", N.movimientos.length], ["Ingresos", N.ingresos.length], ["Imágenes", ver ? "las del móvil" : nf],
      ["Guardada", N.updatedAt ? fecha(N.updatedAt) : "—"]].map(function (r) { return "<tr><td>" + r[0] + '</td><td class="num">' + r[1] + "</td></tr>"; }).join("") + "</table></div>" +
     comprobacion +
     (masViejo ? '<div class="nota mal"><b>Ojo:</b> este archivo es más antiguo (' + fecha(N.updatedAt) + ") que lo que hay en este móvil (" + fecha(S.updatedAt) + "). Si sigues, perderás lo posterior.</div>" : "") +
+    (ver ? '<div class="nota aviso">' + icono("aviso", 16) + "<span>" + (pierde.length ? "Desde entonces has añadido " + pierde.join(", ") + ", y se quitan." : "No quita nada de lo que has añadido después, pero sí deshace lo que hayas corregido o borrado.") + " Lo de ahora queda guardado en «Versiones anteriores».</span></div>" : "") +
     (hayDatos ? '<p class="tiny">Sustituye todo lo de este móvil. Podrás deshacerlo justo después.</p>' : "") +
-    botonera(hayDatos ? "Sustituir" : "Traer mis datos");
+    botonera(ver ? "Volver a esta" : hayDatos ? "Sustituir" : "Traer mis datos");
   cerrarFlujo();
-  abrirHoja(imp.tipo === "v1" ? "Datos de M1M0NEY 1" : "Restaurar copia", cuerpo, {
+  abrirHoja(imp.tipo === "v1" ? "Datos de M1M0NEY 1" : ver ? "Como estaba el " + fecha(imp.cuando) : "Restaurar copia", cuerpo, {
     alEnviar: function () {
       var antes = JSON.stringify(S);
       try { localStorage.setItem(KEY_DESHACER, antes); } catch (e) {}
-      soltarCopiaDeshacer();
+      soltarCopiaDeshacer(); if (hayDatos) versionAhora(ver ? "de volver atrás" : "de restaurar una copia");
       var fin = function () {
         S = N; S.onboarded = true; guardar(); cerrarHoja(); pintar(true);
         avisar("Datos restaurados", hayDatos ? function () { S = sanear(JSON.parse(antes)); guardar(); pintar(); avisar("Deshecho"); } : null);
@@ -1185,7 +1186,7 @@ function flujoMovimiento(kind, pre) {
   /* Qué pinta Hacienda: ventas y retiradas de inversiones, y mover desde una inversión (traspaso entre fondos no tributa). */
   function infoHacienda() {
     var q = posP(), c = M.counterId ? porId(S.posiciones, M.counterId) : null;
-    var mon = (q && q.currency) || base(), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(aCent(M.buf || "0"), rate || 1);
+    var mon = (q && q.currency) || base(), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(centBuf(M.buf), rate || 1);
     var moveInv = M.kind === "move" && c && !parado(c);
     var normas = perfilActivo(S).normas || {};
     var traspasable = !!(moveInv && !parado(q) && normas.traspasoConservaCoste !== false);
@@ -1214,7 +1215,7 @@ function flujoMovimiento(kind, pre) {
     return M.kind === "sell" || M.kind === "out" || (M.kind === "move" && q && parado(q) && c && !parado(c)) ? feeCent() : 0;
   }
   function importeBase() {
-    var mon = monP(), nat = aCent(M.buf || "0");
+    var mon = monP(), nat = centBuf(M.buf);
     return mon !== base() ? aBase(nat, cambioActual(S, mon) || 1) : nat;
   }
   /* Lo que dicen las reglas de las fichas para este importe; null si no hay ninguna. */
@@ -1275,11 +1276,10 @@ function flujoMovimiento(kind, pre) {
     return { desde: m.counterId, hacia: m.posId };
   }
   function figura() {
-    var s = M.buf || "0", ent = s.split(",")[0].replace(/\B(?=(\d{3})+(?!\d))/g, "."), dec = s.indexOf(",") >= 0 ? "," + s.split(",")[1] : "";
-    return '<span class="' + (M.buf ? "" : "quiet") + '">' + ent + dec + '</span><span class="cursor"></span> <span class="quiet fm-suf">' + esc((MONEDAS[monP()] || {}).simbolo || monP()) + "</span>";
+    return cifraTecleada(M.buf, (MONEDAS[monP()] || {}).simbolo || monP());
   }
   function bajoCifra() {
-    var mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
+    var mon = monP(), nat = centBuf(M.buf), rate = mon !== base() ? cambioActual(S, mon) : 1, enBase = aBase(nat, rate || 1), lineas = [];
     if (mon !== base()) lineas.push(rate ? "= " + eur(enBase, 2) + " al " + numTexto(rate) : "Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas");
     if (M.impAuto && M.units && M.precio) lineas.push("Calculado: " + M.units + " participaciones × " + M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon));
     var origen = M.verbo === "entro" ? null : M.desde && porId(S.posiciones, M.desde);
@@ -1297,13 +1297,13 @@ function flujoMovimiento(kind, pre) {
   }
   /* Precio por participación (opcional): con dos de los tres datos (importe, participaciones, precio) se calcula el tercero. */
   function campoPrecio() {
-    var u = M.units ? parseUnidades(M.units) : 0, nat = aCent(M.buf || "0"), mon = monP();
+    var u = M.units ? parseUnidades(M.units) : 0, nat = centBuf(M.buf), mon = monP();
     var pista = !M.precio && u > 0 && nat > 0 ? "≈ " + dinero(Math.round(nat / u), mon, 2) + " cada una, con el importe y las participaciones" : M.paso === "venta" ? "Opcional. Con el precio, calculo las participaciones." : "Opcional. Con dos de los tres datos (importe, participaciones y precio) calculo el tercero.";
     return campoTecla("precio", "Precio por participación", M.precio ? M.precio + " " + ((MONEDAS[mon] || {}).simbolo || mon) : "", pista);
   }
   function udsTexto(u) { return String(+u.toFixed(6)).replace(".", ","); }
   function recalcular(nombre) {
-    var u = M.units ? parseUnidades(M.units) : 0, pr = M.precio ? parseNum(M.precio) : 0, nat = aCent(M.buf || "0");
+    var u = M.units ? parseUnidades(M.units) : 0, pr = M.precio ? parseNum(M.precio) : 0, nat = centBuf(M.buf);
     if (nombre === "imp") M.impAuto = false;
     if (nombre === "uds") M.udsAuto = false;
     if (!(pr > 0)) { if (M.impAuto && nombre !== "imp") { M.buf = ""; M.impAuto = false; } if (M.udsAuto && nombre !== "uds") { M.units = ""; M.udsAuto = false; } return; }
@@ -1324,7 +1324,7 @@ function flujoMovimiento(kind, pre) {
       var k = c[0], q = c[1];
       if (M.tocado[k] || M.precio || (M[k] && !M.prop[k])) return;
       var v = "", x = q && porParticipaciones(S, q) && precioVivo(q), mon = q && (q.currency || base());
-      var nat = aCent(M.buf || "0"), de = monP();
+      var nat = centBuf(M.buf), de = monP();
       if (M.feeDentro && feeAplica() && feePagaAparte()) nat = Math.max(0, nat - (de !== base() ? Math.round(feeCent() * (cambioActual(S, de) || 1)) : feeCent()));
       var enBase = de !== base() ? aBase(nat, cambioActual(S, de) || 1) : nat;
       if (x && nat > 0 && (!x.m || x.m === mon) && (!x.f || Math.abs(diasEntre(x.f, M.fecha)) <= 10)) {
@@ -1372,7 +1372,7 @@ function flujoMovimiento(kind, pre) {
       sale: origen ? reservas.filter(function (o) { return partesFuente(o).some(function (pt) { return pt.posId === origen && pt.modo !== "porcentaje"; }); }) : [] };
   }
   function construir() {
-    var p = posP(), mon = monP(), nat = aCent(M.buf || "0"), rate = mon !== base() ? cambioActual(S, mon) : 1, amount = aBase(nat, rate || 1);
+    var p = posP(), mon = monP(), nat = centBuf(M.buf), rate = mon !== base() ? cambioActual(S, mon) : 1, amount = aBase(nat, rate || 1);
     var units = M.units ? parseUnidades(M.units) : null, unitsSrc = M.unitsSrc ? parseUnidades(M.unitsSrc) : null;
     var fc = feeCent();
     if (fc && M.feeDentro && feePagaAparte() && fc < amount) { amount -= fc; nat = mon !== base() ? Math.round(amount * (rate || 1)) : amount; }
@@ -1396,7 +1396,7 @@ function flujoMovimiento(kind, pre) {
   }
   /* Efecto en objetivos (mejora aprobada): se simula el movimiento sobre el estado actual. Tono neutro. */
   function efecto() {
-    if (!listo() || !aCent(M.buf || "0")) return "";
+    if (!listo() || !centBuf(M.buf)) return "";
     var objs = S.objetivos.filter(function (o) { return o.clase === "dinero" && !o.logrado && !o.pausa; }), a = {}, out = [];
     objs.forEach(function (o) { a[o.id] = progresoObjetivo(S, o).pct; });
     var x = construir();
@@ -1444,7 +1444,7 @@ function flujoMovimiento(kind, pre) {
         '<button type="button" class="ajuste ap-cada" data-f="cadaMes"><span class="txt"><strong>Cada mes</strong><small>El día ' + Number(M.fecha.slice(8)) + ' te preguntaré si la has hecho</small></span><span class="interruptor" role="switch" aria-checked="' + !!M.cadaMes + '"><span class="pista"></span></span></button>' : "") +
       (M.total ? '<label class="check-fila"><input type="checkbox" name="cerrarPos"' + (M.cerrar ? " checked" : "") + "><span>Ya no la tengo: cerrar la posición después</span></label>" : "");
     var ef = efecto(), conHac = M.kind && inf.conGanancia;
-    var prim = !M.kind ? "Elige " + (M.verbo === "movi" ? "desde y hacia" : M.verbo === "entro" ? "hacia dónde" : "desde dónde") : conHac ? "Seguir ›" : M.buf ? "Apuntar " + dinero(aCent(M.buf), monP(), 0) : "Apuntar";
+    var prim = !M.kind ? "Elige " + (M.verbo === "movi" ? "desde y hacia" : M.verbo === "entro" ? "hacia dónde" : "desde dónde") : conHac ? "Seguir ›" : M.buf ? "Apuntar " + dinero(centBuf(M.buf), monP(), 0) : "Apuntar";
     return cab(VERBOS[M.verbo].titulo) + '<div class="fm-cuerpo arriba ap-cuerpo"><div class="paso">' + tarjeta + chip + repetir() +
       '<div class="pantalla-num fm-num ap-num' + (M.campo === "imp" ? " on" : "") + '" id="pantalla" data-f="campo:imp">' + figura() + "</div>" +
       '<div class="fm-cuenta" id="conv">' + bajoCifra() + "</div>" + opciones + "</div></div>" +
@@ -1452,14 +1452,12 @@ function flujoMovimiento(kind, pre) {
       '<button type="button" class="btn prim ancho' + (conHac ? "" : " hap-exito") + '" data-f="principal" id="apPrim">' + prim + "</button></div>";
   }
   function tecladoHtml() {
-    return '<div class="teclado">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"].map(function (k) {
-      return '<button type="button" data-f="k:' + k + '" aria-label="' + (k === "⌫" ? "Borrar (mantén para borrar todo)" : k === "," ? "Coma" : k) + '">' + k + "</button>";
-    }).join("") + "</div>";
+    return tecladoSumas();
   }
   /* «Revisa la venta» [A6] */
   function pantallaVenta() {
     listo(); var inf = infoHacienda(), q = posP(), c = M.counterId && porId(S.posiciones, M.counterId);
-    var src = inf.moveInv ? c : q, mon = monP(), nat = aCent(M.buf || "0"), enBase = inf.enBase;
+    var src = inf.moveInv ? c : q, mon = monP(), nat = centBuf(M.buf), enBase = inf.enBase;
     var udsCampo = inf.moveInv ? "udsSrc" : "uds", udsVal = inf.moveInv ? M.unitsSrc : M.units;
     var tiene = unidadesEn(S, src.id, ultimoCorte(S), M.fecha).unidades;
     var est = impuestoEstimado(S, inf.gid, enBase, inf.g, M.fecha);
@@ -1503,7 +1501,7 @@ function flujoMovimiento(kind, pre) {
     var cv = $("#conv"); if (cv) cv.innerHTML = bajoCifra();
     var rp = $("#flujo .ap-repetir"); if (rp) rp.hidden = !!M.buf;
     listo(); var inf = M.kind ? infoHacienda() : {}, conHac = M.kind && inf.conGanancia;
-    var pr = $("#apPrim"); if (pr) pr.textContent = !M.kind ? pr.textContent : conHac ? "Seguir ›" : M.buf ? "Apuntar " + dinero(aCent(M.buf), monP(), 0) : "Apuntar";
+    var pr = $("#apPrim"); if (pr) pr.textContent = !M.kind ? pr.textContent : conHac ? "Seguir ›" : M.buf ? "Apuntar " + dinero(centBuf(M.buf), monP(), 0) : "Apuntar";
     var ef = $("#flujo .ap-propuesta") ? "" : efecto(), pe = $("#flujo .ap-efecto"), pie = $("#flujo .fm-pie");
     if (ef) { if (!pe) { pe = document.createElement("p"); pe.className = "fm-efecto ap-efecto"; pie.insertBefore(pe, pie.firstChild); } pe.innerHTML = ef; } else if (pe) pe.remove();
   }
@@ -1513,9 +1511,7 @@ function flujoMovimiento(kind, pre) {
     if (clave === "units" || clave === "unitsSrc" || clave === "fee") { if (M.prop[clave]) { v = ""; delete M.prop[clave]; } M.tocado[clave] = true; }
     /* Si tecleas el precio, las propuestas dejan paso a tu precio. */
     if (nombre === "precio") Object.keys(M.prop).forEach(function (k) { if (k !== "fee") { M[k] = ""; delete M.prop[k]; } });
-    if (k === "⌫") v = v.slice(0, -1);
-    else if (k === ",") { if (v.indexOf(",") < 0) v = (v || "0") + ","; }
-    else { var dec = v.split(",")[1]; if (dec && dec.length >= maxDec) return; if (v.replace(",", "").length >= 12) return; v = (v === "0" ? "" : v) + k; }
+    v = teclaEn(v, k, maxDec, 12);
     M[clave] = v; if (nombre === "imp" || nombre === "uds" || nombre === "precio") recalcular(nombre); refrescar();
   }
   function elegirPos(rol) {
@@ -1597,7 +1593,7 @@ function flujoMovimiento(kind, pre) {
   }
   function validar() {
     if (!listo()) { avisar(M.verbo === "movi" ? "Elige desde dónde y hacia dónde" : M.verbo === "entro" ? "Elige hacia dónde entró" : "Elige de dónde salió"); return false; }
-    if (!aCent(M.buf || "0")) { M.campo = "imp"; refrescar(); avisar("Escribe el importe"); return false; }
+    if (!centBuf(M.buf)) { M.campo = "imp"; refrescar(); avisar("Escribe el importe"); return false; }
     var mon = monP(); if (mon !== base() && !cambioActual(S, mon)) { avisar("Falta el cambio de " + mon + ": ponlo en Ajustes › Dinero e impuestos › Monedas"); return false; }
     var d = M.desde && porId(S.posiciones, M.desde), h = M.hacia && porId(S.posiciones, M.hacia);
     if (M.verbo === "movi" && d && h && !!d.practica !== !!h.practica) { avisar("No se puede mover dinero entre una posición de práctica y una real"); return false; }
@@ -1692,6 +1688,7 @@ function flujoMovimiento(kind, pre) {
     if ($("#flujo").hidden || !$("#hoja").hidden) return;
     if (M.campo) {
       if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); } else if (e.key === "," || e.key === ".") { tecla(","); e.preventDefault(); }
+      else if (e.key === "+" || e.key === "-") { tecla(e.key === "+" ? "+" : "−"); e.preventDefault(); }
       else if (e.key === "Backspace") { tecla("⌫"); e.preventDefault(); } else if (e.key === "Enter") { accion(M.paso === "venta" ? "apuntar" : "principal"); e.preventDefault(); }
     }
     if (e.key === "Escape") accion("salir");
@@ -1956,7 +1953,7 @@ function arrancar() {
   aplicarTema();
   /* Tocar fuera de una hoja con algo escrito no la cierra: avisa, y la ✕ o Cancelar sí la cierran. */
   $("#velo").onclick = function () { if (Date.now() - (window._hojaAbiertaEn || 0) < 450) return; /* el clic del mismo toque que abrió la hoja no la cierra */ if ($("#hoja").dataset.sucio) { vibrar("ligero"); return avisar("Tienes algo sin guardar. Para salir sin guardar, toca la ✕"); } cerrarHoja(); };
-  montarVolverAjustes(); montarDeslizarPestanas(); montarBordes(); montarDeslizFilas(); montarFoco();
+  montarVolverAjustes(); montarDeslizarPestanas(); montarBordes(); montarDeslizFilas(); montarFoco(); montarPasoFichas(); montarSumas(); montarAtras();
   montarArrastre();
   document.onkeydown = teclasGlobales;
   /* Deslizar la hoja hacia abajo la cierra */

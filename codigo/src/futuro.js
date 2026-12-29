@@ -26,7 +26,7 @@ function hojaYSi(modo) {
     }
   } else if (st.modo === "mas") {
     cuerpo += '<div class="ysi-et"><span>Metes además cada mes</span><b class="num" id="ysiExtra">' + eur(st.extra * 100) + "</b></div>" + rango("extra", 0, 2000, 50, st.extra, "Lo que metes además cada mes") +
-      '<div class="chips mini">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" class="chip' + (st.anios === n ? " on" : "") + '" data-h="anios:' + n + '">' + n + (n === 1 ? " año" : " años") + "</button>"; }).join("") + "</div>" +
+      '<div class="chips mini envuelve">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" class="chip' + (st.anios === n ? " on" : "") + '" data-h="anios:' + n + '">' + n + (n === 1 ? " año" : " años") + "</button>"; }).join("") + "</div>" +
       '<div class="ysi-res" id="ysiRes" aria-live="polite">' + resMas(st) + "</div>";
   } else {
     cuerpo += '<div class="ysi-et"><span>Lo invertido cae un</span><b class="num" id="ysiCaida">' + st.caida + " %</b></div>" + rango("caida", 5, 70, 5, st.caida, "Cuánto cae lo invertido") +
@@ -88,9 +88,9 @@ function hojaMaquina() {
   if (st.aporte == null) st.aporte = Math.max(0, Math.round(mediaInvertida(S, 12) / 100) * 100);
   abrirHoja("Máquina del tiempo", '<div id="maqRes" aria-live="polite">' + resMaquina(st) + "</div>" +
     '<input type="range" name="anios" min="0" max="30" step="1" value="' + st.anios + '" aria-label="Años hacia delante">' +
-    '<div class="chips mini">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" class="chip" data-h="a:' + n + '">' + n + (n === 1 ? " año" : " años") + "</button>"; }).join("") + "</div>" +
+    '<div class="chips mini envuelve">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" class="chip" data-h="a:' + n + '">' + n + (n === 1 ? " año" : " años") + "</button>"; }).join("") + "</div>" +
     campo("Metes cada mes", '<input class="importe" name="aporte" type="text" inputmode="decimal" value="' + esc(centTexto(st.aporte)) + '">', "Empiezo con tu media de los últimos 12 meses") +
-    '<p class="tiny">Tres suposiciones sobre lo invertido; el dinero parado se queda igual. No descuenta Hacienda ni la inflación. <button type="button" class="textlink" data-h="rentab">Cambiar las rentabilidades</button></p>' + NADA_SE_GUARDA, {
+    '<p class="tiny">Tres suposiciones sobre lo invertido; el dinero parado se queda igual. No descuenta Hacienda ni la inflación. <button type="button" class="textlink" data-h="rentab">Cambiar las rentabilidades</button></p>' + bloqueAcierto() + NADA_SE_GUARDA, {
     alAccion: function (a) {
       if (a.indexOf("a:") === 0) { st.anios = +a.slice(2); var r = document.querySelector('#hoja [name="anios"]'); if (r) r.value = st.anios; $("#maqRes").innerHTML = resMaquina(st); ARENA.pintar(); return; }
       if (a === "rentab") { cerrarHoja(); setTimeout(function () { ACC.parametros(); }, 280); }
@@ -102,6 +102,11 @@ function hojaMaquina() {
     },
     alEnviar: function () { if (document.activeElement) document.activeElement.blur(); }
   });
+}
+/* 2.28 · Lo que habrías esperado hace un año, contra lo que hay */
+function bloqueAcierto() {
+  var r = esperadoContraReal(S); if (!r) return ""; var f = function (k, v, c) { return '<div class="yr' + (c ? " fuerte" : "") + '"><span>' + k + '</span><b class="num ' + (c ? sgn(v) : "") + '">' + (c === 1 || c === 0 ? eurS(v) : eur(v)) + "</b></div>"; };
+  return bloque("¿Acertaste hace un año?", '<div class="panel pad ysi-res"><p class="conclusion">Tienes ' + eur(Math.abs(r.dif)) + (r.dif >= 0 ? " más" : " menos") + " de lo que habrías esperado.</p>" + f("Habrías esperado", r.esperado) + f("Tienes", r.real) + f("Por lo que metiste", r.difTuyo, 0) + f("Por el mercado", r.difMercado, 0) + '<p class="tiny" style="margin:8px 0 0">Desde la foto de ' + mesAnioL(r.desde) + ": lo que tenías entonces, " + eur(r.ritmo) + " al mes " + (r.conRitmo ? "(tu ritmo de antes)" : "(lo que has metido)") + " y un " + numTexto(r.rent) + " % al año sobre lo invertido.</p></div>");
 }
 function resMaquina(st) {
   var m = maquinaTiempo(S, st.anios, st.aporte), media = m.escenarios[1], y = fechaDe(hoyISO()).getFullYear() + st.anios;

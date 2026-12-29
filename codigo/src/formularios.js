@@ -227,6 +227,7 @@ function resumenComisiones(p, e) {
   if (c.cargo) filas.push(["Cobro periódico", reglaTexto(c.cargo).replace("%", "% al año") + " · cada " + (CADA_COBRO.filter(function (x) { return x[0] === String(c.cargo.cada); })[0] || ["", ""])[1].toLowerCase()]);
   if (c.ter) filas.push(["Coste del fondo o plan", numTexto(c.ter) + " % al año" + (e && e.val ? " · ≈ " + eur(Math.round(e.val * c.ter / 100)) : "")]);
   if (pagadas) filas.push(["Pagadas hasta hoy", eur(pagadas, 2)]);
+  var c10 = p.com ? costeComisiones(S, p.id, 10) : null; if (c10 && c10.coste > 0) filas.push(["En diez años, te restarían", "≈ " + eur(c10.coste)]);
   return '<div class="panel pad">' + (filas.length ? '<div class="hac-filas">' + filas.map(function (f) { return "<div><span>" + f[0] + '</span><b class="num">' + f[1] + "</b></div>"; }).join("") + "</div>" : '<p class="quiet" style="margin:0 0 6px">Sin comisiones apuntadas.</p>') +
     (c.ter ? '<p class="tiny" style="margin:6px 0 0">El coste del fondo ya está descontado en su precio: la app no lo resta otra vez.</p>' : "") +
     '<button type="button" class="textlink" data-h="comisiones">' + (p.com ? "Cambiar comisiones" : "Añadir comisiones") + "</button></div>";
@@ -494,12 +495,15 @@ function hojaVerPos(id) {
   }).join("") + "</div>");
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
   var puedeVender = p.active && !p.candidata && e && e.val > 0;
+  if (p.active && !p.candidata && !p.practica) cuerpo += pieFicha(p.id);
   cuerpo += '<div class="ficha-barra"><button type="button" class="btn" data-h="editar">' + icono("editar", 18) + "Editar</button>" +
     '<button type="button" class="btn prim" data-h="actualizar">' + icono("fotoMes", 18) + "Actualizar</button>" +
     (puedeVender ? '<button type="button" class="btn" data-h="vender">' + icono(esParado(S, p) ? "sacar" : "vender", 18) + (esParado(S, p) ? "Sacar" : "Vender") + "</button>" :
       !p.active ? '<button type="button" class="btn" data-h="reabrir">Volver a tenerla</button>' : "") + "</div>";
   abrirHoja(p.name, cuerpo, {
+    ficha: p.id,
     alAccion: function (a) {
+      if (a.indexOf("ficha:") === 0) { var otra = a.slice(6), vf = vecinasFicha(p.id); return pasarFicha(otra, vf && vf.antes && vf.antes.id === otra ? -1 : 1); }
       if (a === "deposicion") return hojaDePosicion(p.id);
       if (a === "comprasTodas") { ui.comprasTodas = p.id; return hojaVerPos(p.id); }
       if (a === "editar") return hojaPosicion(p);
@@ -1124,11 +1128,12 @@ function hojaOtrasMonedas() {
   }).join("") + "</div>");
 }
 function hojaVaciar() {
-  abrirHoja("Vaciar todos los datos", '<div class="nota mal">Se borran posiciones, fotos del mes, movimientos, ingresos y tu estructura de este móvil. Podrás deshacerlo justo después; para más seguridad, guarda antes una copia.</div>' +
+  abrirHoja("Vaciar todos los datos", '<div class="nota mal">Se borran posiciones, fotos del mes, movimientos, ingresos y tu estructura de este móvil. Podrás deshacerlo justo después; y después, desde «Versiones anteriores». Para no dejar rastro, usa «Borrar todo».</div>' +
     '<div class="botonera"><button type="button" class="btn" data-h="copia">Guardar copia</button><button type="button" class="btn peligro" data-h="vaciar">Vaciar</button></div>', {
     alAccion: function (a) {
       if (a === "copia") return guardarCopia(false);
       if (a === "vaciar") {
+        versionAhora("de vaciar");
         try { localStorage.setItem(KEY_DESHACER, JSON.stringify(S)); } catch (e) {}
         cerrarHoja(); cambiar(function () { S = estadoVacio(); S.onboarded = true; }, "Datos vaciados");
         soltarCopiaDeshacer();
@@ -1154,6 +1159,7 @@ function hojaBorrarTodo() {
         try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("m1m0ney2.") === 0) localStorage.removeItem(k); }); } catch (e) {}
         try { sessionStorage.clear(); } catch (e) {}
         var fin = function () { location.reload(); };
+        try { indexedDB.deleteDatabase(DB_VERSIONES); } catch (e) {}
         try { var r = indexedDB.deleteDatabase(DB_FOTOS); r.onsuccess = r.onerror = r.onblocked = fin; setTimeout(fin, 1500); } catch (e) { fin(); }
       }
     }
@@ -1181,8 +1187,9 @@ function hojaCorte(c) {
     return '<div class="panel pad" style="margin-bottom:10px"><strong>' + esc(p.name) + "</strong>" +
       '<div class="dos">' + campo("Valor" + (mon !== base() ? " en " + mon : ""), importe("v_" + p.id, nat), e.units ? numTexto(e.units) + " participaciones" : (e.rate ? "Cambio " + numTexto(e.rate) : "")) +
       (parado ? campo("Aportado", '<input type="text" disabled value="El mismo valor">', "Dinero parado") : campo("Aportado (" + base() + ")", importe("i_" + p.id, e.inv))) + "</div></div>";
-  }).join("") + botonera("Guardar", '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "Borrar</button>");
+  }).join("") + '<div id="fotoCambio" aria-live="polite"></div>' + botonera("Guardar", '<button type="button" class="btn peligro" data-h="borrar">' + icono("borrar", 18) + "Borrar</button>");
   abrirHoja("Corregir foto", cuerpo, {
+    alCambiar: function (e, form) { var d = $("#fotoCambio"); if (d) d.innerHTML = antesYDespues(c, leerForm(form)); },
     volver: true,
     alAccion: function (a) {
       if (a === "__volver") return hojaCortes();
@@ -1190,19 +1197,28 @@ function hojaCorte(c) {
     },
     alEnviar: function (f) {
       cerrarHoja();
-      cambiar(function () {
-        filas.forEach(function (p) {
-          var e = c.v[p.id], mon = p.currency || base();
-          var nat = Math.max(0, aCent(f["v_" + p.id])), rate = mon !== base() ? (e.rate || cambioActual(S, mon) || 1) : 1;
-          var antes = e.nat != null ? e.nat : e.val;
-          e.nat = nat; e.val = aBase(nat, rate);
-          e.inv = esParado(S, p) ? e.val : Math.max(0, aCent(f["i_" + p.id])); /* nada en negativo */
-          if (e.units) e.unitPrice = Math.round(nat / e.units);
-          if (nat !== antes) delete e.stale;
-        });
-      }, "Foto corregida");
+      cambiar(function () { corregirFoto(S, porId(S.cortes, c.id), f); }, "Foto corregida");
     }
   });
+}
+function corregirFoto(S, c, f) {
+  S.posiciones.forEach(function (p) {
+    var e = c.v[p.id]; if (!e || f["v_" + p.id] == null) return; var mon = p.currency || S.settings.base;
+    var nat = Math.max(0, aCent(f["v_" + p.id])), rate = mon !== S.settings.base ? (e.rate || cambioActual(S, mon) || 1) : 1;
+    var antes = e.nat != null ? e.nat : e.val;
+    e.nat = nat; e.val = aBase(nat, rate);
+    e.inv = esParado(S, p) ? e.val : Math.max(0, aCent(f["i_" + p.id])); /* nada en negativo */
+    if (e.units) e.unitPrice = Math.round(nat / e.units);
+    if (nat !== antes) delete e.stale;
+  });
+}
+/* 2.28 · Qué cambia si guardas la corrección: se prueba en una copia, con la misma cuenta que al guardar */
+function antesYDespues(c, f) {
+  var N = clone(S), n = porId(N.cortes, c.id); corregirFoto(N, n, f); var a = totales(S, c), b = totales(N, n), fila = function (t, x, y) { return x === y ? "" : '<div class="fila"><span class="txt"><strong>' + t + '</strong><small class="num">' + eur(x, 2) + " → " + eur(y, 2) + '</small></span><span class="der num ' + sgn(y - x) + '">' + eurS(y - x, 2) + "</span></div>"; };
+  var q = S.posiciones.filter(function (p) { var x = c.v[p.id], y = n.v[p.id]; return x && (x.val !== y.val || (!esParado(S, p) && x.inv !== y.inv)); }); if (!q.length) return "";
+  var ha = estadoAlDia(S), hb = enRonda(function () { return estadoAlDia(N); }), va = totales(S, ha).val, vb = totales(N, hb).val;
+  return '<div class="k" style="margin:16px 2px 8px">Si guardas, esa foto cambia</div><div class="panel lista antes-despues">' + fila("Patrimonio", a.val, b.val) + fila("Aportado", a.inv, b.inv) + fila("Beneficio", a.ben, b.ben) + "</div>" +
+    '<p class="tiny">' + (q.length === 1 ? "Cambia " + esc(q[0].name) : "Cambian " + q.length + " posiciones") + ". Tu patrimonio de hoy " + (va === vb ? "no cambia." : 'pasa de <b class="num">' + eur(va, 2) + '</b> a <b class="num">' + eur(vb, 2) + "</b>.") + "</p>";
 }
 
 /* ---------- Fondo (diseño 15 · Ajustes) ---------- */

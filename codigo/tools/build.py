@@ -40,7 +40,7 @@ def main():
     html = (SRC / "index.html").read_text(encoding="utf8")
     css = (SRC / "styles.css").read_text(encoding="utf8")
     css = escala_texto(css)
-    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "puertas.js", "arrastre.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "entrada.js", "arena.js", "cerrojo.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "atajos.js", "mesa.js", "flujos.js"))
+    js = "\n".join((SRC / n).read_text(encoding="utf8") for n in ("core.js", "intercambio.js", "icons.js", "sol.js", "ui.js", "puertas.js", "arrastre.js", "paginas.js", "formularios.js", "objetivos.js", "imagine.js", "plan.js", "entrada.js", "arena.js", "cerrojo.js", "patio.js", "lab.js", "precios.js", "cifras.js", "comodidad.js", "copiloto.js", "futuro.js", "cuentas.js", "portadas.js", "dime.js", "resguardo.js", "informe.js", "ir.js", "atajos.js", "mesa.js", "flujos.js"))
     # 2.27 · Lo que solo se usa a pantalla completa va aparte, sin ejecutar: puertas.js lo carga al abrirlo
     modulos = ""
     for mid, partes in (("mod-graficos", ("hud.js", "dibujo.js", "mezcla.js")), ("mod-mesa", ("mesa-motor.js",)), ("mod-patio", ("patio-motor.js",))):
@@ -48,11 +48,11 @@ def main():
         assert "</script" not in t.lower() and "<!--" not in t, mid
         modulos += '<script type="text/plain" id="%s">\n%s\n</script>\n' % (mid, t)
     fotos = "{%s}" % ",".join('"%s":"%s"' % (k, cielo(k)) for k in ("amanecer", "dia", "atardecer", "noche"))
-    # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.webp
+    # Fondos por lugar y franja (Ajustes → Fondo): src/fondos/<lugar>-<alba|dia|tarde|noche>.avif (o .webp)
     lugares = {}
-    for f in sorted((SRC / "fondos").glob("*.webp")):
+    for f in sorted((SRC / "fondos").glob("*.*")):
         lugar, fr = f.stem.rsplit("-", 1)
-        lugares.setdefault(lugar, {})[fr] = "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode()
+        lugares.setdefault(lugar, {})[fr] = "data:image/%s;base64," % f.suffix[1:] + base64.b64encode(f.read_bytes()).decode()
     fuentes = ""
     for fam, arch in (("Geist", "Geist.woff2"), ("Geist Mono", "GeistMono.woff2")):
         p = SRC / "fuentes" / arch

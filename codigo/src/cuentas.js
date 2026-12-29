@@ -109,8 +109,11 @@ function dibujoCamino(d, ver) {
   if (ver.puesto !== false) svg += '<path class="cm-puesto lin-puso" d="' + camino("puesto") + '"/>';
   var P = s.map(function (p) { return [X(Date.parse(p.d)), Y(p.val), Y(ver.puesto === false ? min : p.puesto)]; });
   svg += trazoSolido(P, ver.nueva || 0, "cm-vale");
-  /* C8 · El peor tramo, marcado sobre la propia línea */
-  if (ver.peor) { var a1 = P[ver.peor.i - 1], b1 = P[ver.peor.i], medio = (a1[0] + b1[0]) / 2, izq = medio > CM_W * .62; svg += '<path class="cm-peor" d="M' + a1[0].toFixed(1) + " " + a1[1].toFixed(1) + "L" + b1[0].toFixed(1) + " " + b1[1].toFixed(1) + '"/><text class="cm-peor-t" x="' + (medio + (izq ? -7 : 7)).toFixed(1) + '" y="' + Math.max(12, Math.min(a1[1], b1[1]) - 32).toFixed(1) + '" text-anchor="' + (izq ? "end" : "start") + '">peor tramo</text>'; }
+  /* 2.28 · La mayor caída, marcada sobre la propia línea, y el punto en que se recuperó */
+  if (ver.caida) {
+    var Q = P.slice(ver.caida.a, ver.caida.b + 1), medio = (Q[0][0] + Q[Q.length - 1][0]) / 2, izq = medio > CM_W * .62, vu = ver.caida.v != null && P[ver.caida.v];
+    svg += '<path class="cm-peor" d="' + Q.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("") + '"/><text class="cm-peor-t" x="' + (medio + (izq ? -7 : 7)).toFixed(1) + '" y="' + Math.max(12, Math.min.apply(null, Q.map(function (q) { return q[1]; })) - 32).toFixed(1) + '" text-anchor="' + (izq ? "end" : "start") + '">mayor caída</text>' + (vu ? '<circle class="cm-vuelve" cx="' + vu[0].toFixed(1) + '" cy="' + vu[1].toFixed(1) + '" r="4.5"/>' : "");
+  }
   if (ver.neto !== false) svg += '<path class="cm-neto cm-traza" pathLength="1" d="' + camino("neto") + '"/>';
   if (verMeta && meta.llegada && finProy > fin) {
     var ult = s[s.length - 1].val, total = Date.parse(meta.llegada.fecha) - fin, frac = total > 0 ? (finProy - fin) / total : 1;
@@ -131,11 +134,20 @@ function fraseCamino(d) {
     : (merc < 0 && merc <= puesto ? "sobre todo por el mercado" : "sobre todo por dinero que ha salido");
   return "Desde " + mesAnio(a.d) + (cambio >= 0 ? " has subido " : " has bajado ") + eur(Math.abs(cambio)) + ", " + por + ".";
 }
+/* La mayor caída, con su sitio en la línea. Menos de un 0,5 % no es una caída que contar. */
+function caidaCamino(s) {
+  var m = mayorCaida(serie(S, { desde: s[0].d }).puntos); if (!m || m.pct > -.5) return null;
+  var en = function (f) { for (var i = 0; i < s.length; i++) if (s[i].d >= f) return i; return s.length - 1; }, a = en(m.pico), b = en(m.valle); return b > a ? { m: m, a: a, b: b, v: m.vuelve ? en(m.vuelve) : null } : null;
+}
+function fraseCaida(m) {
+  var me = function (n) { return n + (n === 1 ? " mes" : " meses"); };
+  return 'Tu mayor caída, sin contar lo que metes: <b class="num">' + pctSigno(m.pct) + "</b>, de " + mesAnioL(m.pico) + " a " + mesAnioL(m.valle) + ". " + (m.vuelve ? "Tardó " + me(m.meses) + " en recuperarse (" + mesAnioL(m.vuelve) + ")." : "Lleva " + me(m.meses) + " sin recuperarse: falta un " + pct(m.falta) + ".");
+}
 function hojaCamino() {
   var d = datosCamino();
   if (!d) return abrirHoja("Tu camino", '<p class="quiet">Con dos fotos del mes verás aquí el recorrido: lo aportado, lo que hizo el mercado y lo que sería tuyo.</p>', {});
   ui.cm = ui.cm || {};
-  var s = d.serie, ult = s.length - 1, peor = peorTramo(s), firma = s[ult].d + "|" + s[ult].val + "|" + s.length;
+  var s = d.serie, ult = s.length - 1, mc = caidaCamino(s), firma = s[ult].d + "|" + s[ult].val + "|" + s.length;
   var nuevo = esNuevo("camino", firma);
   var pie = "";
   if (d.meta) pie = d.meta.llegada ? "Meta «" + d.meta.titulo + "»: a tu ritmo (" + eur(d.meta.media) + " al mes, sin contar mercado) llegas en " + mesAnio(d.meta.llegada.fecha) + "." : "Meta «" + d.meta.titulo + "»: con lo que has puesto estos meses no puedo calcular cuándo llegas.";
@@ -146,7 +158,7 @@ function hojaCamino() {
     '<div class="cm-graf"><div id="cmArena"></div><svg id="cmSvg" viewBox="0 0 ' + CM_W + " " + CM_H + '" width="100%" role="img" aria-label="Tu patrimonio desde ' + esc(mesAnio(s[0].d)) + ". Desliza el dedo para leer cada foto.\"></svg></div>" +
     '<div class="cm-ejes"><span>' + mesAnio(s[0].d) + '</span><span id="cmFin"></span></div>' +
     '<div class="chips cm-chips">' + chip("puesto", "Aportado") + chip("neto", "Tuyo") + (d.meta ? chip("meta", "Meta") : "") + '<button type="button" class="textlink cm-otra" data-h="cm:otra">↻ Ver otra vez</button></div>' +
-    (peor ? '<p class="tiny">El peor tramo fue hasta ' + mesAnio(s[peor.i].d) + ": el mercado te quitó " + eur(-peor.cent) + ".</p>" : "") +
+    (mc ? '<p class="tiny">' + fraseCaida(mc.m) + "</p>" : "") +
     (pie ? '<p class="tiny">' + esc(pie) + "</p>" : "");
   var dib;
   var leer = function (i) {
@@ -156,7 +168,7 @@ function hojaCamino() {
     var c = $("#cmSvg").querySelector(".cm-cursor"); c.setAttribute("transform", "translate(" + dib.puntos[i].x.toFixed(1) + ",0)"); c.querySelector("circle").setAttribute("cy", dib.puntos[i].y.toFixed(1));
   };
   var pintarG = function (animar, nueva) {
-    dib = dibujoCamino(d, { puesto: ui.cm.puesto, neto: ui.cm.neto, meta: ui.cm.meta, nueva: nueva, peor: peor }); $("#cmArena").innerHTML = arena("capas", dib.arena, { k: "camino", principal: true, clase: "ar-todo" }); ARENA.pintar(); var svg = $("#cmSvg"); svg.innerHTML = dib.svg;
+    dib = dibujoCamino(d, { puesto: ui.cm.puesto, neto: ui.cm.neto, meta: ui.cm.meta, nueva: nueva, caida: mc }); $("#cmArena").innerHTML = arena("capas", dib.arena, { k: "camino", principal: true, clase: "ar-todo" }); ARENA.pintar(); var svg = $("#cmSvg"); svg.innerHTML = dib.svg;
     svg.classList.toggle("cm-anima", !!animar);
     $("#cmFin").textContent = dib.finProy > Date.parse(s[ult].d) ? mesAnio(hoyISO(new Date(dib.finProy))) : "hoy";
     leer(ult);

@@ -72,7 +72,7 @@ function montarBordes() {
   var fin = function (e) {
     if (!g || !g.eje) { g = null; return; } var q = g; g = null; e.stopPropagation();
     var W = innerWidth, vale = e.type === "touchend" && (Math.abs(q.dx) > W * .3 || Math.abs(q.dx) / Math.max(1, e.timeStamp - q.t) > .4) && q.dx * -q.dir > 24;
-    if (q.capa) { var el = q.capa.el; if (el) { el.style.transition = "transform .24s cubic-bezier(.16,1,.3,1)"; el.style.transform = ""; setTimeout(function () { el.style.transition = ""; }, 260); } if (vale) q.capa.cierra(); return; }
+    if (q.capa) { var el = q.capa.el; if (el) { el.style.transition = "transform var(--m-cambio) var(--c-salida)"; el.style.transform = ""; setTimeout(function () { el.style.transition = ""; }, 260); } if (vale) q.capa.cierra(); return; }
     if (quieto()) { if (vale) viajarLugar(q.dir); return; }
     var tr = "transform var(--m-pestana) var(--c-salida)", d = vale ? -q.dir * W : 0; capas().forEach(function (k) { k.style.transition = tr; k.style.transform = "translate3d(" + d + "px,0,0)"; }); var v = $("#vecina"); v.style.transition = tr; v.style.transform = "translate3d(" + (d + q.dir * W) + "px,0,0)";
     setTimeout(function () { if (vale) { ARENA.deslizada(d); viajarLugar(q.dir); } suelta(); }, 290);
@@ -82,7 +82,7 @@ function montarBordes() {
 
 /* ---------- Deslizar una fila a la izquierda ---------- */
 var _desl = null;
-function cerrarDesliz(ya) { var d = _desl; if (!d) return; _desl = null; d.fila.style.transition = ya || quieto() ? "" : "transform .28s cubic-bezier(.16,1,.3,1)"; d.fila.style.transform = ""; d.acc.classList.add("se-va"); setTimeout(function () { d.fila.style.transition = ""; d.acc.remove(); }, ya || quieto() ? 0 : 280); }
+function cerrarDesliz(ya) { var d = _desl; if (!d) return; _desl = null; d.fila.style.transition = ya || quieto() ? "" : "transform var(--m-pestana) var(--c-salida)"; d.fila.style.transform = ""; d.acc.classList.add("se-va"); setTimeout(function () { d.fila.style.transition = ""; d.acc.remove(); }, ya || quieto() ? 0 : 280); }
 function accionesFila(f) {
   var a = f.dataset.a || "", id = a.slice(a.indexOf(":") + 1);
   if (a.indexOf("verPos:") === 0) { var p = porId(S.posiciones, id); return p && p.active && !p.candidata ? [["Actualizar", "fotoMes", function () { flujoCorte([id]); }], [esParado(S, p) ? "Meter" : "Comprar", "mas", function () { meterEn(p); }]] : null; }
@@ -115,7 +115,7 @@ function montarDeslizFilas() {
   }, { passive: false });
   var fin = function (e) {
     var q = g; g = null; if (!q || !q.va || !_desl) return; var abre = e.type === "touchend" && (-q.dx > A * .45 || -q.dx / Math.max(1, e.timeStamp - q.t) > .45);
-    if (!abre) return cerrarDesliz(); q.f.style.transition = "transform .28s cubic-bezier(.16,1,.3,1)"; q.f.style.transform = "translate3d(" + -A + "px,0,0)"; _desl.acc.style.setProperty("--ab", 1); vibrar("ligero");
+    if (!abre) return cerrarDesliz(); q.f.style.transition = "transform var(--m-pestana) var(--c-salida)"; q.f.style.transform = "translate3d(" + -A + "px,0,0)"; _desl.acc.style.setProperty("--ab", 1); vibrar("ligero");
   };
   document.addEventListener("touchend", fin, { passive: true }); document.addEventListener("touchcancel", fin, { passive: true });
   /* El toque que cierra una fila abierta no abre su ficha */
@@ -170,7 +170,8 @@ function hojaAnioRenta(y) {
     '<div class="panel lista">' + d.filas.map(function (r) {
       return '<button type="button" class="fila" data-h="p:' + r.pos.id + '">' + identidadPos(r.pos) + '<span class="txt"><strong>' + esc(r.pos.name) + "</strong><small>" + (r.v0 ? "" : "desde " + fechaCorta(r.desde) + " · ") + (r.v1 ? "" : "hasta " + fechaCorta(r.hasta) + " · ") + "de media, " + eur(Math.max(0, r.media)) + '</small></span><span class="der"><span class="num ' + sgn(r.pct || 0) + '">' + (r.pct == null ? "pocos días" : pctSigno(r.pct)) + '</span><small class="num">' + eurS(r.gana) + "</small></span></button>"; }).join("") + "</div>" +
     '<p class="tiny">Del ' + fecha(a.a.date) + " al " + fecha(a.b.date) + ". Lo que ganó cada una, dividido entre lo que tuviste en ella de media: un euro que entró en julio cuenta la mitad que uno que estaba desde enero." + (cob ? " Incluye " + eur(cob) + " de dividendos e intereses." : "") + " No descuenta Hacienda.</p>" + '<p class="en-finanzas" style="margin-top:12px"><b>En finanzas:</b> rentabilidad anual ponderada por dinero, con el método Dietz modificado. La TIR, en cambio, junta todos los años en una sola cifra.</p>';
-  abrirHoja("Tu dinero en " + a.anio, h, { alAccion: function (x) { if (x.indexOf("p:") === 0) hojaVerPos(x.slice(2)); } });
+  h += '<button type="button" class="btn ancho" data-h="inf" style="margin-top:14px">' + icono("estrella", 18) + "Informe de " + a.anio + " en PDF</button>";
+  abrirHoja("Tu dinero en " + a.anio, h, { alAccion: function (x) { if (x === "inf") return hojaInforme(a.anio); if (x.indexOf("p:") === 0) hojaVerPos(x.slice(2)); } });
 }
 if (typeof document !== "undefined") document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-anio]"); if (b) { e.stopPropagation(); e.preventDefault(); hojaAnioRenta(b.dataset.anio); } }, true);
 function bloqueCompras(id) {

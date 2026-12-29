@@ -346,11 +346,15 @@ function guardarPronto() { clearTimeout(_gT); _gT = setTimeout(guardar, 400); }
 
 /* ---------- Detalle de un objetivo ---------- */
 
+function fraseMas(p, extra) {
+  var r = conMasAlMes(p, extra * 100), q = "<b class=\"num\">" + eur(extra * 100) + "</b>"; if (!r) return "Con " + q + " más al mes aún quedaría a más de cien años.";
+  return (p.media > 0 ? "Con " + q + " más al mes" : "Con " + q + " al mes") + " llegas en <b>" + mesAnioL(r.fecha) + "</b>" + (r.gana == null ? "." : r.gana > 0 ? ", " + r.gana + (r.gana === 1 ? " mes antes." : " meses antes.") : ", casi igual que ahora.") + '<small class="tiny" style="display:block;margin-top:4px">' + (p.media > 0 ? "Ahora metes " + eur(p.media) + " al mes de media. " : "") + "No cuenta lo que haga el mercado.</small>";
+}
 function hojaDetalleObjetivo(id) {
   var o = porId(S.objetivos, id); if (!o) return;
   var t = textosObjetivo(o), c = colorObj(o), foto = (o.fotos || [])[0], p = t.p, tarro = o.clase === "dinero" && !o.repite;
   var cuerpo = (foto ? '<div class="portada"><img' + fotoSrcAttr(foto, "full") + ' alt="" style="object-position:' + (o.fp || "50% 50%") + '"><span class="emoji-portada">' + esc(o.emoji || "🎯") + "</span></div>" : "") +
-    '<div class="det-cab' + (tarro ? " con-tarro" : "") + '">' + (tarro ? arena("tarro", { partes: partesMeta(o), pct: p.pct / 100 }, { k: "tarro-h", principal: true, clase: "ar-tarro-h" }) : anilloObj(t.pct, c, 76)) + "<div>" + (tarro ? '<b class="num meta-pct">' + t.pct + " %</b>" : "") + '<div class="k">' + (o.clase === "vida" ? "Objetivo de vida" : "Objetivo de dinero") + (o.repite ? " · se repite" : "") + "</div>" +
+    '<div class="det-cab' + (tarro ? " con-tarro" : "") + '">' + (tarro ? conMarca(o, 104, 118, arena("tarro", { partes: partesMeta(o), pct: p.pct / 100 }, { k: "tarro-h", principal: true, clase: "ar-tarro-h" })) : anilloObj(t.pct, c, 76)) + "<div>" + (tarro ? '<b class="num meta-pct">' + t.pct + " %</b>" : "") + '<div class="k">' + (o.clase === "vida" ? "Objetivo de vida" : "Objetivo de dinero") + (o.repite ? " · se repite" : "") + "</div>" +
     '<div class="det-sub">' + esc(t.sub) + "</div>" + etiquetasObj(o) + (o.pausa ? '<span class="etiqueta neutra">En pausa</span>' : "") + (t.estado && !o.logrado ? ' <span class="etiqueta estado-' + t.estado.replace(" ", "-") + '">' + t.estado + "</span>" : "") + "</div>" + (o.clase === "dinero" && !o.repite && hudFuenteObjetivo(o) && S.cortes.length > 1 ? hudBoton("obj:" + o.id, "este objetivo en el gráfico") : "") + "</div>";
   if (o.clase === "dinero") {
     cuerpo += '<div class="panel pad"><div class="barra-l"><span class="num"><b>' + esc(t.lleva) + '</b></span><span class="num t2">' + esc(t.meta) + "</span></div>" + (o.repite ? '<span class="barra"><i style="width:' + t.pct + "%;background:" + c + '"></i></span>' : "") +
@@ -363,7 +367,9 @@ function hojaDetalleObjetivo(id) {
     });
     if (!o.logrado && !o.repite && p.falta > 0) {
       var opciones = [6, 12, 24].map(function (m) { return '<div><span class="k">' + m + ' meses</span><b class="num">' + eur(Math.ceil(p.falta / m)) + "</b><small>al mes</small></div>"; }).join("");
+      var fd = fraseDeberia(o); if (fd) cuerpo += '<div class="nota deberia">' + icono("diana", 16) + "<span>" + fd + "</span></div>";
       cuerpo += bloque("¿Cuánto me falta?", '<div class="partes tres">' + opciones + "</div>");
+      cuerpo += bloque("¿Y si aporto más?", '<div class="panel pad"><div class="chips mini envuelve mas-chips">' + [25, 50, 100, 200].map(function (n) { return '<button type="button" class="chip' + ((ui.masObj || 50) === n ? " on" : "") + '" data-h="masObj:' + n + '">+ ' + n + " " + ((MONEDAS[base()] || {}).simbolo || base()) + '</button>'; }).join("") + '</div><p id="masRes" aria-live="polite">' + fraseMas(p, ui.masObj || 50) + "</p></div>");
     }
   } else if (o.repite) {
     var hecho = o.periodos && o.periodos[p.clave];
@@ -386,6 +392,7 @@ function hojaDetalleObjetivo(id) {
   abrirHoja((o.emoji ? o.emoji + " " : "") + o.titulo, cuerpo, {
     alAccion: function (a, b, form) {
       if (a === "editar") return hojaFormObjetivo(o);
+      if (a.indexOf("masObj:") === 0) { ui.masObj = +a.slice(7); $("#masRes").innerHTML = fraseMas(p, ui.masObj); Array.prototype.forEach.call(document.querySelectorAll('#hoja [data-h^="masObj:"]'), function (x) { x.classList.toggle("on", x === b); }); return; }
       if (a === "llevo") return abrirHoja("¿Cuánto llevas?", campo("Lo que llevas ahora", importe("llevo", llevaManual(o), "640"), "Se guarda con la fecha de hoy en la bitácora") + botonera("Guardar"), {
         volver: true, foco: '[name="llevo"]',
         alAccion: function (a2) { if (a2 === "__volver") hojaDetalleObjetivo(id); },

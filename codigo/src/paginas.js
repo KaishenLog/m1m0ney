@@ -15,7 +15,7 @@ var PAG_AJ = {
   tu: { ic: "corazon", col: 8, t: "Tú", x: "Tu nombre, el fondo, el tamaño del texto, los sonidos y las animaciones." },
   estructura: { ic: "capas", col: 7, t: "Mi estructura", x: "Cómo ordenas tu dinero: familias, tipos, proveedores y fuentes." },
   dinero: { ic: "moneda", col: 4, t: "Dinero e impuestos", x: "Monedas, Hacienda, precios de mercado y el patio." },
-  copias: { ic: "copiaArriba", col: 2, t: "Copias y datos", x: "Guardar tu copia, cambiar de móvil, el recordatorio y borrar." },
+  copias: { ic: "copiaArriba", col: 2, t: "Copias y datos", x: "Tu copia, sacar datos a Excel o PDF, cambiar de móvil y borrar." },
   seguridad: { ic: "candado", col: 6, t: "Seguridad", x: "El cerrojo y ocultar las cifras." },
   acerca: { ic: "estrella", col: 5, t: "Acerca de", x: "Novedades, gestos y qué es cada ajuste." }
 };

@@ -40,8 +40,8 @@ async def main():
         acc = []
         for k in ["tu", "estructura", "dinero", "copias", "seguridad", "acerca"]:
             await J("document.querySelector('[data-a=\"aj:%s\"]').click()" % k); await paso(100); acc += await J("[...document.querySelectorAll('#vista .ajuste')].map(x=>x.dataset.a)"); await paso(); await pg.click(".volver-inicio"); await paso(100)
-        esp = "nombre fondo texto sonidoEntrada vibracion movimiento girarSolo lista:familias lista:tipos lista:proveedores lista:fuentes plantillas monedas perfiles parametros puente patioAjustes copia mudanza recibir recordatorio vaciar borrarTodo cerrojo incogAhora novedades chuleta medirFluidez queEsAjustes".split()
-        ok("14 · están los 29 ajustes, ninguno perdido ni repetido", sorted(acc) == sorted(esp), set(esp) ^ set(acc))
+        esp = "nombre fondo texto sonidoEntrada vibracion movimiento girarSolo lista:familias lista:tipos lista:proveedores lista:fuentes plantillas monedas perfiles parametros puente patioAjustes copia mudanza recibir versiones excel informe recordatorio vaciar borrarTodo cerrojo incogAhora novedades chuleta medirFluidez queEsAjustes".split()
+        ok("14 · están los 32 ajustes, ninguno perdido ni repetido", sorted(acc) == sorted(esp), set(esp) ^ set(acc))
         await J("ACC_EXTRA.aj('tu')"); await paso(); m0 = await J("S.settings.sonidoEntrada!==false"); await pg.click('[data-a="sonidoEntrada"]'); await paso(); r = await J("[ui.aj,S.settings.sonidoEntrada!==false]"); ok("15 · cambiar un interruptor no te saca de la página", r == ["tu", not m0], r); await pg.click('[data-a="sonidoEntrada"]'); await paso()
         await desliza(120, 340); ok("16 · deslizar vuelve a Ajustes", await J("[ui.tab,ui.aj].join()") == "ajustes,"); await desliza(120, 340); ok("17 · y otra vez, a Inicio", await J("ui.tab") == "inicio")
         await J("irA('ajustes');ACC_EXTRA.aj('copias');anotarDonde()"); await pg.reload(); await pg.wait_for_timeout(600); await pg.clock.run_for(2500); await pg.wait_for_timeout(300); ok("18 · al reabrir, sigues en la misma página", await J("[ui.tab,ui.aj].join()") == "ajustes,copias")

@@ -104,6 +104,8 @@ function labRendimiento(uc) {
   var html = bloqueEvolucion(140, "rangoAnalisis");
   if (cortesOrdenados(S).length > 1) html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-hudcmp="mejor">' + insignia("grafica", "rombo", 1, 40) + '<span class="txt"><strong>¿Qué ha rendido mejor?</strong><small>Compara tus inversiones sin contar lo que metiste</small></span>' + icono("adelante", 18, "chev") + "</button></div>";
   html += bloqueAnios();
+  var cc = costeComisiones(S, null, 10);
+  html += '<div class="panel lista" style="margin-top:14px"><button type="button" class="fila" data-a="costeCom">' + insignia("moneda", "circulo", 4, 40) + '<span class="txt"><strong>Lo que cuestan tus comisiones</strong><small>' + (cc.coste ? "En diez años te restarían ≈ " + eur(cc.coste) : "Pon las de tu bróker y verás cuánto te restan en diez años") + "</small></span>" + icono("adelante", 18, "chev") + "</button></div>";
   html += analisisExtra(uc, { sinPlan: true });
   var porTipo = agrupar(S, uc, "tipo");
   html += bloque("Por tipo", '<div class="panel"><table class="tabla"><tr><th>Tipo</th><th class="num">Peso</th><th class="num">Beneficio</th><th class="num">Rent.</th></tr>' +
@@ -112,6 +114,16 @@ function labRendimiento(uc) {
   if (ra.length) html += bloque("Tu año en M1M0NEY", '<div class="chips">' + ra.map(function (y) { return '<button class="chip" data-a="tuAnio:' + y + '">' + icono("estrella", 14) + " " + y + "</button>"; }).join("") + "</div>");
   return html;
 }
+/* 2.28 · Cuánto restarían tus comisiones, por inversión */
+ACC_EXTRA.costeCom = function (n) {
+  n = +n || 10; var r = costeComisiones(S, null, n), sin = S.posiciones.filter(function (p) { return p.active && !p.candidata && !p.practica && !esParado(S, p) && !p.com; });
+  abrirHoja("Lo que cuestan tus comisiones", '<div class="chips mini envuelve" style="margin-bottom:12px">' + [5, 10, 20, 30].map(function (x) { return '<button type="button" class="chip' + (x === n ? " on" : "") + '" data-h="n:' + x + '">' + x + " años</button>"; }).join("") + "</div>" +
+    (r.coste ? '<div class="cas-cab"><div><span class="k">Te restarían</span><b class="num">≈ ' + eur(r.coste) + '</b></div><div><span class="k">De lo que tendrías</span><b class="num">' + pct(r.sin ? r.coste / r.sin * 100 : 0) + '</b></div></div><p class="tiny">Pagarías ' + eur(r.pagado) + (r.coste > r.pagado ? "; los otros " + eur(r.coste - r.pagado) + " son lo que ese dinero dejaría de crecer" : "") + '.</p><div class="panel lista">' + r.filas.map(function (x) { return '<button type="button" class="fila" data-h="p:' + x.pos.id + '">' + identidadPos(x.pos) + '<span class="txt"><strong>' + esc(x.pos.name) + "</strong><small>" + eur(x.con) + " en vez de " + eur(x.sin) + '</small></span><span class="der num">' + eur(x.coste) + "</span></button>"; }).join("") + "</div>" : '<div class="nota">Con lo que hay apuntado, tus comisiones no restan nada.</div>') +
+    (sin.length ? bloque("Sin comisiones apuntadas", '<div class="panel lista">' + sin.map(function (p) { return '<button type="button" class="fila" data-h="c:' + p.id + '">' + identidadPos(p) + '<span class="txt"><strong>' + esc(p.name) + "</strong><small>Poner las suyas</small></span>" + icono("adelante", 16, "chev") + "</button>"; }).join("") + "</div>") : "") +
+    '<p class="tiny">Supone un ' + numTexto(r.rent) + " % al año antes de comisiones, que sigues metiendo lo mismo que en los últimos doce meses y que lo vendes al final. Cuenta las de comprar y vender, los cobros periódicos y el coste del fondo.</p>", {
+    alAccion: function (a) { if (a.indexOf("n:") === 0) return ACC_EXTRA.costeCom(a.slice(2)); if (a.indexOf("p:") === 0) return hojaVerPos(a.slice(2)); if (a.indexOf("c:") === 0) return hojaComisiones(porId(S.posiciones, a.slice(2))); }
+  });
+};
 function labHacienda(uc) {
   var lat = impuestoLatente(S, uc), perfil = perfilActivo(S);
   var html = bloque("Impuesto si vendieras hoy", '<div class="panel"><table class="tabla"><tr><th>Regla</th><th class="num">Ganancia</th><th class="num">Impuesto</th></tr>' +

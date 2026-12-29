@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.27.0";
+var APP_VERSION = "2.28.0";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -39,12 +39,26 @@ function fechaLocal(iso) { return iso ? hoyISO(new Date(iso)) : null; }
 function diasEntre(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+/* 2.28 · «200+150» o «1.200−50»: sumas y restas en cualquier campo de importe. Un signo delante no es una suma. */
+function esSuma(s) { s = String(s == null ? "" : s).replace(/[\s€$£¥]/g, ""); return /^[+\-−]?[\d.,]+([+\-−][\d.,]*)+$/.test(s) && !/[+\-−]{2}/.test(s); }
+function partesSuma(s) { return (String(s).replace(/[\s€$£¥]/g, "").replace(/−/g, "-").match(/[+-]?[\d.,]+/g) || []).map(function (x) { return x.replace(/^\+/, ""); }); }
+/* Una tecla sobre lo ya tecleado. Devuelve el texto nuevo, o el mismo si no cabe. */
+function teclaEn(v, k, maxDec, maxCifras, sinSuma) {
+  v = v || ""; if (k === "⌫") return v.slice(0, -1);
+  var i = Math.max(v.lastIndexOf("+"), v.lastIndexOf("−")), antes = v.slice(0, i + 1), ult = v.slice(i + 1);
+  if (k === "+" || k === "−") { if (sinSuma || !v || v.length > 40) return v; return ult ? v.replace(/,$/, "") + k : antes.slice(0, -1) + k; }
+  if (k === ",") return ult.indexOf(",") < 0 ? antes + (ult || "0") + "," : v;
+  var dec = ult.split(",")[1]; if ((dec && dec.length >= maxDec) || ult.replace(",", "").length >= maxCifras) return v;
+  return antes + (ult === "0" ? "" : ult) + k;
+}
+function centBuf(v) { return Math.max(0, aCent(v || "0")); }
 /* Lo que de verdad se teclea en un móvil español: 1.808,50 · 1808,5 · 1808.50 · -12 */
 function parseNum(v) {
   if (v == null) return 0;
   if (typeof v === "number") return isFinite(v) ? v : 0;
   var s = String(v).trim().replace(/[\s€$£¥]|A\$|C\$|CHF/g, "");
   if (!s) return 0;
+  if (esSuma(s)) return partesSuma(s).reduce(function (a, x) { return a + parseNum(x); }, 0);
   /* Pegado en formato inglés («1,234.56»: coma antes del último punto): la coma es de miles. */
   if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^-?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replace(/,/g, ""); /* «1,000,000»: dos o más grupos de miles */
   else if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
@@ -58,7 +72,7 @@ function parseNum(v) {
    Un teclado con punto decimal (región Australia, por ejemplo) escribe «0.085» o «2.500». */
 function parseUnidades(v) {
   if (v == null || typeof v === "number") return parseNum(v);
-  var s = String(v).trim().replace(/\s/g, "");
+  var s = String(v).trim().replace(/\s/g, ""); if (esSuma(s)) return partesSuma(s).reduce(function (a, x) { return a + (x[0] === "-" ? -parseUnidades(x.slice(1)) : parseUnidades(x)); }, 0);
   if (s.indexOf(",") < 0 && (s.match(/\./g) || []).length === 1) { var n = parseFloat(s); return isFinite(n) ? n : 0; }
   return parseNum(s);
 }
@@ -2281,15 +2295,9 @@ function caminoSerie(S) {
   if (e && l.length) { if (e.date === l[l.length - 1].date) l[l.length - 1] = e; else if (e.date > l[l.length - 1].date) l.push(e); }
   return l.map(function (c) { var t = totales(S, c); return { d: c.date, val: t.val, puesto: t.inv, neto: t.val - impuestoLatente(S, c).total - comisionSalida(S, c) }; });
 }
-/* El tramo en que el mercado más quitó (diferencia de «del mercado» entre dos puntos seguidos). */
-function peorTramo(serie) {
-  var peor = null;
-  for (var i = 1; i < serie.length; i++) { var d = (serie[i].val - serie[i].puesto) - (serie[i - 1].val - serie[i - 1].puesto); if (d < 0 && (!peor || d < peor.cent)) peor = { i: i, cent: d }; }
-  return peor;
-}
 
 if (typeof module !== "undefined") {
-  Object.assign(module.exports, { datosSale: datosSale, metaPrincipal: metaPrincipal, llegadaA: llegadaA, caminoSerie: caminoSerie, peorTramo: peorTramo });
+  Object.assign(module.exports, { datosSale: datosSale, metaPrincipal: metaPrincipal, llegadaA: llegadaA, caminoSerie: caminoSerie });
 }
 
 /* ---------- 2.18 · Entender las cifras: solo lee ---------- */
@@ -2419,4 +2427,65 @@ function inicioComun(series) {
 }
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { cruzarSerie: cruzarSerie, tendenciasDe: tendenciasDe, indiceEn: indiceEn, medirTendencia: medirTendencia, inicioComun: inicioComun });
+}
+
+/* ---------- 2.28 · Cuentas nuevas: solo leen ---------- */
+/* La mayor caída del índice (sin contar lo que metes): cuándo empezó, dónde tocó fondo y cuándo se recuperó. */
+function mayorCaida(puntos) {
+  var l = (puntos || []).filter(function (p) { return p && p.indice != null; }), max = null, r = null;
+  l.forEach(function (p, k) { if (!max || p.indice > max.indice) max = p; var d = p.indice / max.indice - 1; if (d < -1e-9 && (!r || d < r.d)) r = { d: d, pico: max.fecha, valle: p.fecha, alto: max.indice, k: k }; });
+  if (!r) return null;
+  var v = l.slice(r.k + 1).filter(function (p) { return p.indice >= r.alto; })[0], ult = l[l.length - 1];
+  return { pct: r.d * 100, pico: r.pico, valle: r.valle, vuelve: v ? v.fecha : null, meses: Math.max(1, Math.round(mesesEntre(r.valle, v ? v.fecha : ult.fecha))), falta: v ? 0 : (r.alto / ult.indice - 1) * 100 };
+}
+/* Lo que tus comisiones te restarían en unos años, con la rentabilidad media de Ajustes y lo que metes ahora.
+   Dos cuentas iguales, una con comisiones y otra sin ellas: la diferencia es lo que pagas más lo que ese dinero dejaría de crecer. */
+function costeComisiones(S, posId, anios) {
+  var e = estadoAlDia(S), hoy = hoyISO(), hace = masDias(hoy, -365), R = (S.settings.rentab || {}).media, rent = R == null ? 5 : R; anios = anios || 10;
+  var out = { anios: anios, rent: rent, sin: 0, con: 0, coste: 0, pagado: 0, filas: [] }; if (!e) return out;
+  S.posiciones.forEach(function (p) {
+    if (posId ? p.id !== posId : esPractica(S, p)) return; if (!p.active || p.candidata || !p.com || esParado(S, p)) return;
+    var c = p.com, v0 = e.v[p.id] ? e.v[p.id].val : 0, cp = S.movimientos.filter(function (m) { return m.posId === p.id && (m.kind === "buy" || m.kind === "in" || m.kind === "move") && m.date > hace && m.date <= hoy; });
+    var alAnio = cp.reduce(function (a, m) { return a + m.amount; }, 0), n = cp.length, r = Math.pow(1 + rent / 100, 1 / 12) - 1, porMes = alAnio / 12, comMes = n ? (calcComision(c.compra, alAnio / n) || 0) * n / 12 : 0;
+    if (!v0 && !alAnio) return;
+    var a = v0, b = v0, pag = 0;
+    for (var k = 1; k <= anios * 12; k++) {
+      a = a * (1 + r) + porMes; var ter = b * (c.ter || 0) / 1200; b = b * (1 + r) - ter + porMes - comMes; pag += ter + comMes;
+      if (c.cargo && c.cargo.cada && k % c.cargo.cada === 0) { var g = Math.max(c.cargo.min || 0, (c.cargo.fijo || 0) + b * (c.cargo.pct || 0) / 100 * c.cargo.cada / 12); b -= g; pag += g; }
+    }
+    var sale = calcComision(c.venta, Math.max(0, b)) || 0; b = Math.max(0, b - sale); pag += sale;
+    var x = { pos: p, sin: Math.round(a), con: Math.round(b), coste: Math.round(a) - Math.round(b), pagado: Math.round(pag) }; if (x.coste < 1) return;
+    out.sin += x.sin; out.con += x.con; out.coste += x.coste; out.pagado += x.pagado; out.filas.push(x);
+  });
+  out.filas.sort(function (x, y) { return y.coste - x.coste; }); return out;
+}
+/* Hace un año, con lo que tenías, lo que metías y tu rentabilidad media, ¿qué habrías esperado hoy? Y lo que hay.
+   La diferencia se parte en dos que suman: lo que metiste de más o de menos y lo que hizo el mercado de más o de menos. */
+function esperadoContraReal(S) {
+  var uc = estadoAlDia(S), cs = cortesOrdenados(S); if (!uc || cs.length < 2) return null;
+  var meta = masDias(uc.date, -365), a = cs.filter(function (c) { return c.date <= uc.date && Math.abs(diasEntre(c.date, meta)) <= 62; }).sort(function (x, y) { return Math.abs(diasEntre(x.date, meta)) - Math.abs(diasEntre(y.date, meta)); })[0]; if (!a) return null;
+  var meses = Math.max(1, Math.round(mesesEntre(a.date, uc.date))), antes = cs.filter(function (c) { return c.date <= masDias(a.date, -80) && c.date >= masDias(a.date, -400); })[0], R = (S.settings.rentab || {}).media, rent = R == null ? 5 : R;
+  var ch = cambioEntre(S, a, uc), ritmo = antes ? Math.round(cambioEntre(S, antes, a).tuyo / Math.max(1, mesesEntre(antes.date, a.date))) : Math.round(ch.tuyo / meses);
+  var inv = 0; filasCorte(S, a).forEach(function (r) { if (!esParado(S, r.pos)) inv += r.val; });
+  var q = Math.pow(1 + rent / 100, 1 / 12) - 1, v = inv; for (var k = 0; k < meses; k++) v = v * (1 + q) + Math.max(0, ritmo);
+  var crece = Math.round(v - inv - Math.max(0, ritmo) * meses), v0 = totales(S, a).val, tuyo = ritmo * meses, esperado = v0 + tuyo + crece, real = totales(S, uc).val;
+  return { desde: a.date, meses: meses, rent: rent, ritmo: ritmo, conRitmo: !!antes, antes: v0, esperado: esperado, real: real, dif: real - esperado, difTuyo: ch.tuyo - tuyo, difMercado: ch.mercado - crece };
+}
+/* Dónde deberías ir hoy para llegar a tu fecha a paso constante, desde que creaste el objetivo. */
+function deberiaIr(S, o, hoy) {
+  hoy = hoy || hoyISO(); var lim = fechaLimite(o); if (o.clase !== "dinero" || o.repite || o.logrado || o.pausa || !(o.meta > 0) || !lim || !o.creado) return null;
+  var ini = o.creado.slice(0, 10), total = diasEntre(ini, lim), van = diasEntre(ini, hoy); if (total < 14 || van < 7 || hoy > lim) return null;
+  var uso = usoObjetivo(o), v0 = 0;
+  if (uso === "manual") { var m = ((o.fuente || {}).manual || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; })[0]; v0 = m && m.fecha <= ini ? m.importe || 0 : 0; }
+  else if ((o.fuente || {}).tipo !== "apartados") { var c = cortesOrdenados(S).filter(function (x) { return x.date <= ini; }).pop(); if (c) filasCorte(S, c, true).forEach(function (r) { if (enFuente(S, o, r.pos)) v0 += o.cuenta === "aportado" ? r.inv : r.val; }); }
+  if (v0 >= o.meta) return null; var val = Math.round(v0 + (o.meta - v0) * van / total), act = progresoObjetivo(S, o).actual;
+  return { val: val, pct: val / o.meta * 100, dif: act - val, desde: ini, v0: v0 };
+}
+/* «¿Y si aporto X más al mes?»: cuándo llegas y cuántos meses ganas. Sin contar lo que haga el mercado. */
+function conMasAlMes(p, extra, hoy) {
+  var ya = llegadaA(p.falta, p.media || 0, hoy), con = llegadaA(p.falta, (p.media || 0) + extra, hoy); if (!con) return null;
+  return { fecha: con.fecha, meses: con.meses, gana: ya ? ya.meses - con.meses : null };
+}
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { esSuma: esSuma, teclaEn: teclaEn, parseNum: parseNum, parseUnidades: parseUnidades, centBuf: centBuf, mayorCaida: mayorCaida, costeComisiones: costeComisiones, esperadoContraReal: esperadoContraReal, deberiaIr: deberiaIr, conMasAlMes: conMasAlMes });
 }
