@@ -1002,7 +1002,7 @@ function hojaDesglose(clave, extra) {
     final = otrasMonedasHTML(t.val);
     var nAuto = uc.auto ? Object.keys(uc.auto).length : 0;
     pie = uc.provisional ? "Tu foto del " + fecha(uc.base.date) + (uc.pendientes ? " más " + (uc.pendientes === 1 ? "el movimiento que has apuntado" : "los " + uc.pendientes + " movimientos que has apuntado") + " después: el dinero que movió ya está donde lo pusiste." : ".") +
-      (nAuto ? " " + (nAuto === 1 ? "Una posición la lleva" : nAuto + " posiciones las lleva") + " Yahoo: valen hoy sus participaciones × su último precio." : " Lo que haga el mercado lo verás en la próxima foto.") :
+      (nAuto ? " " + (nAuto === 1 ? "Una posición la lleva" : nAuto + " posiciones las lleva") + " " + fuentesPrecio(automaticas(S)).replace(" y ", " o ") + ": valen hoy sus participaciones × su último precio." : " Lo que haga el mercado lo verás en la próxima foto.") :
       "La suma de lo que vale cada cosa en tu foto del " + fecha(uc.date) + ", en euros al cambio guardado en esa foto (el pasado no se mueve con la divisa de hoy).";
   } else if (clave === "aportado") {
     titulo = "Aportado";

@@ -245,8 +245,8 @@ function flujoCorte(soloIds) {
   function textoBufMercado(x) { return centTexto(x.precio).replace(/\./g, ""); }
   function lineaMercado(r) {
     if (!r.pos.mercado || F.fase !== "valor") return "";
-    var aviso = r.pos.cuenta === "mano" ? '<div class="fm-mercado">' + icono("editar", 14) + "<span>A mano: vale lo que teclees. Yahoo solo te propone el precio</span></div>" :
-      cuentaYahoo(S, r.pos) && F.mercadoEstado !== "cargando" && !mercadoUsable(r) ? '<div class="fm-mercado aviso">' + icono("rayo", 14) + "<span>La lleva Yahoo, pero hoy " + (porUnidad(r) ? "no hay precio" : "faltan tus participaciones") + ": tecléalo tú esta vez</span></div>" : "";
+    var aviso = r.pos.cuenta === "mano" ? '<div class="fm-mercado">' + icono("editar", 14) + "<span>A mano: vale lo que teclees. " + fuentePrecio(r.pos) + " solo te propone el precio</span></div>" :
+      cuentaYahoo(S, r.pos) && F.mercadoEstado !== "cargando" && !mercadoUsable(r) ? '<div class="fm-mercado aviso">' + icono("rayo", 14) + "<span>La lleva " + fuentePrecio(r.pos) + ", pero hoy " + (porUnidad(r) ? "no hay precio" : "faltan tus participaciones") + ": tecléalo tú esta vez</span></div>" : "";
     return aviso + lineaMercadoPrecio(r);
   }
   function lineaMercadoPrecio(r) {
@@ -257,7 +257,7 @@ function flujoCorte(soloIds) {
     if (!porUnidad(r)) return '<div class="fm-mercado">' + icono("rayo", 14) + "<span>Mercado: " + esc(dinero(x.precio, x.m || mon, 2)) + " por participación" + esc(x.f ? " (" + fechaCorta(x.f) + ")" : "") + ". Pon tus participaciones para usarlo</span></div>";
     var usado = F.buf === textoBufMercado(x);
     var viejo = x.viejo > 10 ? " · de hace " + x.viejo + " días" : "";
-    return usado ? '<div class="fm-mercado ok" role="status">' + icono("rayo", 14) + "<span>Precio de mercado del " + esc(fechaCorta(x.f || F.fecha)) + " · Yahoo. Guárdalo o teclea otro</span></div>" :
+    return usado ? '<div class="fm-mercado ok" role="status">' + icono("rayo", 14) + "<span>Precio de mercado del " + esc(fechaCorta(x.f || F.fecha)) + " · " + fuentePrecio(r.pos) + ". Guárdalo o teclea otro</span></div>" :
       '<button type="button" class="chip fm-mercado-chip" data-f="chip:mercado">' + icono("rayo", 14) + 'Mercado <span class="num">' + esc(dinero(x.precio, mon, 2)) + "</span>" + esc(x.f ? " · " + fechaCorta(x.f) : "") + esc(viejo) + "</button>";
   }
   var filaActual = function () { var s = paso(); return s && s.t === "pos" ? s.r : null; };
@@ -499,11 +499,11 @@ function flujoCorte(soloIds) {
       }
     });
     var ef = efecto(x.corte);
-    var autos = F.autos.length ? '<div class="k fm-rev-t">Automáticas · Yahoo · ' + F.autos.length + '</div><div class="fm-revs fm-autos">' + F.autos.map(function (z) {
+    var autos = F.autos.length ? '<div class="k fm-rev-t">Automáticas · ' + fuentesPrecio(F.autos.map(function (z) { return z.r.pos; })) + " · " + F.autos.length + '</div><div class="fm-revs fm-autos">' + F.autos.map(function (z) {
       var mon = monDe(z.r);
       return '<div class="fm-rev"><div><b>' + esc(z.r.pos.name) + ' · <span class="num">' + dinero(z.a.nat, mon, 2) + "</span></b><small>" + esc(numTexto(z.a.units) + " × " + precioTxt(z.a.unitPrice, mon) + (z.a.f ? " · precio del " + fechaCorta(z.a.f) : "")) + "</small></div>" +
         '<button type="button" class="btn" data-f="mano:' + z.r.pos.id + '">A mano</button></div>';
-    }).join("") + '</div><p class="tiny fm-nota">Se ajustan solas con el precio de Yahoo. «A mano» te deja teclear esta vez.</p>' : "";
+    }).join("") + '</div><p class="tiny fm-nota">Se ajustan solas con su último precio. «A mano» te deja teclear esta vez.</p>' : "";
     return cab() + '<div class="fm-cuerpo arriba"><div class="paso cierre fm-cierre">' +
       '<div class="k">' + (soloIds ? "Actualizar valor" : "Foto de " + mesDeFoto(F.fecha)) + " · " + esc(fm) + "</div>" +
       '<div class="cifra-grande" id="cifraCierre">' + cifraPartida(x.tN.val) + "</div>" +

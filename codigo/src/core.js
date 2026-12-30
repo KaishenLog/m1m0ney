@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.28.0";
+var APP_VERSION = "2.28.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -397,6 +397,13 @@ function guardarPreciosVivos(m) {
   Object.keys(m || {}).forEach(function (id) { var x = m[id]; if (!x || x.error || !(Number(x.p) > 0) || !x.s) return; PRECIOS_VIVOS[x.s] = { p: Number(x.p), m: x.m || null, f: x.f || null, at: ahora }; });
   try { localStorage.setItem(KEY_PRECIOS, JSON.stringify(PRECIOS_VIVOS)); } catch (e) {}
 }
+/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de QueFondos; lo demás, de Yahoo */
+function esPlanDGS(s) { return /^N\d{4}$/i.test(String(s || "")); }
+function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "QueFondos" : "Yahoo"; }
+function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.QueFondos ? "Yahoo y QueFondos" : f.QueFondos ? "QueFondos" : "Yahoo"; }
+function automaticas(S) { return S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); }); }
+/* «DGS N-5138» → N5138; un ISIN o un ticker se quedan como están */
+function codigoMercado(q) { q = String(q || "").trim().toUpperCase(); var m = q.match(/^(?:DGS|DGSFP)?[\s:.\-]*N[\s.\-º°]*(\d{4})$/); return m ? "N" + m[1] : q; }
 function cuentaYahoo(S, p) { return !!(p && p.mercado && p.mercado.s && p.cuenta !== "mano" && !esParado(S, p)); }
 function precioVivo(p) { var x = p && p.mercado && PRECIOS_VIVOS[p.mercado.s]; return x && Number(x.p) > 0 ? x : null; }
 /* Céntimos por participación con cuatro decimales de céntimo: 1,59355 € → 159,355. */
@@ -514,12 +521,13 @@ function cuentaInfo(S, p, hoyE) {
   var ult = ultimaActualizacion(S, p.id);
   var mano = { yahoo: false, texto: "A mano" + (ult ? " · foto del " + fechaCorta(ult) : "") + ". Solo cambia cuando la actualizas tú", corto: "A mano" + (ult ? " · " + fechaCorta(ult) : "") };
   if (!cuentaYahoo(S, p)) return mano;
+  var fu = fuentePrecio(p);
   var a = autoDe(S, p, ultimoCorte(S), hoyISO());
   if (!a || a.falta) {
-    var por = !a ? "" : a.falta === "apagado" ? "los precios de mercado están apagados (Ajustes)" : a.falta === "otra moneda" ? "Yahoo la da en " + a.m + " y la posición está en " + (p.currency || S.settings.base) : a.falta === "sin participaciones" ? "faltan tus participaciones" : "todavía no hay precio de hoy";
-    return { yahoo: true, falta: a ? a.falta : "sin precio", texto: "Automático · Yahoo, pero " + por + ". Mientras, vale lo de tu última foto", corto: "Yahoo · " + (a && a.falta === "sin participaciones" ? "sin participaciones" : a && a.falta === "otra moneda" ? "otra moneda" : a && a.falta === "apagado" ? "apagado" : "sin precio") };
+    var por = !a ? "" : a.falta === "apagado" ? "los precios de mercado están apagados (Ajustes)" : a.falta === "otra moneda" ? fu + " la da en " + a.m + " y la posición está en " + (p.currency || S.settings.base) : a.falta === "sin participaciones" ? "faltan tus participaciones" : "todavía no hay precio de hoy";
+    return { yahoo: true, falta: a ? a.falta : "sin precio", texto: "Automático · " + fu + ", pero " + por + ". Mientras, vale lo de tu última foto", corto: fu + " · " + (a && a.falta === "sin participaciones" ? "sin participaciones" : a && a.falta === "otra moneda" ? "otra moneda" : a && a.falta === "apagado" ? "apagado" : "sin precio") };
   }
-  return { yahoo: true, texto: "Automático · Yahoo" + (a.f ? ", precio del " + fechaCorta(a.f) : "") + ". Se ajusta solo cada vez que abres la app", corto: "Yahoo" + (a.f ? " · " + fechaCorta(a.f) : ""), f: a.f };
+  return { yahoo: true, texto: "Automático · " + fu + (a.f ? ", precio del " + fechaCorta(a.f) : "") + ". Se ajusta solo cada vez que abres la app", corto: fu + (a.f ? " · " + fechaCorta(a.f) : ""), f: a.f };
 }
 /* Precio medio de compra de hoy (céntimos con decimales, en la moneda de la posición) o null. */
 function precioMedio(S, p, hoyE) {
@@ -1139,8 +1147,8 @@ function loProximo(S) {
     if (d > S.settings.avisoDias || !hayEste) {
       /* 2.12 · El tiempo cuenta solo las que hay que teclear; si no hay ninguna, se guarda directamente. */
       var pf = planFoto(S), nM = pf.mano.length, nA = pf.autos.length, mins = Math.max(1, Math.round(nM * 20 / 60));
-      if (!nM && nA) l.push({ id: "corte", prio: 10, texto: "Tu foto de " + mesDeFoto(hoyISO()) + " está lista", sub: "La lleva Yahoo: " + nA + (nA === 1 ? " posición" : " posiciones") + ", sin teclear nada", boton: "Guardar la foto", accion: "corte" });
-      else l.push({ id: "corte", prio: 10, texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nM ? nM + " a mano · " + mins + (mins === 1 ? " minuto" : " minutos") + (nA ? " · " + nA + " con Yahoo" : "") : "", boton: "Hacer la foto", accion: "corte" });
+      if (!nM && nA) l.push({ id: "corte", prio: 10, texto: "Tu foto de " + mesDeFoto(hoyISO()) + " está lista", sub: "La lleva " + fuentesPrecio(automaticas(S)) + ": " + nA + (nA === 1 ? " posición" : " posiciones") + ", sin teclear nada", boton: "Guardar la foto", accion: "corte" });
+      else l.push({ id: "corte", prio: 10, texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nM ? nM + " a mano · " + mins + (mins === 1 ? " minuto" : " minutos") + (nA ? " · " + nA + " con " + fuentesPrecio(automaticas(S)) : "") : "", boton: "Hacer la foto", accion: "corte" });
     }
   }
   aportacionesPendientes(S).forEach(function (x) {
@@ -1159,9 +1167,9 @@ function loProximo(S) {
   if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", prio: 40, texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", boton: "Guardar la copia", accion: "copia" });
   var pq = preciosQueFaltan(S);
   if (pq.length) {
-    var motivo = { "sin precio": "Yahoo no ha traído su precio", "otra moneda": "Yahoo da el precio en otra moneda", "sin participaciones": "le faltan las participaciones" };
+    var motivo = { "sin precio": fuentePrecio(pq[0].pos) + " no ha traído su precio", "otra moneda": fuentePrecio(pq[0].pos) + " da el precio en otra moneda", "sin participaciones": "le faltan las participaciones" };
     l.push(pq.length === 1 ? { id: "precios", prio: 60, texto: "Precio de " + pq[0].pos.name + " sin llegar", sub: motivo[pq[0].a.falta] || "Revísala", accion: "verPos:" + pq[0].pos.id }
-      : { id: "precios", prio: 60, texto: pq.length + " precios de Yahoo sin llegar", sub: pq.map(function (x) { return x.pos.name; }).join(", ").slice(0, 70), accion: "tab:patrimonio" });
+      : { id: "precios", prio: 60, texto: pq.length + " precios sin llegar", sub: pq.map(function (x) { return x.pos.name; }).join(", ").slice(0, 70), accion: "tab:patrimonio" });
   }
   S.settings.monedas.forEach(function (m) {
     if (m === S.settings.base) return;
@@ -2487,5 +2495,5 @@ function conMasAlMes(p, extra, hoy) {
   return { fecha: con.fecha, meses: con.meses, gana: ya ? ya.meses - con.meses : null };
 }
 if (typeof module !== "undefined") {
-  Object.assign(module.exports, { esSuma: esSuma, teclaEn: teclaEn, parseNum: parseNum, parseUnidades: parseUnidades, centBuf: centBuf, mayorCaida: mayorCaida, costeComisiones: costeComisiones, esperadoContraReal: esperadoContraReal, deberiaIr: deberiaIr, conMasAlMes: conMasAlMes });
+  Object.assign(module.exports, { esSuma: esSuma, teclaEn: teclaEn, parseNum: parseNum, parseUnidades: parseUnidades, centBuf: centBuf, mayorCaida: mayorCaida, costeComisiones: costeComisiones, esperadoContraReal: esperadoContraReal, deberiaIr: deberiaIr, conMasAlMes: conMasAlMes, codigoMercado: codigoMercado, fuentePrecio: fuentePrecio });
 }

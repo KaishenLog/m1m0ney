@@ -18,7 +18,7 @@ function filaCopiloto() {
 /* ---------- De dónde sale ---------- */
 function filasSale(d) {
   var lista = function (l, f) { return l.slice(0, 4).map(f).join(" · ") + (l.length > 4 ? " · y " + (l.length - 4) + " más" : ""); };
-  var filas = [{ id: "vale", nombre: "Vale hoy", cent: d.val, de: 0, a: d.val, clase: "sl-vale", porque: "La suma de tus " + d.n + (d.n === 1 ? " posición" : " posiciones") + " a día " + fechaCorta(d.date) + ": las que lleva Yahoo con su último precio, el resto con tu última cifra." }];
+  var filas = [{ id: "vale", nombre: "Vale hoy", cent: d.val, de: 0, a: d.val, clase: "sl-vale", porque: "La suma de tus " + d.n + (d.n === 1 ? " posición" : " posiciones") + " a día " + fechaCorta(d.date) + ": las automáticas con su último precio, el resto con tu última cifra." }];
   var acum = d.val;
   var quita = function (id, nombre, cent, clase, porque) { filas.push({ id: id, nombre: nombre, cent: -cent, de: acum - cent, a: acum, clase: clase, porque: porque }); acum -= cent; };
   if (d.comision) quita("com", "Comisiones de venta", d.comision, "sl-com", "Las que has puesto en cada ficha: " + lista(d.coms, function (x) { return x.nombre + " " + eur(x.cent, 2); }) + ".");
@@ -275,7 +275,7 @@ function preparadaHTML(autos, quedan) {
   var t = "Ya tienes " + autos.length + (autos.length === 1 ? " hecha" : " hechas") + (quedan ? " · te " + (quedan === 1 ? "queda 1" : "quedan " + quedan) : "");
   return '<details class="fm-hechas"><summary><span class="fm-hechas-ok" aria-hidden="true">✓</span><span>' + t + '</span></summary><div class="fm-hechas-lista">' +
     autos.map(function (x) { return '<div><span>' + esc(x.r.pos.name) + '</span><span class="num">' + dinero(x.a.nat, x.r.pos.currency || base(), 2) + "</span></div>"; }).join("") +
-    '<p class="tiny">Participaciones × último precio de Yahoo.</p></div></details>';
+    '<p class="tiny">Participaciones × su último precio.</p></div></details>';
 }
 
 /* Acciones: se suman a ACC en flujos.js junto con ACC_EXTRA. */

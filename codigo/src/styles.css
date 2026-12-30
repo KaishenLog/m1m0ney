@@ -2199,3 +2199,4 @@ button.ini-cambio { min-height: 44px; padding: 6px 0; margin: 0; max-width: none
   #flujo.ap:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 20px; } #flujo.ap > .fm-cab { grid-column: 1 / -1; } #flujo.ap > .fm-cuerpo { grid-column: 1; min-height: 0; } #flujo.ap > .fm-pie { grid-column: 2; align-self: end; max-height: 100%; overflow-y: auto; }
   #flujo .teclado { gap: 6px; margin-top: 0; } #flujo .teclado button { height: 44px; } #flujo .teclado .t-op { height: auto; }
 }
+.limpia-lista { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; } .limpia-lista .fila .ex-caja { margin-right: 2px; }

@@ -1,6 +1,6 @@
 /* Prueba del puente con Yahoo de verdad (Node 18+): cp worker.js worker.mjs && node prueba.mjs
    Llama a responder() como lo haría Cloudflare, con el origen de la app. */
-import { responder } from "./worker.mjs";
+import { responder, precioPlan } from "./worker.mjs";
 const ORIGEN = "https://kaishenlog.github.io";
 const env = { CLAVE: "prueba" };
 let mal = 0;
@@ -30,5 +30,13 @@ r = await pide("/precios?s=" + Array(31).fill("AAPL").join(","));
 ok("9 · como mucho 30 códigos por petición", r.estado === 400, r.j);
 r = await pide("/precios?s=AAPL;DROP");
 ok("10 · rechaza códigos con caracteres raros", r.estado === 400, r.j);
+r = await pide("/buscar?q=n5138");
+ok("11 · un plan de pensiones por su código de la DGS", r.j.resultados.length === 1 && r.j.resultados[0].s === "N5138" && r.j.resultados[0].m === "EUR" && r.j.resultados[0].p > 5 && /INDEXA/i.test(r.j.resultados[0].n), r.j.resultados);
+r = await pide("/buscar?q=N9999");
+ok("12 · un código que no existe no devuelve nada", r.estado === 200 && r.j.resultados.length === 0, r.j);
+r = await pide("/precios?s=N5394,0P00000RQC.F,N9999");
+ok("13 · planes y fondos en la misma petición", r.j.precios.N5394.p > 5 && r.j.precios["0P00000RQC.F"].p > 5 && r.j.precios.N9999.error, r.j.precios);
+{ const x = await precioPlan("N5138", (u, o) => /quefondos/.test(u) ? Promise.resolve(new Response("", { status: 503 })) : fetch(u, o)), y = await precioPlan("N5138");
+  ok("14 · si QueFondos falla, lo da Finect y se parecen", x.x === "Finect" && Math.abs(x.p / y.p - 1) < .03, [x, y]); }
 console.log(mal ? mal + " mal" : "todo bien");
 process.exit(mal ? 1 : 0);

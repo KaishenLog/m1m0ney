@@ -2217,6 +2217,7 @@ button.ini-cambio { min-height: 44px; padding: 6px 0; margin: 0; max-width: none
   #flujo.ap:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 20px; } #flujo.ap > .fm-cab { grid-column: 1 / -1; } #flujo.ap > .fm-cuerpo { grid-column: 1; min-height: 0; } #flujo.ap > .fm-pie { grid-column: 2; align-self: end; max-height: 100%; overflow-y: auto; }
   #flujo .teclado { gap: 6px; margin-top: 0; } #flujo .teclado button { height: 44px; } #flujo .teclado .t-op { height: auto; }
 }
+.limpia-lista { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; } .limpia-lista .fila .ex-caja { margin-right: 2px; }
 
 </style>
 </head>
@@ -2245,7 +2246,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/avif;base64,AAAAIGZ0eXBhdmlm
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.28.0";
+var APP_VERSION = "2.28.1";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2635,6 +2636,13 @@ function guardarPreciosVivos(m) {
   Object.keys(m || {}).forEach(function (id) { var x = m[id]; if (!x || x.error || !(Number(x.p) > 0) || !x.s) return; PRECIOS_VIVOS[x.s] = { p: Number(x.p), m: x.m || null, f: x.f || null, at: ahora }; });
   try { localStorage.setItem(KEY_PRECIOS, JSON.stringify(PRECIOS_VIVOS)); } catch (e) {}
 }
+/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de QueFondos; lo demás, de Yahoo */
+function esPlanDGS(s) { return /^N\d{4}$/i.test(String(s || "")); }
+function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "QueFondos" : "Yahoo"; }
+function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.QueFondos ? "Yahoo y QueFondos" : f.QueFondos ? "QueFondos" : "Yahoo"; }
+function automaticas(S) { return S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); }); }
+/* «DGS N-5138» → N5138; un ISIN o un ticker se quedan como están */
+function codigoMercado(q) { q = String(q || "").trim().toUpperCase(); var m = q.match(/^(?:DGS|DGSFP)?[\s:.\-]*N[\s.\-º°]*(\d{4})$/); return m ? "N" + m[1] : q; }
 function cuentaYahoo(S, p) { return !!(p && p.mercado && p.mercado.s && p.cuenta !== "mano" && !esParado(S, p)); }
 function precioVivo(p) { var x = p && p.mercado && PRECIOS_VIVOS[p.mercado.s]; return x && Number(x.p) > 0 ? x : null; }
 /* Céntimos por participación con cuatro decimales de céntimo: 1,59355 € → 159,355. */
@@ -2752,12 +2760,13 @@ function cuentaInfo(S, p, hoyE) {
   var ult = ultimaActualizacion(S, p.id);
   var mano = { yahoo: false, texto: "A mano" + (ult ? " · foto del " + fechaCorta(ult) : "") + ". Solo cambia cuando la actualizas tú", corto: "A mano" + (ult ? " · " + fechaCorta(ult) : "") };
   if (!cuentaYahoo(S, p)) return mano;
+  var fu = fuentePrecio(p);
   var a = autoDe(S, p, ultimoCorte(S), hoyISO());
   if (!a || a.falta) {
-    var por = !a ? "" : a.falta === "apagado" ? "los precios de mercado están apagados (Ajustes)" : a.falta === "otra moneda" ? "Yahoo la da en " + a.m + " y la posición está en " + (p.currency || S.settings.base) : a.falta === "sin participaciones" ? "faltan tus participaciones" : "todavía no hay precio de hoy";
-    return { yahoo: true, falta: a ? a.falta : "sin precio", texto: "Automático · Yahoo, pero " + por + ". Mientras, vale lo de tu última foto", corto: "Yahoo · " + (a && a.falta === "sin participaciones" ? "sin participaciones" : a && a.falta === "otra moneda" ? "otra moneda" : a && a.falta === "apagado" ? "apagado" : "sin precio") };
+    var por = !a ? "" : a.falta === "apagado" ? "los precios de mercado están apagados (Ajustes)" : a.falta === "otra moneda" ? fu + " la da en " + a.m + " y la posición está en " + (p.currency || S.settings.base) : a.falta === "sin participaciones" ? "faltan tus participaciones" : "todavía no hay precio de hoy";
+    return { yahoo: true, falta: a ? a.falta : "sin precio", texto: "Automático · " + fu + ", pero " + por + ". Mientras, vale lo de tu última foto", corto: fu + " · " + (a && a.falta === "sin participaciones" ? "sin participaciones" : a && a.falta === "otra moneda" ? "otra moneda" : a && a.falta === "apagado" ? "apagado" : "sin precio") };
   }
-  return { yahoo: true, texto: "Automático · Yahoo" + (a.f ? ", precio del " + fechaCorta(a.f) : "") + ". Se ajusta solo cada vez que abres la app", corto: "Yahoo" + (a.f ? " · " + fechaCorta(a.f) : ""), f: a.f };
+  return { yahoo: true, texto: "Automático · " + fu + (a.f ? ", precio del " + fechaCorta(a.f) : "") + ". Se ajusta solo cada vez que abres la app", corto: fu + (a.f ? " · " + fechaCorta(a.f) : ""), f: a.f };
 }
 /* Precio medio de compra de hoy (céntimos con decimales, en la moneda de la posición) o null. */
 function precioMedio(S, p, hoyE) {
@@ -3377,8 +3386,8 @@ function loProximo(S) {
     if (d > S.settings.avisoDias || !hayEste) {
       /* 2.12 · El tiempo cuenta solo las que hay que teclear; si no hay ninguna, se guarda directamente. */
       var pf = planFoto(S), nM = pf.mano.length, nA = pf.autos.length, mins = Math.max(1, Math.round(nM * 20 / 60));
-      if (!nM && nA) l.push({ id: "corte", prio: 10, texto: "Tu foto de " + mesDeFoto(hoyISO()) + " está lista", sub: "La lleva Yahoo: " + nA + (nA === 1 ? " posición" : " posiciones") + ", sin teclear nada", boton: "Guardar la foto", accion: "corte" });
-      else l.push({ id: "corte", prio: 10, texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nM ? nM + " a mano · " + mins + (mins === 1 ? " minuto" : " minutos") + (nA ? " · " + nA + " con Yahoo" : "") : "", boton: "Hacer la foto", accion: "corte" });
+      if (!nM && nA) l.push({ id: "corte", prio: 10, texto: "Tu foto de " + mesDeFoto(hoyISO()) + " está lista", sub: "La lleva " + fuentesPrecio(automaticas(S)) + ": " + nA + (nA === 1 ? " posición" : " posiciones") + ", sin teclear nada", boton: "Guardar la foto", accion: "corte" });
+      else l.push({ id: "corte", prio: 10, texto: "Toca la foto de " + mesDeFoto(hoyISO()), sub: nM ? nM + " a mano · " + mins + (mins === 1 ? " minuto" : " minutos") + (nA ? " · " + nA + " con " + fuentesPrecio(automaticas(S)) : "") : "", boton: "Hacer la foto", accion: "corte" });
     }
   }
   aportacionesPendientes(S).forEach(function (x) {
@@ -3397,9 +3406,9 @@ function loProximo(S) {
   if (S.cortes.length && (copia == null || copia > 45)) l.push({ id: "copia", prio: 40, texto: copia == null ? "Aún no has guardado ninguna copia" : "Tu última copia tiene " + copia + " días", boton: "Guardar la copia", accion: "copia" });
   var pq = preciosQueFaltan(S);
   if (pq.length) {
-    var motivo = { "sin precio": "Yahoo no ha traído su precio", "otra moneda": "Yahoo da el precio en otra moneda", "sin participaciones": "le faltan las participaciones" };
+    var motivo = { "sin precio": fuentePrecio(pq[0].pos) + " no ha traído su precio", "otra moneda": fuentePrecio(pq[0].pos) + " da el precio en otra moneda", "sin participaciones": "le faltan las participaciones" };
     l.push(pq.length === 1 ? { id: "precios", prio: 60, texto: "Precio de " + pq[0].pos.name + " sin llegar", sub: motivo[pq[0].a.falta] || "Revísala", accion: "verPos:" + pq[0].pos.id }
-      : { id: "precios", prio: 60, texto: pq.length + " precios de Yahoo sin llegar", sub: pq.map(function (x) { return x.pos.name; }).join(", ").slice(0, 70), accion: "tab:patrimonio" });
+      : { id: "precios", prio: 60, texto: pq.length + " precios sin llegar", sub: pq.map(function (x) { return x.pos.name; }).join(", ").slice(0, 70), accion: "tab:patrimonio" });
   }
   S.settings.monedas.forEach(function (m) {
     if (m === S.settings.base) return;
@@ -4725,7 +4734,7 @@ function conMasAlMes(p, extra, hoy) {
   return { fecha: con.fecha, meses: con.meses, gana: ya ? ya.meses - con.meses : null };
 }
 if (typeof module !== "undefined") {
-  Object.assign(module.exports, { esSuma: esSuma, teclaEn: teclaEn, parseNum: parseNum, parseUnidades: parseUnidades, centBuf: centBuf, mayorCaida: mayorCaida, costeComisiones: costeComisiones, esperadoContraReal: esperadoContraReal, deberiaIr: deberiaIr, conMasAlMes: conMasAlMes });
+  Object.assign(module.exports, { esSuma: esSuma, teclaEn: teclaEn, parseNum: parseNum, parseUnidades: parseUnidades, centBuf: centBuf, mayorCaida: mayorCaida, costeComisiones: costeComisiones, esperadoContraReal: esperadoContraReal, deberiaIr: deberiaIr, conMasAlMes: conMasAlMes, codigoMercado: codigoMercado, fuentePrecio: fuentePrecio });
 }
 
 /* =========================================================================
@@ -6393,7 +6402,7 @@ function hojaDesglose(clave, extra) {
     final = otrasMonedasHTML(t.val);
     var nAuto = uc.auto ? Object.keys(uc.auto).length : 0;
     pie = uc.provisional ? "Tu foto del " + fecha(uc.base.date) + (uc.pendientes ? " más " + (uc.pendientes === 1 ? "el movimiento que has apuntado" : "los " + uc.pendientes + " movimientos que has apuntado") + " después: el dinero que movió ya está donde lo pusiste." : ".") +
-      (nAuto ? " " + (nAuto === 1 ? "Una posición la lleva" : nAuto + " posiciones las lleva") + " Yahoo: valen hoy sus participaciones × su último precio." : " Lo que haga el mercado lo verás en la próxima foto.") :
+      (nAuto ? " " + (nAuto === 1 ? "Una posición la lleva" : nAuto + " posiciones las lleva") + " " + fuentesPrecio(automaticas(S)).replace(" y ", " o ") + ": valen hoy sus participaciones × su último precio." : " Lo que haga el mercado lo verás en la próxima foto.") :
       "La suma de lo que vale cada cosa en tu foto del " + fecha(uc.date) + ", en euros al cambio guardado en esa foto (el pasado no se mueve con la divisa de hoy).";
   } else if (clave === "aportado") {
     titulo = "Aportado";
@@ -6674,7 +6683,9 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["copiaDerecha", "Tablas para Excel", "En Ajustes › Copias y datos eliges qué tablas sacar, de qué fechas y con qué columnas. Salen en CSV."],
+  var n = [["rayo", "Planes de pensiones, con su precio", "Pon el código DGS de tu plan (N y cuatro cifras) en su ficha, donde el código de mercado, y su valor se actualiza solo."],
+    ["borrar", "Limpiar movimientos", "En la ficha de cada posición: marca los que estén mal, o todos, y verás qué cambia antes de borrarlos."],
+    ["copiaDerecha", "Tablas para Excel", "En Ajustes › Copias y datos eliges qué tablas sacar, de qué fechas y con qué columnas. Salen en CSV."],
     ["estrella", "Informe del año, en PDF", "Tu año en una o dos hojas: evolución, cada inversión, reparto y lo que verá Hacienda. También desde Laboratorio › Rendimiento, al tocar un año."],
     ["reloj", "Versiones anteriores", "Tus datos de los tres últimos días en que cambiaste algo, guardados solos. Y cada copia se vuelve a abrir para comprobar que está bien."],
     ["mas", "Suma al teclear", "«+» y «−» junto a los números: 200 + 150 sin salir a la calculadora."],
@@ -7278,9 +7289,9 @@ function tipoParado(d) { var t = porId(S.tipos, d.tipoId); return !!(t && t.para
 function campoCuenta(d) {
   if (!d.mercado || !d.mercado.s || tipoParado(d)) return "";
   var v = d.cuenta === "mano" ? "mano" : "yahoo";
-  return campo("¿Quién lleva la cuenta?", selector("cuenta", [{ v: "yahoo", t: "Yahoo" }, { v: "mano", t: "A mano" }], v),
+  return campo("¿Quién lleva la cuenta?", selector("cuenta", [{ v: "yahoo", t: fuentePrecio(d) }, { v: "mano", t: "A mano" }], v),
     v === "yahoo" ? "Automático: vale tus participaciones × su último precio y se ajusta solo cada vez que abres la app. Lo aportado sale de tu precio medio de compra" :
-      "Tú tecleas su valor en la foto del mes; el precio de Yahoo solo se te propone");
+      "Tú tecleas su valor en la foto del mes; el precio de " + fuentePrecio(d) + " solo se te propone");
 }
 /* Estado de compra de una posición existente: participaciones y precio medio de hoy, y si hay conflicto con las fotos. */
 function compraHoy(p) {
@@ -7315,10 +7326,10 @@ function revisarCompra(p, x, form) {
   if (!yahoo && !tipoParado(x) && f.precio && !f.units && !(p && porParticipaciones(S, p))) return { campo: "units", error: "Con precio de compra, pon también tus participaciones (o deja los dos vacíos)" };
   if (!porUds) return {};
   var mon = x.currency || base();
-  if (x.mercado.m && x.mercado.m !== mon) return { error: "Yahoo la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
+  if (x.mercado.m && x.mercado.m !== mon) return { error: fuentePrecio(x) + " la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
   var ch = compraHoy(p);
   var uds = f.units ? parseUnidades(f.units) : null;
-  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { campo: "units", error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
+  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { campo: "units", error: "Para que la lleve " + fuentePrecio(x) + ", pon tus participaciones (o elige «A mano»)" };
   var precio = f.precio ? aCentFino(f.precio) : null;
   /* Tope contra erratas: un precio de compra muy lejos del de mercado se confirma con un segundo toque. */
   var vivo = precioVivo(x);
@@ -7439,7 +7450,7 @@ function hojaVerPos(id) {
   function bloqueCuenta() {
     var ci = cuentaInfo(S, p, uc); if (!ci || !p.active) return "";
     var h = '<div class="nota cuenta-nota' + (ci.falta ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 16) + '<span>' + esc(ci.texto) + '</span>' +
-      (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve Yahoo") + "</button>" : "") + "</div>";
+      (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve " + fuentePrecio(p)) + "</button>" : "") + "</div>";
     var mz = mezclaDe(S, p, uc), cf = mz && mz.conflicto, mon = p.currency || base();
     if (mz) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>Hay cifras con participaciones y sin ellas.</b> " +
       (mz.sinUds.length ? (mz.sinUds.length === 1 ? "Un movimiento no las tiene" : mz.sinUds.length + " movimientos no las tienen") + (cf ? ", y " : ". ") : "") +
@@ -7470,8 +7481,8 @@ function hojaVerPos(id) {
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
-    return '<div class="fila"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? (m.kind === "sell" ? " · entró aquí" : " · salió de aquí") : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
-  }).join("") + "</div>");
+    return '<div class="fila" role="button" tabindex="0" data-h="mov:' + m.id + '"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? (m.kind === "sell" ? " · entró aquí" : " · salió de aquí") : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
+  }).join("") + "</div>" + (movs.length > 8 ? '<button type="button" class="textlink" data-h="movTodos">Ver los ' + movs.length + "</button>" : ""), '<button type="button" class="textlink" data-h="limpiar">Limpiar</button>');
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
   var puedeVender = p.active && !p.candidata && e && e.val > 0;
   if (p.active && !p.candidata && !p.practica) cuerpo += pieFicha(p.id);
@@ -7485,14 +7496,17 @@ function hojaVerPos(id) {
       if (a.indexOf("ficha:") === 0) { var otra = a.slice(6), vf = vecinasFicha(p.id); return pasarFicha(otra, vf && vf.antes && vf.antes.id === otra ? -1 : 1); }
       if (a === "deposicion") return hojaDePosicion(p.id);
       if (a === "comprasTodas") { ui.comprasTodas = p.id; return hojaVerPos(p.id); }
+      if (a === "limpiar") return hojaLimpiarMovs(p.id);
+      if (a === "movTodos") { cerrarHoja(); ui.libro = { tipos: [], pos: p.id, fechas: "todo", q: "" }; ui.libroTope = 40; irA("patrimonio"); return ACC_EXTRA.pagina("movimientos"); }
+      if (a.indexOf("mov:") === 0) { var mv = porId(S.movimientos, a.slice(4)); return mv && hojaMovimiento(null, mv); }
       if (a === "editar") return hojaPosicion(p);
       if (a === "comisiones") return hojaComisiones(p);
       if (a === "cuenta") {
         if (cuentaYahoo(S, p)) return cambiar(function () { p.cuenta = "mano"; }, p.name + ": la llevas tú, a mano") || hojaVerPos(p.id);
         var mon = p.currency || base(), u = udsP && udsP.unidades;
-        if (p.mercado.m && p.mercado.m !== mon) return avisar("Yahoo la da en " + p.mercado.m + " y la posición está en " + mon + ". Cambia su código en Editar");
-        if (!(u > 0)) { avisar("Para que la lleve Yahoo, pon tus participaciones"); return hojaPosicion(p); }
-        cambiar(function () { delete p.cuenta; }, p.name + ": la lleva Yahoo");
+        if (p.mercado.m && p.mercado.m !== mon) return avisar(fuentePrecio(p) + " la da en " + p.mercado.m + " y la posición está en " + mon + ". Cambia su código en Editar");
+        if (!(u > 0)) { avisar("Para que la lleve " + fuentePrecio(p) + ", pon tus participaciones"); return hojaPosicion(p); }
+        cambiar(function () { delete p.cuenta; }, p.name + ": la lleva " + fuentePrecio(p));
         return hojaVerPos(p.id);
       }
       if (a === "partida") return hojaPartida(p, function () { hojaVerPos(p.id); });
@@ -7513,6 +7527,45 @@ function hojaVerPos(id) {
         });
       }
       if (a.indexOf("visor:") === 0) return abrirVisor(a.slice(6));
+    }
+  });
+}
+/* ---------- 2.28.1 · Limpiar los movimientos de una posición: todos o los que elijas ---------- */
+function movsDePos(S, id) { return S.movimientos.filter(function (m) { return m.posId === id || m.counterId === id || (m.cargo && m.comPos === id); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.createdAt || "") < (b.createdAt || "") ? 1 : -1; }); }
+function quitarMovs(S, ids) { S.movimientos.forEach(function (m) { if (ids[m.id]) aplicarMovObjetivo(S, m, -1); }); S.movimientos = S.movimientos.filter(function (m) { return !ids[m.id]; }); }
+/* Qué cambia hoy al quitarlos: se prueba en una copia, con la misma cuenta que al borrar */
+function efectoLimpiar(S, ids, id) {
+  var N = clone(S); quitarMovs(N, ids); try { asentarCuentas(N); } catch (e) {}
+  var a = estadoAlDia(S), b = enRonda(function () { return estadoAlDia(N); }), v = function (e, i) { return e && e.v[i] ? e.v[i] : { val: 0, inv: 0 }; };
+  return { va: totales(S, a).val, vb: totales(N, b).val, pa: v(a, id), pb: v(b, id), otras: S.posiciones.filter(function (p) { return p.id !== id && v(a, p.id).val !== v(b, p.id).val; }).map(function (p) { return { pos: p, a: v(a, p.id).val, b: v(b, p.id).val }; }) };
+}
+function hojaLimpiarMovs(id) {
+  var p = porId(S.posiciones, id), l = p ? movsDePos(S, id) : [], si = {}; if (!l.length) return avisar("No hay movimientos que limpiar");
+  var sin = porParticipaciones(S, p) ? movsSinParticipaciones(S, p) : [], n = function () { return Object.keys(si).length; };
+  function nombre(m) { var o = porId(S.posiciones, m.posId === id ? m.counterId : m.posId), t = m.cargo ? "Comisión" : movCorto(m); return t + (o ? (m.cargo ? " · " : m.posId === id ? (m.kind === "sell" ? " · hacia " : " · desde ") : m.kind === "sell" ? " · de " : " · para ") + o.name : ""); }
+  function pie() {
+    if (!n()) return '<p class="tiny" style="margin:0 2px">Marca los que estén mal. Para corregir uno en vez de borrarlo, tócalo en la ficha.</p>';
+    var e = efectoLimpiar(S, si, id), f = function (t, a, b) { return '<div class="fila"><span class="txt"><strong>' + esc(t) + '</strong><small class="num">' + (a === b ? "No cambia" : eur(a, 2) + " → " + eur(b, 2)) + '</small></span><span class="der num ' + sgn(b - a) + '">' + (a === b ? "" : eurS(b - a, 2)) + "</span></div>"; };
+    return '<div class="k" style="margin:0 2px 8px">Si los borras, hoy</div><div class="panel lista">' + f("Tu patrimonio", e.va, e.vb) + f(p.name + ", valor", e.pa.val, e.pb.val) + (esParado(S, p) ? "" : f(p.name + ", aportado", e.pa.inv, e.pb.inv)) + e.otras.map(function (o) { return f(o.pos.name, o.a, o.b); }).join("") + "</div>" +
+      '<p class="tiny">Tus fotos del mes no se tocan: lo que ya guardaron, se queda. ' + (!esParado(S, p) ? "Si después no cuadra con tu bróker, pon en «Editar» sus participaciones y su precio medio." : "") + "</p>";
+  }
+  function cuerpo() {
+    var c = n(); return '<div class="chips mini envuelve" style="margin-bottom:12px"><button type="button" class="chip' + (c === l.length ? " on" : "") + '" data-h="todos">Todos · ' + l.length + "</button>" + (sin.length && sin.length < l.length ? '<button type="button" class="chip" data-h="sin">Sin participaciones · ' + sin.length + "</button>" : "") + (c ? '<button type="button" class="chip" data-h="ninguno">Ninguno</button>' : "") + "</div>" +
+      '<div class="panel lista limpia-lista">' + l.map(function (m) { return '<button type="button" class="fila" role="checkbox" aria-checked="' + !!si[m.id] + '" data-h="m:' + m.id + '"><span class="ex-caja">' + (si[m.id] ? icono("check", 16) : "") + '</span><span class="txt"><strong>' + esc(nombre(m)) + "</strong><small>" + fecha(m.date) + (m.units ? " · " + numTexto(m.units) + " part." : "") + (m.note ? " · " + esc(m.note) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></button>"; }).join("") + '</div><div id="limpiaPie" style="margin-top:16px" aria-live="polite">' + pie() + "</div>" +
+      '<div class="botonera"><button type="button" class="btn peligro" data-h="borrar"' + (c ? "" : " disabled") + ">" + icono("borrar", 18) + (c ? "Borrar " + (c === l.length ? "todos" : c) : "Borrar") + "</button></div>";
+  }
+  function pinta(a) { var y = $("#hoja").scrollTop, z = document.querySelector(".limpia-lista").scrollTop; $("#limCuerpo").innerHTML = cuerpo(); document.querySelector(".limpia-lista").scrollTop = z; $("#hoja").scrollTop = y; var b = document.querySelector('#hoja [data-h="' + a + '"]'); if (b) b.focus({ preventScroll: true }); }
+  abrirHoja("Limpiar movimientos", '<p class="flujo-sub" style="margin-top:0">' + esc(p.name) + '</p><div id="limCuerpo">' + cuerpo() + "</div>", {
+    volver: true,
+    alAccion: function (a) {
+      if (a === "__volver") return hojaVerPos(id);
+      if (a === "todos") l.forEach(function (m) { si[m.id] = 1; }); else if (a === "ninguno") si = {}; else if (a === "sin") { si = {}; sin.forEach(function (m) { si[m.id] = 1; }); }
+      else if (a.indexOf("m:") === 0) { var k = a.slice(2); if (si[k]) delete si[k]; else si[k] = 1; }
+      else if (a === "borrar" && n()) {
+        var c = n(); cerrarHoja(); arenaDe("deshacer"); versionAhora("de limpiar movimientos");
+        return cambiar(function () { quitarMovs(S, si); }, c === 1 ? "Movimiento borrado" : c + " movimientos borrados");
+      } else return;
+      pinta(a);
     }
   });
 }
@@ -11153,14 +11206,14 @@ function textoPrecioMercado(x, mon) { return dinero(x.precio, x.m || mon, 2) + (
 function hojaPuente(volver) {
   var c = Object.assign({ on: false, url: "", clave: "" }, S.settings.puente || {});
   var n = S.posiciones.filter(function (p) { return p.active && p.mercado && p.mercado.s; }).length;
-  var cuerpo = '<p class="flujo-sub" style="margin-top:0">Con esto, la foto del mes te propone el último precio de tus fondos, ETF, acciones y cripto. Tú lo confirmas o tecleas otro.</p>' +
+  var cuerpo = '<p class="flujo-sub" style="margin-top:0">Con esto, la foto del mes te propone el último precio de tus fondos, ETF, acciones, cripto y planes de pensiones. Tú lo confirmas o tecleas otro.</p>' +
     '<button type="button" class="ajuste" data-h="on"><span class="txt"><strong>Traer precios del mercado</strong><small>' + (c.on ? "Encendido" : "Apagado: la app no se conecta a nada") + '</small></span><span class="interruptor" role="switch" aria-checked="' + !!c.on + '"><span class="pista"></span></span></button>' +
     campo("Dirección de tu puente", texto("url", c.url, "https://precios.tu-nombre.workers.dev", ' inputmode="url" autocapitalize="off" spellcheck="false"'), "La de tu Worker de Cloudflare. Termina en .workers.dev") +
     campo("Clave del puente (opcional)", texto("clave", c.clave, "La misma que pusiste en Cloudflare", ' autocapitalize="off" spellcheck="false" maxlength="60"'), "Si tu puente tiene la variable CLAVE") +
     '<div class="botonera"><button type="button" class="btn" data-h="probar">' + icono("rayo", 16) + 'Probar</button><button type="submit" class="btn prim">Guardar</button></div>' +
     '<div id="puenteEstado" class="tiny" role="status" style="margin:10px 2px 0"></div>' +
     '<div class="k" style="margin:18px 2px 8px">Qué viaja</div>' +
-    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN o ticker) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
+    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN, ticker o DGS) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance; los de planes de pensiones, a QueFondos o Finect. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
     (n ? n + (n === 1 ? " posición tiene" : " posiciones tienen") + " código." : "Ninguna posición tiene código todavía: se pone en su ficha, en «Más detalles».") + "</p>" +
     '<p class="tiny" style="margin:8px 2px 0">Los fondos dan el valor liquidativo del día anterior o de hace unos días; los ETF y las acciones, con unos 15 minutos de retraso. Si el puente falla, tecleas como siempre.</p>';
   var leer = function (form) { var f = leerForm(form); return { on: c.on, url: String(f.url || "").trim().replace(/\/+$/, ""), clave: String(f.clave || "").trim() }; };
@@ -11196,21 +11249,21 @@ function campoMercado(d) {
   var dentro = m && m.s ?
     '<div class="fila-mercado"><span class="txt"><strong>' + esc(m.n || m.s) + "</strong><small>" + esc([m.s, m.x, m.m].filter(Boolean).join(" · ")) + "</small></span>" +
       '<button type="button" class="btn" data-h="mercado">Cambiar</button><button type="button" class="btn" data-h="mercadoX" aria-label="Quitar el código de mercado">' + icono("cerrar", 16) + "</button></div>" :
-    '<button type="button" class="btn ancho" data-h="mercado">' + icono("lupa", 16) + "Buscar por ISIN o ticker</button>";
+    '<button type="button" class="btn ancho" data-h="mercado">' + icono("lupa", 16) + "Buscar por ISIN, ticker o DGS</button>";
   var ayuda = !puenteConf() ? "Para que la foto del mes te proponga su precio. Antes, enciende Ajustes › Dinero e impuestos › Precios de mercado" :
     m && m.m && d.currency && m.m !== d.currency ? "Ojo: cotiza en " + esc(m.m) + " y esta posición está en " + esc(d.currency) + ". Elige otro mercado o cambia su moneda" :
-    d.cuenta === "mano" ? "La foto del mes te propondrá su último precio" : "Su último precio, para que Yahoo lleve la cuenta (abajo eliges)";
+    d.cuenta === "mano" ? "La foto del mes te propondrá su último precio" : "Su último precio, para que " + fuentePrecio(d) + " lleve la cuenta (abajo eliges)";
   return '<div class="campo"><span>Precio de mercado</span>' + dentro + "<small>" + ayuda + "</small></div>";
 }
 function hojaBuscarMercado(d, volver) {
   if (!puenteConf()) return hojaPuente(volver);
-  var q0 = (d.mercado && d.mercado.s) || ((String(d.desc || "") + " " + String(d.name || "")).toUpperCase().match(RE_ISIN) || [""])[0];
+  var tx = (String(d.desc || "") + " " + String(d.name || "")).toUpperCase(), q0 = (d.mercado && d.mercado.s) || (tx.match(RE_ISIN) || tx.match(/\bN\d{4}\b/) || [""])[0], buscado = "";
   var resultados = null, error = "";
   function lista() {
     if (error) return '<p class="tiny" role="status">' + esc(error) + "</p>";
     if (!resultados) return "";
-    if (!resultados.length) return '<p class="tiny" role="status">No aparece nada con ese código. Prueba con el ticker (por ejemplo, IWDA.AS) o con el ISIN de 12 letras y números.</p>';
-    return '<div class="k" style="margin:14px 2px 8px">Elige el mercado donde lo tienes</div><div class="panel lista">' + resultados.map(function (r, i) {
+    if (!resultados.length) return '<p class="tiny" role="status">' + (/^F\d{4}$/.test(buscado) ? "Ese es el código del fondo de pensiones. Necesito el de tu plan: empieza por N y tiene cuatro cifras." : esPlanDGS(buscado) ? "No encuentro ningún plan con ese código. Compruébalo en tu extracto: es la N y cuatro cifras." : /^\d{4}$/.test(buscado) ? "Si es un plan de pensiones, ponle la N delante: N" + buscado + "." : 'No aparece nada con ese código. Prueba con el ticker (por ejemplo, IWDA.AS) o con el ISIN de 12 letras y números.') + "</p>";
+    return '<div class="k" style="margin:14px 2px 8px">' + (resultados.length === 1 && esPlanDGS(resultados[0].s) ? "¿Es este tu plan?" : "Elige el mercado donde lo tienes") + '</div><div class="panel lista">' + resultados.map(function (r, i) {
       var otra = r.m && d.currency && r.m !== d.currency;
       return '<button type="button" class="fila" data-h="elegir:' + i + '"><span class="txt"><strong>' + esc(r.n || r.s) + "</strong><small>" + esc([r.s, r.x, r.t].filter(Boolean).join(" · ")) +
         (otra ? " · <b>en " + esc(r.m) + "</b>" : "") + "</small></span>" +
@@ -11219,7 +11272,7 @@ function hojaBuscarMercado(d, volver) {
       (resultados.every(function (r) { return r.m && r.m !== d.currency; }) ? '<p class="tiny" style="margin:8px 2px 0">Ninguno cotiza en ' + esc(d.currency || base()) + ". Si lo compraste en otro mercado, busca su ticker (por ejemplo, IWDA.AS es Ámsterdam, en euros).</p>" : "");
   }
   function pintar(q) {
-    abrirHoja("Código de mercado", campo("ISIN o ticker", texto("q", q, "IE00B03HCZ61, IWDA.AS, BTC-EUR…", ' autocapitalize="characters" spellcheck="false" maxlength="40"'), "El ISIN está en el extracto de tu banco o en la ficha del fondo") +
+    abrirHoja("Código de mercado", campo("ISIN, ticker o código DGS", texto("q", q, "IE00B03HCZ61, IWDA.AS, N5138…", ' autocapitalize="characters" spellcheck="false" maxlength="40"'), "El ISIN está en el extracto de tu banco. En un plan de pensiones, usa su código DGS: N y cuatro cifras") +
       '<button type="submit" class="btn prim ancho">' + icono("lupa", 16) + "Buscar</button>" + '<div id="mercadoRes">' + lista() + "</div>", {
       volver: volver, foco: resultados ? null : 'input[name="q"]',
       alAccion: function (a) {
@@ -11232,7 +11285,7 @@ function hojaBuscarMercado(d, volver) {
         }
       },
       alEnviar: function (f) {
-        var q = String(f.q || "").trim().toUpperCase(); if (!q) return;
+        var q = buscado = codigoMercado(f.q); if (!q) return;
         var res = $("#mercadoRes"); if (res) res.innerHTML = '<p class="tiny" role="status">Buscando…</p>';
         puentePedir("/buscar", "q=" + encodeURIComponent(q)).then(function (j) { resultados = (j.resultados || []).filter(function (r) { return r && r.s; }); error = ""; pintar(q); },
           function (e) { resultados = null; error = "No se ha podido buscar: " + e.message + "."; pintar(q); });
@@ -11298,7 +11351,7 @@ function hojaDePosicion(id) {
   var d = datosPosicion(S, id); if (!d) return;
   var mon = d.pos.currency || base(), fila = function (k, v, sub, clase) { return '<div class="fila"><span class="txt"><strong>' + k + "</strong>" + (sub ? "<small>" + sub + "</small>" : "") + '</span><span class="der num ' + (clase || "") + '">' + v + "</span></div>"; };
   var h = '<div class="k" style="margin:0 2px 8px">Lo que vale</div><div class="panel lista">' +
-    (d.auto ? fila("Vale hoy", eur(d.val, 2), numTexto(d.auto.units) + " participaciones × " + precioTxt(d.auto.unitPrice, mon) + (d.auto.f ? ", precio de Yahoo del " + fechaCorta(d.auto.f) : ", último precio de Yahoo")) :
+    (d.auto ? fila("Vale hoy", eur(d.val, 2), numTexto(d.auto.units) + " participaciones × " + precioTxt(d.auto.unitPrice, mon) + (d.auto.f ? ", precio de " + fuentePrecio(d.pos) + " del " + fechaCorta(d.auto.f) : ", último precio de " + fuentePrecio(d.pos))) :
       fila("Vale", eur(d.val, 2), d.actualizada ? "Lo que apuntaste el " + fecha(d.actualizada) + (d.movs.length ? ", más lo que has movido después" : "") : "Lo que has apuntado")) + "</div>" +
     '<div class="k" style="margin:18px 2px 8px">Lo aportado</div><div class="panel lista">' + fila("En tu foto del " + fechaCorta(d.foto), eur(d.invFoto, 2), "Lo que llevabas metido hasta ese día") +
     (d.deltaInv ? fila("Después de esa foto", eurS(d.deltaInv, 2), d.movs.length ? d.movs.length + (d.movs.length === 1 ? " movimiento apuntado" : " movimientos apuntados") : "Ajustado con tu ficha") : "") + fila("Aportado hoy", eur(d.inv, 2)) + "</div>" +
@@ -11312,7 +11365,7 @@ function lineaPrecios() {
   var x = puenteConf() ? preciosTraidos(S) : null; if (!x) return "";
   /* 2.27 · tocar la hora de Yahoo la pone al día: el mismo gesto en Inicio y en Patrimonio */
   return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios" aria-label="Actualizar los precios">' + icono("repetir", 16) + '<small role="status">' +
-    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Traer precios") + "</small></button></div>";
+    (_trayendo ? "Pidiendo los precios…" : x.at ? fuentesPrecio(automaticas(S)) + ", " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Traer precios") + "</small></button></div>";
 }
 var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {
@@ -11326,7 +11379,7 @@ ACC_EXTRA.traerPrecios = function () {
     var l = S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); });
     var no = l.filter(function (p) { var x = precioVivo(p); return !x || !(x.at >= t0); }), dif = totales(S, estadoAlDia(S)).val - v0;
     if ($("#flujo").hidden && $("#hoja").hidden) pintar();
-    if (no.length === l.length) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
+    if (no.length === l.length) return avisar(fuentesPrecio(l) + (fuentesPrecio(l).indexOf(" y ") > 0 ? " no han" : " no ha") + " contestado. Sigo con los precios que ya tenías");
     avisar((dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios") + (no.length ? ". Sin respuesta: " + (no.length === 1 ? no[0].name : no.length + " posiciones") : ""));
   });
 };
@@ -11861,7 +11914,7 @@ function filaCopiloto() {
 /* ---------- De dónde sale ---------- */
 function filasSale(d) {
   var lista = function (l, f) { return l.slice(0, 4).map(f).join(" · ") + (l.length > 4 ? " · y " + (l.length - 4) + " más" : ""); };
-  var filas = [{ id: "vale", nombre: "Vale hoy", cent: d.val, de: 0, a: d.val, clase: "sl-vale", porque: "La suma de tus " + d.n + (d.n === 1 ? " posición" : " posiciones") + " a día " + fechaCorta(d.date) + ": las que lleva Yahoo con su último precio, el resto con tu última cifra." }];
+  var filas = [{ id: "vale", nombre: "Vale hoy", cent: d.val, de: 0, a: d.val, clase: "sl-vale", porque: "La suma de tus " + d.n + (d.n === 1 ? " posición" : " posiciones") + " a día " + fechaCorta(d.date) + ": las automáticas con su último precio, el resto con tu última cifra." }];
   var acum = d.val;
   var quita = function (id, nombre, cent, clase, porque) { filas.push({ id: id, nombre: nombre, cent: -cent, de: acum - cent, a: acum, clase: clase, porque: porque }); acum -= cent; };
   if (d.comision) quita("com", "Comisiones de venta", d.comision, "sl-com", "Las que has puesto en cada ficha: " + lista(d.coms, function (x) { return x.nombre + " " + eur(x.cent, 2); }) + ".");
@@ -12118,7 +12171,7 @@ function preparadaHTML(autos, quedan) {
   var t = "Ya tienes " + autos.length + (autos.length === 1 ? " hecha" : " hechas") + (quedan ? " · te " + (quedan === 1 ? "queda 1" : "quedan " + quedan) : "");
   return '<details class="fm-hechas"><summary><span class="fm-hechas-ok" aria-hidden="true">✓</span><span>' + t + '</span></summary><div class="fm-hechas-lista">' +
     autos.map(function (x) { return '<div><span>' + esc(x.r.pos.name) + '</span><span class="num">' + dinero(x.a.nat, x.r.pos.currency || base(), 2) + "</span></div>"; }).join("") +
-    '<p class="tiny">Participaciones × último precio de Yahoo.</p></div></details>';
+    '<p class="tiny">Participaciones × su último precio.</p></div></details>';
 }
 
 /* Acciones: se suman a ACC en flujos.js junto con ACC_EXTRA. */
@@ -13382,8 +13435,8 @@ function flujoCorte(soloIds) {
   function textoBufMercado(x) { return centTexto(x.precio).replace(/\./g, ""); }
   function lineaMercado(r) {
     if (!r.pos.mercado || F.fase !== "valor") return "";
-    var aviso = r.pos.cuenta === "mano" ? '<div class="fm-mercado">' + icono("editar", 14) + "<span>A mano: vale lo que teclees. Yahoo solo te propone el precio</span></div>" :
-      cuentaYahoo(S, r.pos) && F.mercadoEstado !== "cargando" && !mercadoUsable(r) ? '<div class="fm-mercado aviso">' + icono("rayo", 14) + "<span>La lleva Yahoo, pero hoy " + (porUnidad(r) ? "no hay precio" : "faltan tus participaciones") + ": tecléalo tú esta vez</span></div>" : "";
+    var aviso = r.pos.cuenta === "mano" ? '<div class="fm-mercado">' + icono("editar", 14) + "<span>A mano: vale lo que teclees. " + fuentePrecio(r.pos) + " solo te propone el precio</span></div>" :
+      cuentaYahoo(S, r.pos) && F.mercadoEstado !== "cargando" && !mercadoUsable(r) ? '<div class="fm-mercado aviso">' + icono("rayo", 14) + "<span>La lleva " + fuentePrecio(r.pos) + ", pero hoy " + (porUnidad(r) ? "no hay precio" : "faltan tus participaciones") + ": tecléalo tú esta vez</span></div>" : "";
     return aviso + lineaMercadoPrecio(r);
   }
   function lineaMercadoPrecio(r) {
@@ -13394,7 +13447,7 @@ function flujoCorte(soloIds) {
     if (!porUnidad(r)) return '<div class="fm-mercado">' + icono("rayo", 14) + "<span>Mercado: " + esc(dinero(x.precio, x.m || mon, 2)) + " por participación" + esc(x.f ? " (" + fechaCorta(x.f) + ")" : "") + ". Pon tus participaciones para usarlo</span></div>";
     var usado = F.buf === textoBufMercado(x);
     var viejo = x.viejo > 10 ? " · de hace " + x.viejo + " días" : "";
-    return usado ? '<div class="fm-mercado ok" role="status">' + icono("rayo", 14) + "<span>Precio de mercado del " + esc(fechaCorta(x.f || F.fecha)) + " · Yahoo. Guárdalo o teclea otro</span></div>" :
+    return usado ? '<div class="fm-mercado ok" role="status">' + icono("rayo", 14) + "<span>Precio de mercado del " + esc(fechaCorta(x.f || F.fecha)) + " · " + fuentePrecio(r.pos) + ". Guárdalo o teclea otro</span></div>" :
       '<button type="button" class="chip fm-mercado-chip" data-f="chip:mercado">' + icono("rayo", 14) + 'Mercado <span class="num">' + esc(dinero(x.precio, mon, 2)) + "</span>" + esc(x.f ? " · " + fechaCorta(x.f) : "") + esc(viejo) + "</button>";
   }
   var filaActual = function () { var s = paso(); return s && s.t === "pos" ? s.r : null; };
@@ -13636,11 +13689,11 @@ function flujoCorte(soloIds) {
       }
     });
     var ef = efecto(x.corte);
-    var autos = F.autos.length ? '<div class="k fm-rev-t">Automáticas · Yahoo · ' + F.autos.length + '</div><div class="fm-revs fm-autos">' + F.autos.map(function (z) {
+    var autos = F.autos.length ? '<div class="k fm-rev-t">Automáticas · ' + fuentesPrecio(F.autos.map(function (z) { return z.r.pos; })) + " · " + F.autos.length + '</div><div class="fm-revs fm-autos">' + F.autos.map(function (z) {
       var mon = monDe(z.r);
       return '<div class="fm-rev"><div><b>' + esc(z.r.pos.name) + ' · <span class="num">' + dinero(z.a.nat, mon, 2) + "</span></b><small>" + esc(numTexto(z.a.units) + " × " + precioTxt(z.a.unitPrice, mon) + (z.a.f ? " · precio del " + fechaCorta(z.a.f) : "")) + "</small></div>" +
         '<button type="button" class="btn" data-f="mano:' + z.r.pos.id + '">A mano</button></div>';
-    }).join("") + '</div><p class="tiny fm-nota">Se ajustan solas con el precio de Yahoo. «A mano» te deja teclear esta vez.</p>' : "";
+    }).join("") + '</div><p class="tiny fm-nota">Se ajustan solas con su último precio. «A mano» te deja teclear esta vez.</p>' : "";
     return cab() + '<div class="fm-cuerpo arriba"><div class="paso cierre fm-cierre">' +
       '<div class="k">' + (soloIds ? "Actualizar valor" : "Foto de " + mesDeFoto(F.fecha)) + " · " + esc(fm) + "</div>" +
       '<div class="cifra-grande" id="cifraCierre">' + cifraPartida(x.tN.val) + "</div>" +

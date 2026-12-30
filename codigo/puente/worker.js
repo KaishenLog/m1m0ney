@@ -1,7 +1,8 @@
 /* M1M0NEY · puente de precios de mercado (Cloudflare Worker, gratis).
  *
  * La app le pregunta por códigos (ISIN o ticker) y el puente se los pregunta a Yahoo Finance, que no deja que
- * una web lo llame directamente. Nunca recibe importes ni participaciones, y no guarda nada.
+ * una web lo llame directamente. Los planes de pensiones no están en Yahoo con su código de la DGS (N5138): para
+ * esos pregunta a QueFondos y, si falla, a Finect. Nunca recibe importes ni participaciones, y no guarda nada.
  *
  *   GET /buscar?q=IE00B03HCZ61     → { ok, resultados: [{ s, n, x, t, p, m, f }] }  (hasta 6 mercados)
  *   GET /precios?s=0P00000RQC.F,BTC-EUR → { ok, precios: { "0P00000RQC.F": { p, m, f, n }, "BTC-EUR": { error } } }
@@ -14,7 +15,7 @@
  *   CLAVE    si se pone, la app tiene que enviar la misma palabra en la cabecera X-Clave.
  *   ORIGENES direcciones que pueden usarlo, separadas por comas. Por defecto, la app publicada.
  */
-const VERSION = "2.10.0";
+const VERSION = "2.28.1";
 const ORIGEN_APP = "https://kaishenlog.github.io";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const CLASES = { MUTUALFUND: "fondo", ETF: "ETF", EQUITY: "acción", CRYPTOCURRENCY: "cripto", INDEX: "índice", CURRENCY: "divisa", FUTURE: "futuro" };
@@ -45,8 +46,39 @@ async function yahoo(url, f) {
   return r.json();
 }
 
+/* 2.28.1 · Planes de pensiones, por su código de la DGS: «N» y cuatro cifras. */
+export function esPlan(s) { return /^N\d{4}$/i.test(s); }
+const ENT = { aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", amp: "&", quot: '"', nbsp: " " };
+function limpio(t) { return String(t || "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&(\w+);/g, (m, k) => ENT[k] || " ").replace(/\s+/g, " ").trim(); }
+async function pagina(url, f) {
+  const r = await (f || fetch)(url, { headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": "es-ES,es" } });
+  if (!r.ok) throw new Error("respondió " + r.status);
+  return r.text();
+}
+async function planQueFondos(s, f) {
+  const t = await pagina("https://www.quefondos.com/es/planes/ficha/index.html?isin=" + s, f);
+  const tit = limpio((t.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
+  const v = t.match(/Valor liquidativo:[\s\S]{0,120}?>\s*([\d.]+,\d+)\s*([A-Z]{3})/), d = t.match(/>Fecha:[\s\S]{0,120}?(\d\d)\/(\d\d)\/(\d{4})/);
+  if (!v || !d || tit.indexOf("(" + s + ")") < 0) return null; /* la ficha de un código que no existe viene vacía */
+  return { p: parseFloat(v[1].replace(/\./g, "").replace(",", ".")), m: v[2], f: d[3] + "-" + d[2] + "-" + d[1], n: tit.split(" (" + s + ")")[0], x: "QueFondos" };
+}
+async function planFinect(s, f) {
+  const t = await pagina("https://www.finect.com/planes-pensiones/" + s, f);
+  const v = t.match(/lastQuote\\?":\{\\?"datetime\\?":\\?"(\d{4}-\d\d-\d\d)[^{}]*?price\\?":([\d.]+)/), m = t.match(/"priceCurrency":"([A-Z]{3})"/), tit = limpio((t.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
+  if (!v || !m || t.indexOf(s) < 0) return null;
+  return { p: parseFloat(v[2]), m: m[1], f: v[1], n: tit.split(/ [-|·] /).filter((x) => x !== s)[0] || s, x: "Finect" };
+}
+export async function precioPlan(s, f) {
+  s = s.toUpperCase(); let r = null, fallo = "";
+  try { r = await planQueFondos(s, f); } catch (e) { fallo = "QueFondos " + e.message; }
+  if (!r && fallo) r = await planFinect(s, f);
+  if (!r || !(r.p > 0)) throw new Error("Sin datos de ese plan");
+  return r;
+}
+
 /* Precio de un símbolo: el último cierre con su fecha. Las cotizaciones en peniques (GBp) se pasan a libras. */
 export async function precio(s, f) {
+  if (esPlan(s)) return precioPlan(s, f);
   const j = await yahoo("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?range=10d&interval=1d", f);
   const res = j && j.chart && j.chart.result && j.chart.result[0];
   if (!res || !res.meta) throw new Error("Sin datos");
@@ -62,6 +94,10 @@ export async function precio(s, f) {
 }
 
 export async function buscar(q, f) {
+  if (esPlan(q)) {
+    try { const r = await precioPlan(q, f); return [Object.assign({ s: q.toUpperCase(), t: "plan de pensiones" }, r)]; }
+    catch (e) { if (/Sin datos/.test(e.message)) return []; throw e; }
+  }
   const j = await yahoo("https://query2.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(q) + "&quotesCount=6&newsCount=0&listsCount=0", f);
   let qs = (j && j.quotes || []).filter((x) => x && x.symbol);
   /* Un ISIN suele dar un solo mercado (IWDA.L, en dólares): se busca también por su raíz para ver los demás (IWDA.AS, en euros). */
@@ -106,7 +142,7 @@ export async function responder(req, env, f) {
     }
     return json({ ok: false, error: "No existe" }, 404, origen, env);
   } catch (e) {
-    return json({ ok: false, error: "Yahoo no ha contestado: " + String(e.message || e) }, 502, origen, env);
+    return json({ ok: false, error: "La fuente de precios no ha contestado: " + String(e.message || e) }, 502, origen, env);
   }
 }
 

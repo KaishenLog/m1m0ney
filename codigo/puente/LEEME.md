@@ -27,10 +27,12 @@ Solo contesta a la app publicada (`https://kaishenlog.github.io`; se cambia con 
 
 ## Probarlo
 
-`cp worker.js worker.mjs && node prueba.mjs` hace 10 comprobaciones contra Yahoo de verdad (Node 18 o posterior).
+`cp worker.js worker.mjs && node prueba.mjs` hace 14 comprobaciones contra Yahoo de verdad (Node 18 o posterior).
 
 ## Límites
 
 - Yahoo no tiene una API oficial: si cambia, se arregla este archivo sin tocar la app.
 - Los fondos dan el valor liquidativo de uno a tres días antes; los ETF y las acciones, con unos 15 minutos de retraso.
-- Los planes de pensiones y las cuentas del banco no tienen precio público: se siguen tecleando.
+- Los planes de pensiones se buscan por su código de la DGS (`N` y cuatro cifras) en QueFondos y, si falla, en Finect.
+  Son páginas web, no servicios de datos: si cambian de aspecto, se arregla este archivo.
+- Las cuentas del banco no tienen precio público: se siguen tecleando.

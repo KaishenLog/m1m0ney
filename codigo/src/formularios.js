@@ -299,9 +299,9 @@ function tipoParado(d) { var t = porId(S.tipos, d.tipoId); return !!(t && t.para
 function campoCuenta(d) {
   if (!d.mercado || !d.mercado.s || tipoParado(d)) return "";
   var v = d.cuenta === "mano" ? "mano" : "yahoo";
-  return campo("¿Quién lleva la cuenta?", selector("cuenta", [{ v: "yahoo", t: "Yahoo" }, { v: "mano", t: "A mano" }], v),
+  return campo("¿Quién lleva la cuenta?", selector("cuenta", [{ v: "yahoo", t: fuentePrecio(d) }, { v: "mano", t: "A mano" }], v),
     v === "yahoo" ? "Automático: vale tus participaciones × su último precio y se ajusta solo cada vez que abres la app. Lo aportado sale de tu precio medio de compra" :
-      "Tú tecleas su valor en la foto del mes; el precio de Yahoo solo se te propone");
+      "Tú tecleas su valor en la foto del mes; el precio de " + fuentePrecio(d) + " solo se te propone");
 }
 /* Estado de compra de una posición existente: participaciones y precio medio de hoy, y si hay conflicto con las fotos. */
 function compraHoy(p) {
@@ -336,10 +336,10 @@ function revisarCompra(p, x, form) {
   if (!yahoo && !tipoParado(x) && f.precio && !f.units && !(p && porParticipaciones(S, p))) return { campo: "units", error: "Con precio de compra, pon también tus participaciones (o deja los dos vacíos)" };
   if (!porUds) return {};
   var mon = x.currency || base();
-  if (x.mercado.m && x.mercado.m !== mon) return { error: "Yahoo la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
+  if (x.mercado.m && x.mercado.m !== mon) return { error: fuentePrecio(x) + " la da en " + x.mercado.m + " y la posición está en " + mon + ". Elige otro mercado o «A mano»" };
   var ch = compraHoy(p);
   var uds = f.units ? parseUnidades(f.units) : null;
-  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { campo: "units", error: "Para que la lleve Yahoo, pon tus participaciones (o elige «A mano»)" };
+  if (yahoo && !(uds > 0) && !(ch && ch.units > 0)) return { campo: "units", error: "Para que la lleve " + fuentePrecio(x) + ", pon tus participaciones (o elige «A mano»)" };
   var precio = f.precio ? aCentFino(f.precio) : null;
   /* Tope contra erratas: un precio de compra muy lejos del de mercado se confirma con un segundo toque. */
   var vivo = precioVivo(x);
@@ -460,7 +460,7 @@ function hojaVerPos(id) {
   function bloqueCuenta() {
     var ci = cuentaInfo(S, p, uc); if (!ci || !p.active) return "";
     var h = '<div class="nota cuenta-nota' + (ci.falta ? " aviso" : "") + '">' + icono(ci.yahoo ? "rayo" : "editar", 16) + '<span>' + esc(ci.texto) + '</span>' +
-      (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve Yahoo") + "</button>" : "") + "</div>";
+      (p.mercado && p.mercado.s ? '<button type="button" class="textlink" data-h="cuenta">' + (ci.yahoo ? "Llevarla a mano" : "Que la lleve " + fuentePrecio(p)) + "</button>" : "") + "</div>";
     var mz = mezclaDe(S, p, uc), cf = mz && mz.conflicto, mon = p.currency || base();
     if (mz) h += '<div class="nota aviso conflicto-cuenta">' + icono("aviso", 16) + "<div><b>Hay cifras con participaciones y sin ellas.</b> " +
       (mz.sinUds.length ? (mz.sinUds.length === 1 ? "Un movimiento no las tiene" : mz.sinUds.length + " movimientos no las tienen") + (cf ? ", y " : ". ") : "") +
@@ -491,8 +491,8 @@ function hojaVerPos(id) {
   if (p.fotos && p.fotos.length > 1) cuerpo += bloque("Fotos", '<div class="fotos">' + p.fotos.map(function (f) { return '<div class="ft"><img data-foto="' + f + '" data-h="visor:' + f + '" alt=""></div>'; }).join("") + "</div>");
   var movs = S.movimientos.filter(function (m) { return m.posId === p.id || m.counterId === p.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   if (movs.length) cuerpo += bloque("Movimientos", '<div class="panel lista">' + movs.slice(0, 8).map(function (m) {
-    return '<div class="fila"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? (m.kind === "sell" ? " · entró aquí" : " · salió de aquí") : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
-  }).join("") + "</div>");
+    return '<div class="fila" role="button" tabindex="0" data-h="mov:' + m.id + '"><span class="txt"><strong>' + movCorto(m) + (m.counterId === p.id ? (m.kind === "sell" ? " · entró aquí" : " · salió de aquí") : "") + "</strong><small>" + fecha(m.date) + (comisionDe(m) ? " · comisión " + eur(comisionDe(m), 2) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></div>";
+  }).join("") + "</div>" + (movs.length > 8 ? '<button type="button" class="textlink" data-h="movTodos">Ver los ' + movs.length + "</button>" : ""), '<button type="button" class="textlink" data-h="limpiar">Limpiar</button>');
   cuerpo += '<p class="tiny">Tributa: ' + esc(regla ? regla.nombre : "sin regla en el perfil actual") + "</p>";
   var puedeVender = p.active && !p.candidata && e && e.val > 0;
   if (p.active && !p.candidata && !p.practica) cuerpo += pieFicha(p.id);
@@ -506,14 +506,17 @@ function hojaVerPos(id) {
       if (a.indexOf("ficha:") === 0) { var otra = a.slice(6), vf = vecinasFicha(p.id); return pasarFicha(otra, vf && vf.antes && vf.antes.id === otra ? -1 : 1); }
       if (a === "deposicion") return hojaDePosicion(p.id);
       if (a === "comprasTodas") { ui.comprasTodas = p.id; return hojaVerPos(p.id); }
+      if (a === "limpiar") return hojaLimpiarMovs(p.id);
+      if (a === "movTodos") { cerrarHoja(); ui.libro = { tipos: [], pos: p.id, fechas: "todo", q: "" }; ui.libroTope = 40; irA("patrimonio"); return ACC_EXTRA.pagina("movimientos"); }
+      if (a.indexOf("mov:") === 0) { var mv = porId(S.movimientos, a.slice(4)); return mv && hojaMovimiento(null, mv); }
       if (a === "editar") return hojaPosicion(p);
       if (a === "comisiones") return hojaComisiones(p);
       if (a === "cuenta") {
         if (cuentaYahoo(S, p)) return cambiar(function () { p.cuenta = "mano"; }, p.name + ": la llevas tú, a mano") || hojaVerPos(p.id);
         var mon = p.currency || base(), u = udsP && udsP.unidades;
-        if (p.mercado.m && p.mercado.m !== mon) return avisar("Yahoo la da en " + p.mercado.m + " y la posición está en " + mon + ". Cambia su código en Editar");
-        if (!(u > 0)) { avisar("Para que la lleve Yahoo, pon tus participaciones"); return hojaPosicion(p); }
-        cambiar(function () { delete p.cuenta; }, p.name + ": la lleva Yahoo");
+        if (p.mercado.m && p.mercado.m !== mon) return avisar(fuentePrecio(p) + " la da en " + p.mercado.m + " y la posición está en " + mon + ". Cambia su código en Editar");
+        if (!(u > 0)) { avisar("Para que la lleve " + fuentePrecio(p) + ", pon tus participaciones"); return hojaPosicion(p); }
+        cambiar(function () { delete p.cuenta; }, p.name + ": la lleva " + fuentePrecio(p));
         return hojaVerPos(p.id);
       }
       if (a === "partida") return hojaPartida(p, function () { hojaVerPos(p.id); });
@@ -534,6 +537,45 @@ function hojaVerPos(id) {
         });
       }
       if (a.indexOf("visor:") === 0) return abrirVisor(a.slice(6));
+    }
+  });
+}
+/* ---------- 2.28.1 · Limpiar los movimientos de una posición: todos o los que elijas ---------- */
+function movsDePos(S, id) { return S.movimientos.filter(function (m) { return m.posId === id || m.counterId === id || (m.cargo && m.comPos === id); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.createdAt || "") < (b.createdAt || "") ? 1 : -1; }); }
+function quitarMovs(S, ids) { S.movimientos.forEach(function (m) { if (ids[m.id]) aplicarMovObjetivo(S, m, -1); }); S.movimientos = S.movimientos.filter(function (m) { return !ids[m.id]; }); }
+/* Qué cambia hoy al quitarlos: se prueba en una copia, con la misma cuenta que al borrar */
+function efectoLimpiar(S, ids, id) {
+  var N = clone(S); quitarMovs(N, ids); try { asentarCuentas(N); } catch (e) {}
+  var a = estadoAlDia(S), b = enRonda(function () { return estadoAlDia(N); }), v = function (e, i) { return e && e.v[i] ? e.v[i] : { val: 0, inv: 0 }; };
+  return { va: totales(S, a).val, vb: totales(N, b).val, pa: v(a, id), pb: v(b, id), otras: S.posiciones.filter(function (p) { return p.id !== id && v(a, p.id).val !== v(b, p.id).val; }).map(function (p) { return { pos: p, a: v(a, p.id).val, b: v(b, p.id).val }; }) };
+}
+function hojaLimpiarMovs(id) {
+  var p = porId(S.posiciones, id), l = p ? movsDePos(S, id) : [], si = {}; if (!l.length) return avisar("No hay movimientos que limpiar");
+  var sin = porParticipaciones(S, p) ? movsSinParticipaciones(S, p) : [], n = function () { return Object.keys(si).length; };
+  function nombre(m) { var o = porId(S.posiciones, m.posId === id ? m.counterId : m.posId), t = m.cargo ? "Comisión" : movCorto(m); return t + (o ? (m.cargo ? " · " : m.posId === id ? (m.kind === "sell" ? " · hacia " : " · desde ") : m.kind === "sell" ? " · de " : " · para ") + o.name : ""); }
+  function pie() {
+    if (!n()) return '<p class="tiny" style="margin:0 2px">Marca los que estén mal. Para corregir uno en vez de borrarlo, tócalo en la ficha.</p>';
+    var e = efectoLimpiar(S, si, id), f = function (t, a, b) { return '<div class="fila"><span class="txt"><strong>' + esc(t) + '</strong><small class="num">' + (a === b ? "No cambia" : eur(a, 2) + " → " + eur(b, 2)) + '</small></span><span class="der num ' + sgn(b - a) + '">' + (a === b ? "" : eurS(b - a, 2)) + "</span></div>"; };
+    return '<div class="k" style="margin:0 2px 8px">Si los borras, hoy</div><div class="panel lista">' + f("Tu patrimonio", e.va, e.vb) + f(p.name + ", valor", e.pa.val, e.pb.val) + (esParado(S, p) ? "" : f(p.name + ", aportado", e.pa.inv, e.pb.inv)) + e.otras.map(function (o) { return f(o.pos.name, o.a, o.b); }).join("") + "</div>" +
+      '<p class="tiny">Tus fotos del mes no se tocan: lo que ya guardaron, se queda. ' + (!esParado(S, p) ? "Si después no cuadra con tu bróker, pon en «Editar» sus participaciones y su precio medio." : "") + "</p>";
+  }
+  function cuerpo() {
+    var c = n(); return '<div class="chips mini envuelve" style="margin-bottom:12px"><button type="button" class="chip' + (c === l.length ? " on" : "") + '" data-h="todos">Todos · ' + l.length + "</button>" + (sin.length && sin.length < l.length ? '<button type="button" class="chip" data-h="sin">Sin participaciones · ' + sin.length + "</button>" : "") + (c ? '<button type="button" class="chip" data-h="ninguno">Ninguno</button>' : "") + "</div>" +
+      '<div class="panel lista limpia-lista">' + l.map(function (m) { return '<button type="button" class="fila" role="checkbox" aria-checked="' + !!si[m.id] + '" data-h="m:' + m.id + '"><span class="ex-caja">' + (si[m.id] ? icono("check", 16) : "") + '</span><span class="txt"><strong>' + esc(nombre(m)) + "</strong><small>" + fecha(m.date) + (m.units ? " · " + numTexto(m.units) + " part." : "") + (m.note ? " · " + esc(m.note) : "") + '</small></span><span class="der num">' + eur(m.amount, 2) + "</span></button>"; }).join("") + '</div><div id="limpiaPie" style="margin-top:16px" aria-live="polite">' + pie() + "</div>" +
+      '<div class="botonera"><button type="button" class="btn peligro" data-h="borrar"' + (c ? "" : " disabled") + ">" + icono("borrar", 18) + (c ? "Borrar " + (c === l.length ? "todos" : c) : "Borrar") + "</button></div>";
+  }
+  function pinta(a) { var y = $("#hoja").scrollTop, z = document.querySelector(".limpia-lista").scrollTop; $("#limCuerpo").innerHTML = cuerpo(); document.querySelector(".limpia-lista").scrollTop = z; $("#hoja").scrollTop = y; var b = document.querySelector('#hoja [data-h="' + a + '"]'); if (b) b.focus({ preventScroll: true }); }
+  abrirHoja("Limpiar movimientos", '<p class="flujo-sub" style="margin-top:0">' + esc(p.name) + '</p><div id="limCuerpo">' + cuerpo() + "</div>", {
+    volver: true,
+    alAccion: function (a) {
+      if (a === "__volver") return hojaVerPos(id);
+      if (a === "todos") l.forEach(function (m) { si[m.id] = 1; }); else if (a === "ninguno") si = {}; else if (a === "sin") { si = {}; sin.forEach(function (m) { si[m.id] = 1; }); }
+      else if (a.indexOf("m:") === 0) { var k = a.slice(2); if (si[k]) delete si[k]; else si[k] = 1; }
+      else if (a === "borrar" && n()) {
+        var c = n(); cerrarHoja(); arenaDe("deshacer"); versionAhora("de limpiar movimientos");
+        return cambiar(function () { quitarMovs(S, si); }, c === 1 ? "Movimiento borrado" : c + " movimientos borrados");
+      } else return;
+      pinta(a);
     }
   });
 }

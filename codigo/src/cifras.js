@@ -54,7 +54,7 @@ function hojaDePosicion(id) {
   var d = datosPosicion(S, id); if (!d) return;
   var mon = d.pos.currency || base(), fila = function (k, v, sub, clase) { return '<div class="fila"><span class="txt"><strong>' + k + "</strong>" + (sub ? "<small>" + sub + "</small>" : "") + '</span><span class="der num ' + (clase || "") + '">' + v + "</span></div>"; };
   var h = '<div class="k" style="margin:0 2px 8px">Lo que vale</div><div class="panel lista">' +
-    (d.auto ? fila("Vale hoy", eur(d.val, 2), numTexto(d.auto.units) + " participaciones × " + precioTxt(d.auto.unitPrice, mon) + (d.auto.f ? ", precio de Yahoo del " + fechaCorta(d.auto.f) : ", último precio de Yahoo")) :
+    (d.auto ? fila("Vale hoy", eur(d.val, 2), numTexto(d.auto.units) + " participaciones × " + precioTxt(d.auto.unitPrice, mon) + (d.auto.f ? ", precio de " + fuentePrecio(d.pos) + " del " + fechaCorta(d.auto.f) : ", último precio de " + fuentePrecio(d.pos))) :
       fila("Vale", eur(d.val, 2), d.actualizada ? "Lo que apuntaste el " + fecha(d.actualizada) + (d.movs.length ? ", más lo que has movido después" : "") : "Lo que has apuntado")) + "</div>" +
     '<div class="k" style="margin:18px 2px 8px">Lo aportado</div><div class="panel lista">' + fila("En tu foto del " + fechaCorta(d.foto), eur(d.invFoto, 2), "Lo que llevabas metido hasta ese día") +
     (d.deltaInv ? fila("Después de esa foto", eurS(d.deltaInv, 2), d.movs.length ? d.movs.length + (d.movs.length === 1 ? " movimiento apuntado" : " movimientos apuntados") : "Ajustado con tu ficha") : "") + fila("Aportado hoy", eur(d.inv, 2)) + "</div>" +
@@ -68,7 +68,7 @@ function lineaPrecios() {
   var x = puenteConf() ? preciosTraidos(S) : null; if (!x) return "";
   /* 2.27 · tocar la hora de Yahoo la pone al día: el mismo gesto en Inicio y en Patrimonio */
   return '<div class="precios-linea' + (_trayendo ? " pidiendo" : "") + '"><button type="button" class="precios-btn" data-a="traerPrecios" aria-label="Actualizar los precios">' + icono("repetir", 16) + '<small role="status">' +
-    (_trayendo ? "Pidiendo los precios…" : x.at ? "Yahoo, " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Traer precios") + "</small></button></div>";
+    (_trayendo ? "Pidiendo los precios…" : x.at ? fuentesPrecio(automaticas(S)) + ", " + haceCuanto(x.at) + (x.sin ? " · " + x.sin + " sin precio" : "") : "Traer precios") + "</small></button></div>";
 }
 var _trayendo = false;
 ACC_EXTRA.traerPrecios = function () {
@@ -82,7 +82,7 @@ ACC_EXTRA.traerPrecios = function () {
     var l = S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); });
     var no = l.filter(function (p) { var x = precioVivo(p); return !x || !(x.at >= t0); }), dif = totales(S, estadoAlDia(S)).val - v0;
     if ($("#flujo").hidden && $("#hoja").hidden) pintar();
-    if (no.length === l.length) return avisar("Yahoo no ha contestado. Sigo con los precios que ya tenías");
+    if (no.length === l.length) return avisar(fuentesPrecio(l) + (fuentesPrecio(l).indexOf(" y ") > 0 ? " no han" : " no ha") + " contestado. Sigo con los precios que ya tenías");
     avisar((dif ? "Precios al día: " + eurS(dif, 2) : "Precios al día, sin cambios") + (no.length ? ". Sin respuesta: " + (no.length === 1 ? no[0].name : no.length + " posiciones") : ""));
   });
 };
