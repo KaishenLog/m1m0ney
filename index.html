@@ -2246,7 +2246,7 @@ var FONDOS = {"lauterbrunnen": {"alba": "data:image/avif;base64,AAAAIGZ0eXBhdmlm
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.28.1";
+var APP_VERSION = "2.28.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -2636,10 +2636,10 @@ function guardarPreciosVivos(m) {
   Object.keys(m || {}).forEach(function (id) { var x = m[id]; if (!x || x.error || !(Number(x.p) > 0) || !x.s) return; PRECIOS_VIVOS[x.s] = { p: Number(x.p), m: x.m || null, f: x.f || null, at: ahora }; });
   try { localStorage.setItem(KEY_PRECIOS, JSON.stringify(PRECIOS_VIVOS)); } catch (e) {}
 }
-/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de QueFondos; lo demás, de Yahoo */
+/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de Finect; lo demás, de Yahoo */
 function esPlanDGS(s) { return /^N\d{4}$/i.test(String(s || "")); }
-function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "QueFondos" : "Yahoo"; }
-function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.QueFondos ? "Yahoo y QueFondos" : f.QueFondos ? "QueFondos" : "Yahoo"; }
+function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "Finect" : "Yahoo"; }
+function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.Finect ? "Yahoo y Finect" : f.Finect ? "Finect" : "Yahoo"; }
 function automaticas(S) { return S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); }); }
 /* «DGS N-5138» → N5138; un ISIN o un ticker se quedan como están */
 function codigoMercado(q) { q = String(q || "").trim().toUpperCase(); var m = q.match(/^(?:DGS|DGSFP)?[\s:.\-]*N[\s.\-º°]*(\d{4})$/); return m ? "N" + m[1] : q; }
@@ -11213,7 +11213,7 @@ function hojaPuente(volver) {
     '<div class="botonera"><button type="button" class="btn" data-h="probar">' + icono("rayo", 16) + 'Probar</button><button type="submit" class="btn prim">Guardar</button></div>' +
     '<div id="puenteEstado" class="tiny" role="status" style="margin:10px 2px 0"></div>' +
     '<div class="k" style="margin:18px 2px 8px">Qué viaja</div>' +
-    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN, ticker o DGS) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance; los de planes de pensiones, a QueFondos o Finect. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
+    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN, ticker o DGS) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance; los de planes de pensiones, a Finect. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
     (n ? n + (n === 1 ? " posición tiene" : " posiciones tienen") + " código." : "Ninguna posición tiene código todavía: se pone en su ficha, en «Más detalles».") + "</p>" +
     '<p class="tiny" style="margin:8px 2px 0">Los fondos dan el valor liquidativo del día anterior o de hace unos días; los ETF y las acciones, con unos 15 minutos de retraso. Si el puente falla, tecleas como siempre.</p>';
   var leer = function (form) { var f = leerForm(form); return { on: c.on, url: String(f.url || "").trim().replace(/\/+$/, ""), clave: String(f.clave || "").trim() }; };

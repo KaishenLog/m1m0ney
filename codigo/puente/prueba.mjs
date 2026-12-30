@@ -36,7 +36,7 @@ r = await pide("/buscar?q=N9999");
 ok("12 · un código que no existe no devuelve nada", r.estado === 200 && r.j.resultados.length === 0, r.j);
 r = await pide("/precios?s=N5394,0P00000RQC.F,N9999");
 ok("13 · planes y fondos en la misma petición", r.j.precios.N5394.p > 5 && r.j.precios["0P00000RQC.F"].p > 5 && r.j.precios.N9999.error, r.j.precios);
-{ const x = await precioPlan("N5138", (u, o) => /quefondos/.test(u) ? Promise.resolve(new Response("", { status: 503 })) : fetch(u, o)), y = await precioPlan("N5138");
-  ok("14 · si QueFondos falla, lo da Finect y se parecen", x.x === "Finect" && Math.abs(x.p / y.p - 1) < .03, [x, y]); }
+const x = await precioPlan("N5138", () => Promise.resolve(new Response("", { status: 503 }))).catch((e) => e.message);
+ok("14 · si Finect falla, lo dice", /503/.test(x), x);
 console.log(mal ? mal + " mal" : "todo bien");
 process.exit(mal ? 1 : 0);

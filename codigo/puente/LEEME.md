@@ -33,6 +33,7 @@ Solo contesta a la app publicada (`https://kaishenlog.github.io`; se cambia con 
 
 - Yahoo no tiene una API oficial: si cambia, se arregla este archivo sin tocar la app.
 - Los fondos dan el valor liquidativo de uno a tres días antes; los ETF y las acciones, con unos 15 minutos de retraso.
-- Los planes de pensiones se buscan por su código de la DGS (`N` y cuatro cifras) en QueFondos y, si falla, en Finect.
-  Son páginas web, no servicios de datos: si cambian de aspecto, se arregla este archivo.
+- Los planes de pensiones se buscan por su código de la DGS (`N` y cuatro cifras) en Finect, con
+  unos días de retraso. Es una página web, no un servicio de datos: si cambia de aspecto, se arregla este archivo.
+  QueFondos no sirve: recorta la ficha cuando se le pregunta desde Cloudflare.
 - Las cuentas del banco no tienen precio público: se siguen tecleando.

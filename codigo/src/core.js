@@ -7,7 +7,7 @@
 "use strict";
 
 var SCHEMA = 3;
-var APP_VERSION = "2.28.1";
+var APP_VERSION = "2.28.2";
 var KEY = "m1m0ney2.v1";
 var KEY_DESHACER = "m1m0ney2.antes-de-vaciar";
 var KEY_CERROJO = "m1m0ney2.cerrojo"; /* nunca viaja en copias ni mudanzas */
@@ -397,10 +397,10 @@ function guardarPreciosVivos(m) {
   Object.keys(m || {}).forEach(function (id) { var x = m[id]; if (!x || x.error || !(Number(x.p) > 0) || !x.s) return; PRECIOS_VIVOS[x.s] = { p: Number(x.p), m: x.m || null, f: x.f || null, at: ahora }; });
   try { localStorage.setItem(KEY_PRECIOS, JSON.stringify(PRECIOS_VIVOS)); } catch (e) {}
 }
-/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de QueFondos; lo demás, de Yahoo */
+/* 2.28.1 · De dónde sale su precio: los planes de pensiones (código de la DGS, «N5138») de Finect; lo demás, de Yahoo */
 function esPlanDGS(s) { return /^N\d{4}$/i.test(String(s || "")); }
-function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "QueFondos" : "Yahoo"; }
-function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.QueFondos ? "Yahoo y QueFondos" : f.QueFondos ? "QueFondos" : "Yahoo"; }
+function fuentePrecio(p) { return p && p.mercado && esPlanDGS(p.mercado.s) ? "Finect" : "Yahoo"; }
+function fuentesPrecio(l) { var f = {}; l.forEach(function (p) { f[fuentePrecio(p)] = 1; }); return f.Yahoo && f.Finect ? "Yahoo y Finect" : f.Finect ? "Finect" : "Yahoo"; }
 function automaticas(S) { return S.posiciones.filter(function (p) { return p.active && !p.candidata && cuentaYahoo(S, p); }); }
 /* «DGS N-5138» → N5138; un ISIN o un ticker se quedan como están */
 function codigoMercado(q) { q = String(q || "").trim().toUpperCase(); var m = q.match(/^(?:DGS|DGSFP)?[\s:.\-]*N[\s.\-º°]*(\d{4})$/); return m ? "N" + m[1] : q; }

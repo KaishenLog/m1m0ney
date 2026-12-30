@@ -71,7 +71,7 @@ function hojaPuente(volver) {
     '<div class="botonera"><button type="button" class="btn" data-h="probar">' + icono("rayo", 16) + 'Probar</button><button type="submit" class="btn prim">Guardar</button></div>' +
     '<div id="puenteEstado" class="tiny" role="status" style="margin:10px 2px 0"></div>' +
     '<div class="k" style="margin:18px 2px 8px">Qué viaja</div>' +
-    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN, ticker o DGS) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance; los de planes de pensiones, a QueFondos o Finect. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
+    '<p class="tiny" style="margin:0 2px">Solo los códigos (ISIN, ticker o DGS) de tus posiciones, de tu móvil a tu puente y de ahí a Yahoo Finance; los de planes de pensiones, a Finect. Nunca tus importes ni tus participaciones. El puente es tuyo y no guarda nada. ' +
     (n ? n + (n === 1 ? " posición tiene" : " posiciones tienen") + " código." : "Ninguna posición tiene código todavía: se pone en su ficha, en «Más detalles».") + "</p>" +
     '<p class="tiny" style="margin:8px 2px 0">Los fondos dan el valor liquidativo del día anterior o de hace unos días; los ETF y las acciones, con unos 15 minutos de retraso. Si el puente falla, tecleas como siempre.</p>';
   var leer = function (form) { var f = leerForm(form); return { on: c.on, url: String(f.url || "").trim().replace(/\/+$/, ""), clave: String(f.clave || "").trim() }; };
