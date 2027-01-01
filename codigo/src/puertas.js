@@ -76,7 +76,8 @@ document.addEventListener("click", function (e) {
 /* Ajustes › Acerca de › Novedades */
 ACC_EXTRA.novedades = function () {
   if (S.settings.novedadesVista !== APP_VERSION) { S.settings.novedadesVista = APP_VERSION; guardar(); setTimeout(pintar, 0); }
-  var n = [["rayo", "Planes de pensiones, con su precio", "Pon el código DGS de tu plan (N y cuatro cifras) en su ficha, donde el código de mercado, y su valor se actualiza solo."],
+  var n = [["objetivos", "Tarros que se llenan de verdad", "Dentro de un tarro tu dinero es una masa: lo nuevo cae por la boca y se alisa. Fuera, los granos flotan más juntos y dibujan mejor cada figura."],
+    ["rayo", "Planes de pensiones, con su precio", "Pon el código DGS de tu plan (N y cuatro cifras) en su ficha, donde el código de mercado, y su valor se actualiza solo."],
     ["borrar", "Limpiar movimientos", "En la ficha de cada posición: marca los que estén mal, o todos, y verás qué cambia antes de borrarlos."],
     ["copiaDerecha", "Tablas para Excel", "En Ajustes › Copias y datos eliges qué tablas sacar, de qué fechas y con qué columnas. Salen en CSV."],
     ["estrella", "Informe del año, en PDF", "Tu año en una o dos hojas: evolución, cada inversión, reparto y lo que verá Hacienda. También desde Laboratorio › Rendimiento, al tocar un año."],

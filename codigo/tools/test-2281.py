@@ -1,4 +1,4 @@
-"""2.28.2 · Planes de pensiones por su código de la DGS. Uso: test-2281.py [ancho alto]"""
+"""2.29.0 · Planes de pensiones por su código de la DGS. Uso: test-2281.py [ancho alto]"""
 import sys,asyncio,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from base_ui import *
 W=int(sys.argv[1]) if len(sys.argv)>1 else 390; H=int(sys.argv[2]) if len(sys.argv)>2 else 844; SH=os.environ.get("CAPTURAS")
